@@ -29,7 +29,16 @@ An ongoing, self-contained project to build, test, and deploy custom games and a
 | Item | Variant / Model | Qty | Ordered | Status | Subtotal | Receipt | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Anbernic RG35XX Pro | Transparent Teal (w/ stock 64GB card in TF1) | 1 | 2026-12-03 | Delivered (2026-12-06) | $74.97 | [Receipt](docs/receipts/2026-12-03-rg35xx-pro-teal.pdf) | Keep stock TF1 card untouched |
-| Anbernic RG35XX Pro | Black (w/ stock 64GB card in TF1) | 1 | 2026-12-06 | Arriving 2026-12-11 | $74.97 | [Receipt](docs/receipts/2026-12-06-rg35xx-pro-black.pdf) | Second unit (dev / gift pair) |
-| Kingston 64GB Canvas Select Plus microSDXC | `SDCS2/64GB` (A1, Class 10, UHS-I, 100MB/s, w/ SD adapter) | 2 | 2026-12-06 | Arriving 2026-12-11 | $53.98 | [Receipt](docs/receipts/2026-12-06-kingston-64gb-microsd-x2.pdf) | Spare OS/game cards (1 per unit) |
+| Anbernic RG35XX Pro | Black (w/ stock 64GB card in TF1) | 1 | 2026-12-06 | Delivered (2026-12-11) | $74.97 | [Receipt](docs/receipts/2026-12-06-rg35xx-pro-black.pdf) | Second unit (dev / gift pair); keep stock TF1 card untouched |
+| Kingston 64GB Canvas Select Plus microSDXC | `SDCS2/64GB` (A1, Class 10, UHS-I, 100MB/s, w/ SD adapter) | 2 | 2026-12-06 | Delivered (2026-12-11) | $53.98 | [Receipt](docs/receipts/2026-12-06-kingston-64gb-microsd-x2.pdf) | Spare OS/game cards (1 per unit) |
 
 *Total: $203.92 before tax ($222.78 with tax).*
+
+*Card reader on macOS:* **SanDisk MobileMate Micro** (USB 2.0 via USB-C-to-USB-A adapter) — verified working with 64GB microSDXC cards.
+
+## Documentation
+
+- [Implementation Plan](PLAN.md) — Phased rollout, architecture, config schemas, and safety guardrails
+- [Architecture & Planning Decisions](docs/decisions.md) — Locked-in rollout order, strict V1 offline scope, muOS integration hooks, and runtime spike strategy
+- [macOS Hardware & MicroSD Card Workflow](docs/sd-card-workflow.md) — Verified USB/reader notes, distinguishing stock OEM vs. Kingston cards, and `rgtool` safety rules
+- [Stock OEM TF1 Card Snapshot](docs/oem-card-snapshot/README.md) — Read-only partition layout, `diskutil -plist` fixtures, and local raw backup procedure
