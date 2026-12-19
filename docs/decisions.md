@@ -27,3 +27,18 @@ Key design decisions locked in during project planning (2026-12-11) ahead of the
 ## 5. Stock OEM Card Protection & Read-Only Snapshot
 - **Decision:** Never write to either stock OEM TF1 card. Retain a read-only metadata snapshot in [`docs/oem-card-snapshot/`](./oem-card-snapshot/README.md) (including real `diskutil -plist` fixtures) and enforce a **stock-OEM-card refusal rule** in `internal/disk` so `rgtool` automatically refuses disks exhibiting Anbernic's `Volumn` / 7-partition OEM layout.
 - **Why:** Catching an accidentally inserted OEM card in code guarantees zero risk of losing a factory fallback card. Full raw `.img.zst` backups (~28–33 GiB) remain local outside Git.
+
+## 6. Custom OS Strategy: Full Level 3 in Go on muOS (Path 1) + Staged Validation
+- **Decision:** Ship Christmas 2026 on **Path 1 + Full Level 3 in Go** (see [`custom-os-options.html`](./custom-os-options.html)):
+  - **Layers 1–3 (hidden foundation):** Pinned official muOS (`RG35XXPRO`) handles U-Boot/RAM, IPS panel, Mini-HDMI, audio, dual sticks, and AXP717 battery/charging/sleep.
+  - **Level 1 + 2 (branding & lockdown):** Custom `bootlogo.bmp` + `MUOS/init/` / `mux_launch.sh` + OS-level Wi-Fi/BT disable + Kiosk lock.
+  - **Full Level 3 (our Go binary):** Owns 100% of the fullscreen UX—direct-booting Mount Diablo for Christmas, and evolving into our own custom Go Game Picker, HUD, and games afterward (with zero C/LVGL work).
+- **Staged de-risking:** Insert an explicit **Stage 2 "Hello Pixels" hardware smoke test** right after Stage 1 muOS boot—proving ARM64 cross-compile, SDL2 video/audio, and gamepad input on the Black dev unit on Day 2–3 *before* writing the full Mount Diablo runtime.
+- **Long-term upgrade path:** Because our entire Level 3 Go OS/runtime is self-contained, we can swap out muOS's Layer 3 rootfs for a tiny (~40 MB) **Tier B Buildroot/Go-as-init** appliance image in 2027 without rewriting any game or UI code.
+
+## 7. Local Dev & Linux ARM64 Simulation via Colima (`mise` + `just`)
+- **Decision:** Pin `colima`, `lima`, and `docker-cli` in `mise.toml` and expose all VM/simulation operations through `just` recipes (`just vm-up`, `just vm-status`, `just vm-down`, `just sim-smoke`, and Stage 2's `just sim-linux`) using a dedicated `rg35xx-pro` Colima profile on Apple's native Virtualization.framework (`--vm-type vz --arch aarch64`).
+- **Dual local testing model:**
+  - **Native macOS SDL2 (`just run-local`):** Metal hardware-accelerated 60fps window, CoreAudio chiptune audio, and live gamepad/keyboard iteration.
+  - **Colima `linux/arm64` simulator (`just sim-linux`):** Native-speed (zero CPU emulation) verification of the exact `linux/arm64` binary, glibc/`libSDL2.so` ABI, BusyBox POSIX boot scripts, and 1 GB RAM cap (`--memory=1g --cpus=4`), plus fast Linux `arm64` CGo/Buildroot builds.
+  - **Real Black RG35XX Pro:** Final hardware gate for Cortex-A53 60fps headroom, physical controls, AXP717 power/sleep, and Mini-HDMI.

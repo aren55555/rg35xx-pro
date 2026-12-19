@@ -38,7 +38,8 @@ An ongoing, self-contained project to build, test, and deploy custom games and a
 
 ## Documentation
 
-- [Implementation Plan](PLAN.md) — Phased rollout, architecture, config schemas, and safety guardrails
-- [Architecture & Planning Decisions](docs/decisions.md) — Locked-in rollout order, strict V1 offline scope, muOS integration hooks, and runtime spike strategy
+- [Implementation Plan](PLAN.md) — Staged validation rollout (Dec 11 → Dec 25), architecture, config schemas, and safety guardrails
+- [Architecture & Planning Decisions](docs/decisions.md) — Locked-in rollout order, Full Level 3 Go strategy, strict V1 offline scope, and runtime spike plan
+- [Custom OS Options Explorer](docs/custom-os-options.html) — Self-contained interactive HTML comparison of Tier A/B/C custom OS architectures and roadmaps
 - [macOS Hardware & MicroSD Card Workflow](docs/sd-card-workflow.md) — Verified USB/reader notes, distinguishing stock OEM vs. Kingston cards, and `rgtool` safety rules
 - [Stock OEM TF1 Card Snapshot](docs/oem-card-snapshot/README.md) — Read-only partition layout, `diskutil -plist` fixtures, and local raw backup procedure

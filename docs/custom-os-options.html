@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RG35XX Pro — Custom OS Architecture Options</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #121821;
+      --surface-2: #18212e;
+      --surface-3: #1f2b3b;
+      --border: #263447;
+      --border-strong: #364b66;
+      --text: #e6edf5;
+      --text-muted: #93a4ba;
+      --text-dim: #687a92;
+      --teal: #2dd4bf;
+      --teal-soft: rgba(45, 212, 191, 0.14);
+      --teal-glow: rgba(45, 212, 191, 0.35);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.14);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.14);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.14);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(900px 500px at 12% -10%, rgba(45, 212, 191, 0.11), transparent 60%),
+        radial-gradient(800px 500px at 88% -15%, rgba(96, 165, 250, 0.09), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      padding: 36px 20px 80px;
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal);
+      background: var(--teal-soft);
+      border: 1px solid rgba(45, 212, 191, 0.28);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 8px var(--teal);
+    }
+
+    h1 {
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 15.5px;
+      max-width: 680px;
+      margin-top: 8px;
+    }
+
+    .hw-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    .pill strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Section headings */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin: 40px 0 18px;
+    }
+
+    .section-head h2 {
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+    }
+
+    .section-head span {
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    /* Tier selector tabs */
+    .tier-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 760px) {
+      .tier-tabs {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .tier-tab {
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      cursor: pointer;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+      color: var(--text);
+      font-family: inherit;
+      position: relative;
+    }
+
+    .tier-tab:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+
+    .tier-tab.active {
+      border-color: var(--teal);
+      background: linear-gradient(180deg, rgba(45, 212, 191, 0.1), var(--surface));
+      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.25), 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .tier-tab-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .tier-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .badge-emerald { color: var(--emerald); background: var(--emerald-soft); border-color: rgba(52, 211, 153, 0.3); }
+    .badge-teal { color: var(--teal); background: var(--teal-soft); border-color: rgba(45, 212, 191, 0.3); }
+    .badge-amber { color: var(--amber); background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.3); }
+    .badge-rose { color: var(--rose); background: var(--rose-soft); border-color: rgba(251, 113, 133, 0.3); }
+    .badge-blue { color: var(--blue); background: var(--blue-soft); border-color: rgba(96, 165, 250, 0.3); }
+    .badge-purple { color: var(--purple); background: var(--purple-soft); border-color: rgba(167, 139, 250, 0.3); }
+
+    .tier-tab h3 {
+      font-size: 16.5px;
+      font-weight: 650;
+      margin-bottom: 4px;
+    }
+
+    .tier-tab p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Interactive Stack + Inspector */
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 900px) {
+      .inspector-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .layer {
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      transition: all 0.22s ease;
+      position: relative;
+    }
+
+    .layer.owned {
+      border-color: rgba(45, 212, 191, 0.55);
+      background: linear-gradient(90deg, rgba(45, 212, 191, 0.13), rgba(45, 212, 191, 0.03));
+    }
+
+    .layer.hooked {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.11), rgba(245, 158, 11, 0.02));
+    }
+
+    .layer.reused {
+      border-color: rgba(96, 165, 250, 0.35);
+      background: linear-gradient(90deg, rgba(96, 165, 250, 0.08), rgba(96, 165, 250, 0.02));
+    }
+
+    .layer.mainline {
+      border-color: rgba(167, 139, 250, 0.55);
+      background: linear-gradient(90deg, rgba(167, 139, 250, 0.14), rgba(167, 139, 250, 0.03));
+    }
+
+    .layer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 5px;
+    }
+
+    .layer-name {
+      font-weight: 650;
+      font-size: 14.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .layer-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .layer-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .layer-tech {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text);
+      margin-top: 7px;
+      opacity: 0.9;
+    }
+
+    /* Telemetry detail panel */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+    }
+
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+
+    .metric-val {
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .detail-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .detail-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+    }
+
+    .detail-box h4 {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 7px;
+    }
+
+    .detail-box.pros h4 { color: var(--emerald); }
+    .detail-box.cons h4 { color: var(--amber); }
+
+    .detail-box ul {
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .detail-box li {
+      padding-left: 16px;
+      position: relative;
+    }
+
+    .detail-box.pros li::before {
+      content: "+";
+      position: absolute;
+      left: 0;
+      color: var(--emerald);
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    .detail-box.cons li::before {
+      content: "!";
+      position: absolute;
+      left: 2px;
+      color: var(--amber);
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    /* Comparison Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      min-width: 720px;
+    }
+
+    th, td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      background: var(--surface-2);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    td:first-child {
+      font-weight: 600;
+      color: var(--text);
+      width: 21%;
+    }
+
+    td {
+      color: var(--text-muted);
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1.5px 5px;
+      border-radius: 5px;
+      color: var(--text);
+    }
+
+    /* Roadmap / Strategy Picker */
+    .callout {
+      background: linear-gradient(135deg, rgba(45, 212, 191, 0.11), rgba(96, 165, 250, 0.06));
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .callout strong {
+      color: var(--teal);
+    }
+
+    .callout p {
+      font-size: 14px;
+      color: var(--text);
+      max-width: 820px;
+    }
+
+    .paths-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .paths-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .path-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .path-card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+
+    .path-card.selected {
+      border-color: var(--teal);
+      background: linear-gradient(180deg, rgba(45, 212, 191, 0.1), var(--surface));
+      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.28);
+    }
+
+    .path-card h3 {
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .path-card p {
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .step-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 6px;
+    }
+
+    .chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .arrow {
+      color: var(--text-dim);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    /* Timeline detail */
+    .roadmap-detail {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+
+    .roadmap-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .roadmap-header h3 {
+      font-size: 17px;
+      font-weight: 650;
+    }
+
+    .milestones {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .milestone {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+    }
+
+    .milestone-when {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--teal);
+      margin-bottom: 5px;
+    }
+
+    .milestone h4 {
+      font-size: 14.5px;
+      margin-bottom: 5px;
+    }
+
+    .milestone p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Hardware gotchas */
+    .gotchas {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+
+    .gotcha {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .gotcha h4 {
+      font-size: 14px;
+      font-weight: 650;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .gotcha p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 38px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> rg35xx-pro &middot; Architecture Decision Guide</div>
+        <h1>Custom OS Options for Niko&rsquo;s RG35XX Pro</h1>
+        <p class="subtitle">
+          Compare how deep into the Linux stack we build&mdash;from a fast muOS overlay, to a true custom Go-as-init appliance Linux, to full mainline kernel &amp; U-Boot bring-up&mdash;against our <strong>Dec 25, 2026</strong> V1 milestone.
+        </p>
+      </div>
+      <div class="hw-pills">
+        <div class="pill"><strong>SoC:</strong> Allwinner H700 (4&times;A53)</div>
+        <div class="pill"><strong>GPU:</strong> Mali-G31 MP2</div>
+        <div class="pill"><strong>RAM:</strong> 1GB LPDDR4</div>
+        <div class="pill"><strong>Display:</strong> 640&times;480 IPS + Mini-HDMI</div>
+        <div class="pill"><strong>Cards:</strong> 2&times; Kingston 64GB (OEM untouched)</div>
+      </div>
+    </header>
+
+    <!-- Interactive Tier Explorer -->
+    <div class="section-head">
+      <h2>1. Explore the 3 Custom OS Tiers</h2>
+      <span>Click a tier to see which layers we own vs. reuse, plus real tradeoffs</span>
+    </div>
+
+    <div class="tier-tabs" role="tablist" aria-label="Custom OS Tiers">
+      <button class="tier-tab active" data-tier="A" role="tab" aria-selected="true">
+        <div class="tier-tab-top">
+          <span class="tier-label">Tier A</span>
+          <span class="badge badge-emerald">Safest for Dec 25</span>
+        </div>
+        <h3>Thin Overlay on muOS</h3>
+        <p>Own the visible OS experience &amp; runtime; let muOS handle Linux boot, drivers, sleep, and charging.</p>
+      </button>
+
+      <button class="tier-tab" data-tier="B" role="tab" aria-selected="false">
+        <div class="tier-tab-top">
+          <span class="tier-label">Tier B</span>
+          <span class="badge badge-teal">True Custom OS Sweet Spot</span>
+        </div>
+        <h3>Custom &ldquo;Appliance&rdquo; RootFS</h3>
+        <p>Build our own tiny Linux rootfs + Go <code>/init</code> shell on top of the proven H700 kernel &amp; bootloader.</p>
+      </button>
+
+      <button class="tier-tab" data-tier="C" role="tab" aria-selected="false">
+        <div class="tier-tab-top">
+          <span class="tier-label">Tier C</span>
+          <span class="badge badge-purple">Deep Embedded Linux</span>
+        </div>
+        <h3>Full Mainline Linux + U-Boot</h3>
+        <p>Compile everything from source: upstream U-Boot SPL, Linux 6.x kernel, Mesa Panfrost, and Buildroot.</p>
+      </button>
+    </div>
+
+    <div class="inspector-grid">
+      <!-- 4-Layer Stack Diagram -->
+      <section class="panel" aria-label="4-Layer OS Stack">
+        <div class="panel-title">
+          <span>4-Layer Hardware &rarr; Game Stack</span>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background: var(--teal);"></span>We build</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--amber);"></span>Hooked</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--blue);"></span>Reused BSP/muOS</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--purple);"></span>Mainline from src</span>
+          </div>
+        </div>
+        <div class="stack" id="stack-view"></div>
+      </section>
+
+      <!-- Live Telemetry & Pros/Cons -->
+      <section class="panel" aria-label="Tier Details">
+        <div class="panel-title">
+          <span id="detail-heading">Tier A &mdash; Thin Overlay on muOS</span>
+          <span id="detail-badge" class="badge badge-emerald">Safest for Dec 25</span>
+        </div>
+        <div class="metrics" id="metrics-view"></div>
+        <div class="detail-list">
+          <div class="detail-box pros">
+            <h4>Strengths</h4>
+            <ul id="pros-list"></ul>
+          </div>
+          <div class="detail-box cons">
+            <h4>Tradeoffs &amp; Risks</h4>
+            <ul id="cons-list"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Side-by-side matrix -->
+    <div class="section-head">
+      <h2>2. Side-by-Side Technical Comparison</h2>
+      <span>Key dimensions for Niko&rsquo;s RG35XX Pro</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Tier A &mdash; muOS Overlay</th>
+            <th>Tier B &mdash; Custom Appliance RootFS</th>
+            <th>Tier C &mdash; Full Mainline Buildroot</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>What boots first</td>
+            <td>muOS init &rarr; <code>MUOS/init/</code> &rarr; <code>mux_launch.sh</code> &rarr; our Go runtime</td>
+            <td>Linux kernel &rarr; our minimal <code>/init</code> &rarr; our Go OS binary (PID 1 or child)</td>
+            <td>Mainline U-Boot SPL &rarr; Linux 6.x &rarr; our minimal <code>/init</code> &rarr; Go OS binary</td>
+          </tr>
+          <tr>
+            <td>Boot time (power-on &rarr; game)</td>
+            <td>~8&ndash;10 seconds</td>
+            <td><strong>~2&ndash;4 seconds</strong></td>
+            <td>~3&ndash;5 seconds</td>
+          </tr>
+          <tr>
+            <td>OS image size</td>
+            <td>~1&ndash;2 GB base muOS <code>.img.gz</code> + tiny overlay</td>
+            <td><strong>~30&ndash;60 MB</strong> self-contained <code>.img.gz</code> via <code>genimage</code></td>
+            <td>~40&ndash;90 MB self-contained <code>.img.gz</code> (includes Mesa Panfrost)</td>
+          </tr>
+          <tr>
+            <td>100% Offline guarantee</td>
+            <td>Strong &mdash; Wi-Fi &amp; BT kernel modules/services disabled + muOS Kiosk lock</td>
+            <td><strong>Absolute</strong> &mdash; Wi-Fi/BT drivers, <code>wpa_supplicant</code>, and network tools are not even on the SD card</td>
+            <td><strong>Absolute</strong> &mdash; wireless stack omitted at kernel &amp; Buildroot config time</td>
+          </tr>
+          <tr>
+            <td>RetroArch / emulator bloat</td>
+            <td>Present on rootfs (hidden from user)</td>
+            <td><strong>Zero</strong> &mdash; only our runtime &amp; games exist on disk</td>
+            <td><strong>Zero</strong> &mdash; pure custom userspace</td>
+          </tr>
+          <tr>
+            <td>Display &amp; GPU</td>
+            <td>muOS <code>libSDL2</code> + H700 BSP drivers (proven)</td>
+            <td>Direct Linux DRM/KMS or <code>libSDL2</code> on proven H700 kernel (great for 2D pixel games)</td>
+            <td>Open-source <strong>Mesa Panfrost</strong> (OpenGL ES 3.1+, native 64-bit)</td>
+          </tr>
+          <tr>
+            <td>Power, sleep, charging, Mini-HDMI</td>
+            <td>Works out of the box via muOS daemons</td>
+            <td>Handled by our lightweight Go daemon (<code>evdev</code> + <code>/sys/class/power_supply</code> + <code>backlight</code>)</td>
+            <td>Requires mainline AXP717 PMIC sleep/charging &amp; HDMI audio driver validation</td>
+          </tr>
+          <tr>
+            <td>Debugging if boot fails</td>
+            <td>Mount exFAT on Mac, edit script, reboot</td>
+            <td>Mount SD on Mac / swap kernel log to framebuffer; easy because bootloader+kernel already work</td>
+            <td>Black screens may require opening the shell &amp; soldering a <strong>USB-to-UART</strong> serial console</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Upgrade Path / Strategy Picker -->
+    <div class="section-head">
+      <h2>3. Choose Your Roadmap Strategy</h2>
+      <span>Click a path to inspect milestones &mdash; Layer 4 game code never gets thrown away</span>
+    </div>
+
+    <div class="callout">
+      <p>
+        <strong>Zero Throwaway Work:</strong> Our Go runtime, 384&times;240 pixel renderer, 8-bit chiptune synth, <code>config/games.toml</code> builder, and Game Picker live in <strong>Layer 4</strong>. Whether they launch on top of muOS (Tier A), our own Buildroot/Go rootfs (Tier B), or mainline Linux 6.x (Tier C), the runtime and every game stay 100% identical.
+      </p>
+      <span class="badge badge-teal">Clean Upgrade Path</span>
+    </div>
+
+    <div class="paths-grid" id="paths-grid">
+      <div class="path-card selected" data-path="1" tabindex="0" role="button">
+        <div class="tier-tab-top">
+          <span class="tier-label">Path 1</span>
+          <span class="badge badge-emerald">Recommended</span>
+        </div>
+        <h3>Ship Christmas on Tier A &rarr; Graduate to Tier B</h3>
+        <p>Guarantee a rock-solid, glitch-free Mount Diablo gift by Dec 25 on muOS, then replace Layer 3 with your own tiny Buildroot/Go OS right after Christmas.</p>
+        <div class="step-chips">
+          <span class="chip">Dec: Tier A</span>
+          <span class="arrow">&rarr;</span>
+          <span class="chip">Jan: Tier B</span>
+          <span class="arrow">&rarr;</span>
+          <span class="chip">Later: Tier C?</span>
+        </div>
+      </div>
+
+      <div class="path-card" data-path="2" tabindex="0" role="button">
+        <div class="tier-tab-top">
+          <span class="tier-label">Path 2</span>
+          <span class="badge badge-amber">Ambitious Custom V1</span>
+        </div>
+        <h3>Go Straight to Tier B Custom Appliance OS</h3>
+        <p>Extract the proven H700 bootloader + kernel in Phase 1 and immediately build a minimal Buildroot/Go-as-init SD image so Christmas boots straight into your own OS.</p>
+        <div class="step-chips">
+          <span class="chip">Recon BSP</span>
+          <span class="arrow">&rarr;</span>
+          <span class="chip">Dec: Tier B</span>
+          <span class="arrow">&rarr;</span>
+          <span class="chip">Jan: Polish + Picker</span>
+        </div>
+      </div>
+
+      <div class="path-card" data-path="3" tabindex="0" role="button">
+        <div class="tier-tab-top">
+          <span class="tier-label">Path 3</span>
+          <span class="badge badge-purple">Embedded Deep-Dive</span>
+        </div>
+        <h3>Explore Tier C Mainline Linux from Scratch</h3>
+        <p>Build upstream U-Boot, Linux 6.x, Device Tree, and Mesa Panfrost via Buildroot on the Black dev unit (best paired with a Tier A fallback card for Dec 25).</p>
+        <div class="step-chips">
+          <span class="chip">Tier A safety net</span>
+          <span class="arrow">+</span>
+          <span class="chip">Mainline Lab</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="roadmap-detail" id="roadmap-detail"></div>
+
+    <!-- Real Hardware Gotchas -->
+    <div class="section-head">
+      <h2>4. Real RG35XX Pro Hardware Nuances to Keep in Mind</h2>
+      <span>Why Layer 1 &amp; 2 reuse saves weeks on H700 handhelds</span>
+    </div>
+
+    <div class="gotchas">
+      <div class="gotcha">
+        <h4><span class="badge badge-amber">RAM</span> Silent Hardware Revisions</h4>
+        <p>Anbernic occasionally swaps LPDDR4/LPDDR3 memory chips between batches. Mismatched U-Boot SPL memory training causes an instant silent freeze before the screen turns on.</p>
+      </div>
+      <div class="gotcha">
+        <h4><span class="badge badge-blue">PMIC</span> AXP717 Battery &amp; Sleep</h4>
+        <p>Power button short-press sleep, long-press shutdown, battery percentage curves, and off-state charging icons all run through the AXP717 PMIC&mdash;tricky to nail from scratch in mainline.</p>
+      </div>
+      <div class="gotcha">
+        <h4><span class="badge badge-teal">I/O</span> Controls &amp; Mini-HDMI</h4>
+        <p>RG35XX Pro adds dual analog sticks alongside D-pad/face/shoulder buttons plus Mini-HDMI audio+video switching. Phase 1 device recon on the Black unit captures exact <code>evdev</code> &amp; ALSA IDs.</p>
+      </div>
+      <div class="gotcha">
+        <h4><span class="badge badge-emerald">Safety</span> Zero-Brick Architecture</h4>
+        <p>Because the H700 has no internal OS eMMC and both stock OEM TF1 cards stay untouched, experimenting on Kingston Card #1 is 100% reversible at every tier.</p>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span>docs/custom-os-options.html &middot; 100% offline self-contained page</span>
+      <span>Repo: rg35xx-pro &middot; 2026-12-11</span>
+    </footer>
+  </div>
+
+  <script>
+    const TIERS = {
+      A: {
+        heading: "Tier A — Thin Overlay on muOS",
+        badgeText: "Safest for Dec 25",
+        badgeClass: "badge-emerald",
+        metrics: [
+          { label: "Boot to Game", value: "~8–10 seconds" },
+          { label: "Image Size", value: "~1–2 GB base + overlay" },
+          { label: "Offline Control", value: "OS disable + Kiosk lock" },
+          { label: "Dec 25 Risk", value: "Very Low" }
+        ],
+        layers: [
+          {
+            num: "L4",
+            name: "Shell & Game Runtime",
+            status: "We build",
+            statusClass: "owned",
+            badge: "badge-teal",
+            desc: "Mount Diablo native Go runtime, pixel renderer, chiptune audio synth, custom splash, and future Game Picker.",
+            tech: "cmd/runtime • internal/runtime • config/games.toml"
+          },
+          {
+            num: "L3",
+            name: "RootFS & Init",
+            status: "Hooked",
+            statusClass: "hooked",
+            badge: "badge-amber",
+            desc: "muOS rootfs remains underneath; we inject boot hooks and lock down wireless/UI via overlay.",
+            tech: "MUOS/init/ (user_init) • mux_launch.sh • Kiosk + radio disable"
+          },
+          {
+            num: "L2",
+            name: "Linux Kernel & Drivers",
+            status: "Reused (muOS)",
+            statusClass: "reused",
+            badge: "badge-blue",
+            desc: "Proven H700 BSP kernel driving 640×480 IPS panel, Mini-HDMI, ALSA audio, dual sticks, and AXP717 PMIC.",
+            tech: "Pinned official muOS RG35XXPRO .img.gz"
+          },
+          {
+            num: "L1",
+            name: "Bootloader (U-Boot SPL)",
+            status: "Reused (muOS)",
+            statusClass: "reused",
+            badge: "badge-blue",
+            desc: "Pre-verified RAM training, ATF bl31, and partition boot sequence for RG35XX Pro.",
+            tech: "Untouched from pinned muOS release"
+          }
+        ],
+        pros: [
+          "Fastest, lowest-risk path to a rock-solid Christmas 2026 gift (only 14 days away).",
+          "Charging screens, volume/brightness hotkeys, sleep/wake, and Mini-HDMI work immediately.",
+          "Deploy updates by copying files onto the exFAT partition—no OS re-flash needed."
+        ],
+        cons: [
+          "muOS and RetroArch binaries still live unused on the SD card underneath.",
+          "Slightly longer boot time (~8–10s) and tied to muOS's user_init / mux_launch conventions."
+        ]
+      },
+      B: {
+        heading: "Tier B — Custom “Appliance” RootFS",
+        badgeText: "True Custom OS Sweet Spot",
+        badgeClass: "badge-teal",
+        metrics: [
+          { label: "Boot to Game", value: "~2–4 seconds" },
+          { label: "Image Size", value: "~30–60 MB (.img.gz)" },
+          { label: "Offline Control", value: "No Wi-Fi/BT stack on disk" },
+          { label: "Dec 25 Risk", value: "Medium (tighter)" }
+        ],
+        layers: [
+          {
+            num: "L4",
+            name: "Shell & Game Runtime",
+            status: "We build",
+            statusClass: "owned",
+            badge: "badge-teal",
+            desc: "Single Go OS binary acting as boot splash, HUD (battery/vol/brightness), Game Picker, and Mount Diablo host.",
+            tech: "cmd/os (Go) • DRM/KMS or SDL2 • ALSA • evdev"
+          },
+          {
+            num: "L3",
+            name: "RootFS & Init",
+            status: "We build",
+            statusClass: "owned",
+            badge: "badge-teal",
+            desc: "Tiny declarative Buildroot or Alpine/musl rootfs built in Docker. Zero RetroArch, zero network stack, ~30-line /init.",
+            tech: "Buildroot / Docker rootfs • genimage • SquashFS/Ext4 + exFAT /saves"
+          },
+          {
+            num: "L2",
+            name: "Linux Kernel & Drivers",
+            status: "Reused (H700 BSP)",
+            statusClass: "reused",
+            badge: "badge-blue",
+            desc: "Reuse the exact verified kernel Image + .dtb + essential display/audio/input modules extracted from pinned base.",
+            tech: "Extracted H700 kernel + .dtb (Wi-Fi/BT .ko omitted)"
+          },
+          {
+            num: "L1",
+            name: "Bootloader (U-Boot SPL)",
+            status: "Reused (H700 BSP)",
+            statusClass: "reused",
+            badge: "badge-blue",
+            desc: "Proven RG35XX Pro SPL + U-Boot offsets packed cleanly by genimage—zero RAM-training risk.",
+            tech: "Pinned SPL/U-Boot blob in genimage.cfg"
+          }
+        ],
+        pros: [
+          "Genuinely YOUR OS: every running process is yours, booting in ~2–4 seconds straight into Niko's screen.",
+          "Physically impossible to go online—Wi-Fi & Bluetooth kernel modules and tools simply don't exist in the image.",
+          "One declarative command (just build-os) outputs a reproducible ~40 MB flashable SD image."
+        ],
+        cons: [
+          "We must implement power button shutdown/sleep, volume/brightness keys, battery HUD, and HDMI switching in our Go daemon.",
+          "Adds ~4–6 days of Linux bring-up & testing on the Black dev unit—tighter for Christmas, ideal right after."
+        ]
+      },
+      C: {
+        heading: "Tier C — Full Mainline Linux + U-Boot",
+        badgeText: "Deep Embedded Linux",
+        badgeClass: "badge-purple",
+        metrics: [
+          { label: "Boot to Game", value: "~3–5 seconds" },
+          { label: "Image Size", value: "~40–90 MB (.img.gz)" },
+          { label: "Graphics Stack", value: "Open-source Mesa Panfrost" },
+          { label: "Dec 25 Risk", value: "High (Post-V1)" }
+        ],
+        layers: [
+          {
+            num: "L4",
+            name: "Shell & Game Runtime",
+            status: "We build",
+            statusClass: "owned",
+            badge: "badge-teal",
+            desc: "Identical Go OS shell, Game Picker, and native game runtime—zero rewrite from Tier A or B.",
+            tech: "cmd/os (Go) • KMSDRM / OpenGL ES 3.1"
+          },
+          {
+            num: "L3",
+            name: "RootFS & Init",
+            status: "We build",
+            statusClass: "owned",
+            badge: "badge-teal",
+            desc: "Clean 64-bit aarch64 Buildroot userspace with Mesa Panfrost, PipeWire/ALSA, and zero legacy blobs.",
+            tech: "Buildroot external tree • aarch64-linux-gnu • genimage"
+          },
+          {
+            num: "L2",
+            name: "Linux Kernel & Drivers",
+            status: "Mainline from src",
+            statusClass: "mainline",
+            badge: "badge-purple",
+            desc: "Upstream Linux 6.x kernel with sun50i-h700 RG35XX Pro Device Tree (.dts), Panfrost, and AXP717 PMIC patches.",
+            tech: "Linux 6.x • sun50i-h700-anbernic-rg35xx-pro.dtb"
+          },
+          {
+            num: "L1",
+            name: "Bootloader (U-Boot SPL)",
+            status: "Mainline from src",
+            statusClass: "mainline",
+            badge: "badge-purple",
+            desc: "Upstream U-Boot + ARM Trusted Firmware (bl31.bin) compiled for H700 LPDDR4 timings.",
+            tech: "u-boot-sunxi-with-spl.bin • ATF bl31"
+          }
+        ],
+        pros: [
+          "100% open-source modern 64-bit Linux stack with zero proprietary vendor blobs.",
+          "Unlocks modern kernel features (Panfrost OpenGL ES 3.1, modern CPU governors, zram, clean DRM/KMS).",
+          "Incredibly rewarding embedded-Linux engineering project once Christmas pressure is off."
+        ],
+        cons: [
+          "H700 mainline still has sharp edges around RG35XX Pro panel init, dual sticks, deep sleep, and HDMI audio.",
+          "Early-boot failures produce a black screen that typically requires opening the case and attaching a USB-to-UART serial adapter."
+        ]
+      }
+    };
+
+    const PATHS = {
+      1: {
+        title: "Path 1 (Recommended): Tier A for Christmas → Tier B Custom OS in January",
+        badge: "Lowest Risk • Zero Rework",
+        badgeClass: "badge-emerald",
+        summary: "Guarantees Niko opens a polished, 100% offline Mount Diablo handheld on Dec 25, then seamlessly swaps Layer 3 to a true ~40 MB custom Go-as-init OS without rewriting the game runtime.",
+        milestones: [
+          { when: "Dec 12–13", title: "Phase 0 + Phase 1 Recon", desc: "Build rgtool (safe sd-detect & flash), boot muOS on Kingston #1, and record exact kernel/SDL2/input/PMIC facts in docs/device-facts.md." },
+          { when: "Dec 14–19", title: "Phase 2 Native Runtime", desc: "Run the goja vs. QuickJS spike and build Mount Diablo's Go runtime (renderer, chiptune synth, gamepad input, macOS + ARM64)." },
+          { when: "Dec 20–23", title: "Phase 3 Strict V1 Ship", desc: "Apply Tier A muOS direct-boot + Wi-Fi/BT disable + Kiosk lock; reproduce cleanly on Kingston #2 for Niko's Teal gift unit." },
+          { when: "Jan 2027+", title: "Phase 4: True Custom OS (Tier B)", desc: "Build a custom Buildroot/Go appliance rootfs reusing the proven H700 kernel, add Game Picker, math/co-op games, and ~3s boot." }
+        ]
+      },
+      2: {
+        title: "Path 2 (Ambitious): Go Straight to Tier B Custom Appliance OS for Christmas",
+        badge: "True Custom OS Day 1",
+        badgeClass: "badge-amber",
+        summary: "Skips muOS's userspace completely for V1. Still reuses the proven H700 bootloader + kernel extracted in Phase 1, while building a minimal Docker/Buildroot rootfs that boots straight into our Go binary.",
+        milestones: [
+          { when: "Dec 12–13", title: "Phase 0 + Kernel Extract", desc: "Build rgtool, boot pinned muOS once on Kingston #1 to verify hardware and extract the proven U-Boot + kernel + DTB + essential drivers." },
+          { when: "Dec 14–16", title: "Minimal RootFS Boot Proof", desc: "Build a ~35 MB custom image (Buildroot/Alpine + genimage) that boots straight to a Go framebuffer hello-world on the Black unit." },
+          { when: "Dec 17–21", title: "Mount Diablo + System Daemon", desc: "Integrate Mount Diablo runtime plus Go handlers for power button shutdown, volume/brightness keys, battery indicator, and Mini-HDMI." },
+          { when: "Dec 22–24", title: "QA & Flash Gift Card #2", desc: "Soak-test battery drain, charging, sleep/power-off, and Mini-HDMI; flash Kingston #2 from scratch via just build-os && just flash." }
+        ]
+      },
+      3: {
+        title: "Path 3 (Embedded Lab): Tier A Gift Card + Mainline Tier C R&D",
+        badge: "Pure Open-Source Linux Lab",
+        badgeClass: "badge-purple",
+        summary: "Keeps Niko's Christmas deadline safe with a Tier A card while using the Black dev unit + Kingston #1 as a pure mainline Linux 6.x / U-Boot / Mesa Panfrost Buildroot sandbox.",
+        milestones: [
+          { when: "Dec 12–23", title: "Lock In Christmas Gift (Tier A)", desc: "Ship Mount Diablo reliably on Kingston #2 so Dec 25 is completely de-risked." },
+          { when: "Jan 2027", title: "Mainline U-Boot + Kernel 6.x", desc: "Set up a Buildroot br2-external tree for sun50i-h700; validate LPDDR4 boot, display panel, and UART console if needed." },
+          { when: "Feb 2027", title: "Panfrost GPU + PMIC Bring-up", desc: "Enable Mesa Panfrost OpenGL ES 3.1, audio routing, dual thumbsticks, and AXP717 suspend/charging." },
+          { when: "Ongoing", title: "Drop In Existing Go OS & Games", desc: "Run the exact same Layer 4 Game Picker, Mount Diablo, and math/co-op library on a 100% open-source modern Linux stack." }
+        ]
+      }
+    };
+
+    function renderTier(tierKey) {
+      const t = TIERS[tierKey];
+      document.querySelectorAll(".tier-tab").forEach(btn => {
+        const active = btn.dataset.tier === tierKey;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+
+      const stackEl = document.getElementById("stack-view");
+      stackEl.innerHTML = t.layers.map(l => `
+        <div class="layer ${l.statusClass}">
+          <div class="layer-top">
+            <div class="layer-name">
+              <span class="layer-num">${l.num}</span>
+              <span>${l.name}</span>
+            </div>
+            <span class="badge ${l.badge}">${l.status}</span>
+          </div>
+          <div class="layer-desc">${l.desc}</div>
+          <div class="layer-tech">${l.tech}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("detail-heading").textContent = t.heading;
+      const badgeEl = document.getElementById("detail-badge");
+      badgeEl.textContent = t.badgeText;
+      badgeEl.className = `badge ${t.badgeClass}`;
+
+      document.getElementById("metrics-view").innerHTML = t.metrics.map(m => `
+        <div class="metric">
+          <div class="metric-label">${m.label}</div>
+          <div class="metric-val">${m.value}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("pros-list").innerHTML = t.pros.map(p => `<li>${p}</li>`).join("");
+      document.getElementById("cons-list").innerHTML = t.cons.map(c => `<li>${c}</li>`).join("");
+    }
+
+    function renderPath(pathKey) {
+      const p = PATHS[pathKey];
+      document.querySelectorAll(".path-card").forEach(card => {
+        card.classList.toggle("selected", card.dataset.path === String(pathKey));
+      });
+
+      document.getElementById("roadmap-detail").innerHTML = `
+        <div class="roadmap-header">
+          <div>
+            <h3>${p.title}</h3>
+            <p style="color: var(--text-muted); font-size: 13.5px; margin-top: 4px;">${p.summary}</p>
+          </div>
+          <span class="badge ${p.badgeClass}">${p.badge}</span>
+        </div>
+        <div class="milestones">
+          ${p.milestones.map(m => `
+            <div class="milestone">
+              <div class="milestone-when">${m.when}</div>
+              <h4>${m.title}</h4>
+              <p>${m.desc}</p>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    document.querySelectorAll(".tier-tab").forEach(btn => {
+      btn.addEventListener("click", () => renderTier(btn.dataset.tier));
+    });
+
+    document.querySelectorAll(".path-card").forEach(card => {
+      const activate = () => renderPath(card.dataset.path);
+      card.addEventListener("click", activate);
+      card.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          activate();
+        }
+      });
+    });
+
+    renderTier("A");
+    renderPath("1");
+  </script>
+</body>
+</html>
