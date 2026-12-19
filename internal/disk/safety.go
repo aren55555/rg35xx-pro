@@ -210,17 +210,38 @@ func isMacOSSystemMount(mp string) bool {
 
 func isStockAnbernicOEM(entry DiskListEntry) bool {
 	hasVolumn := false
+	hasBaseUUID := false
+	hasMustardMarker := false
+
 	for _, p := range entry.Partitions {
-		if strings.HasPrefix(strings.ToUpper(p.DiskUUID), anbernicOEMUUIDPrefix) {
+		uuid := strings.ToUpper(strings.TrimSpace(p.DiskUUID))
+		vol := strings.TrimSpace(p.VolumeName)
+
+		// Partitions s5-s7 on stock Anbernic OEM cards carry sequential UUIDs
+		// ...8E49..4B. MustardOS reuses s1-s4 (...8E45..48) for H700 boot,
+		// but replaces s5+ with its own rootfs and MustardOS/BOOT volumes.
+		if uuid == "A0085546-4166-744A-A353-FCA9272B8E49" ||
+			uuid == "A0085546-4166-744A-A353-FCA9272B8E4A" ||
+			uuid == "A0085546-4166-744A-A353-FCA9272B8E4B" {
 			return true
 		}
-		if strings.EqualFold(strings.TrimSpace(p.VolumeName), "Volumn") {
+		if strings.HasPrefix(uuid, anbernicOEMUUIDPrefix) {
+			hasBaseUUID = true
+		}
+		if strings.EqualFold(vol, "Volumn") {
 			hasVolumn = true
 		}
+		if strings.EqualFold(vol, "MustardOS") || strings.EqualFold(vol, "BOOT") {
+			hasMustardMarker = true
+		}
 	}
+
 	// Anbernic's stock TF1 layout includes a multi-partition GPT table with a
 	// uniquely misspelled "Volumn" boot-assets partition.
-	return hasVolumn && len(entry.Partitions) >= 2
+	if hasVolumn && len(entry.Partitions) >= 2 {
+		return true
+	}
+	return hasBaseUUID && !hasMustardMarker
 }
 
 // FormatBytes formats a byte count using decimal SI units matching macOS diskutil.

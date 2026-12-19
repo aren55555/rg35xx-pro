@@ -418,6 +418,10 @@ func (w MacOSRawWriter) WriteImage(ctx context.Context, target Assessment, r io.
 		return counter.total, fmt.Errorf("sync after flash: %w", err)
 	}
 	if _, err := runner.Run(ctx, "diskutil", "eject", target.DeviceNode); err != nil {
+		if strings.Contains(err.Error(), "Failed to find disk") {
+			_, _ = fmt.Fprintf(out, "Flash complete. %s was already detached after sync.\n", target.DeviceID)
+			return counter.total, nil
+		}
 		return counter.total, fmt.Errorf("eject %s: %w", target.DeviceNode, err)
 	}
 	_, _ = fmt.Fprintf(out, "Flash complete. %s safely ejected.\n", target.DeviceID)
