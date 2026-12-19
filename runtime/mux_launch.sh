@@ -27,8 +27,19 @@ if [ "$#" -eq 0 ]; then
     echo "GAME_BUNDLE=$GAME_BUNDLE"
 fi
 
+# Match muOS 2606.0's built-in application wrapper (no set -u).
+if [ -r /opt/muos/script/var/stage.sh ] && [ -r /opt/muos/script/var/retro.sh ]; then
+    . /opt/muos/script/var/stage.sh
+    . /opt/muos/script/var/retro.sh
+    SETUP_STAGE_OVERLAY
+    SETUP_APP "rg-runtime" ""
+fi
+
 if [ -z "${SDL_GAMECONTROLLERCONFIG_FILE:-}" ] && [ -r /usr/lib/gamecontrollerdb.txt ]; then
     export SDL_GAMECONTROLLERCONFIG_FILE="/usr/lib/gamecontrollerdb.txt"
+fi
+if [ -z "${RG_NODE_BIN:-}" ] && [ -x "$APP_DIR/bin/node" ]; then
+    export RG_NODE_BIN="$APP_DIR/bin/node"
 fi
 export HOME="$APP_DIR"
 
@@ -44,4 +55,5 @@ fi
 "$RUN_BIN" --mode=elm --game="$GAME_BUNDLE"
 STATUS=$?
 echo "=== rg-runtime exited with status $STATUS ==="
+sync
 exit "$STATUS"

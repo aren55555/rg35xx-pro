@@ -168,12 +168,12 @@ Every stage below has a concrete **Validation Gate** that must pass before movin
 - **Validation Gate:** `just run-local` plays Mount Diablo smoothly on macOS at 60fps with full chiptune audio/SFX and controls, and headless Go tests pass.
 
 ### Stage 4 — Mount Diablo Live on Black Dev Unit *(Target: Dec 19–20)*
-- [ ] Cross-compile `linux/arm64` runtime (`just build-runtime-arm64`) and `just deploy` Mount Diablo onto **Kingston Card #1**.
-- [ ] Play-test on the **Black** RG35XX Pro (handheld mode + Mini-HDMI TV output).
+- [x] Cross-compile `linux/arm64` runtime (`just build-runtime-arm64`) and `just deploy` Mount Diablo onto **Kingston Card #1**.
+- [x] Play-test on the **Black** RG35XX Pro (handheld mode + Mini-HDMI TV output).
 - **Validation Gate:** Full playthrough works on hardware at locked 60fps with crisp pixel scaling, chiptune music/SFX, responsive D-pad/buttons, working volume/power/sleep controls, and verified Mini-HDMI output.
 
 ### Stage 5 — 100% Offline Lockdown, Direct Boot & Branding *(Target: Dec 21–22)*
-- [ ] Implement `internal/overlay`:
+- [x] Implement `internal/overlay`:
   - Disable both **Wi-Fi and Bluetooth** at the OS level (`wifi_enabled = false`, `bluetooth_enabled = false`) + apply muOS Kiosk restrictions.
   - Configure direct boot into Mount Diablo on power-on via `MUOS/init/` + `mux_launch.sh` (zero muOS menus exposed).
   - Add custom 24-bit `bootlogo.bmp` splash (Level 1 branding) so power-on feels 100% bespoke.

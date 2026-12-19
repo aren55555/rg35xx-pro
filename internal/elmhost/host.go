@@ -1,20 +1,26 @@
 package elmhost
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"os"
-
-	"github.com/buke/quickjs-go"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
 )
 
-// Config controls Elm runtime initialization flags.
+// Config controls Elm runtime initialization flags and Node.js V8 JIT binary path.
 type Config struct {
 	Debug      bool
 	TitleBoss  int            // 1..11; 0 picks randomly
 	Seed       int            // optional >0 seed flag for elm-canvas-v1 games
 	ExtraFlags map[string]any // optional extra JSON flags merged into init flags
+	NodePath   string         // optional explicit path to node binary
 }
 
 // ParseFlagsJSON parses a JSON object string into ExtraFlags.
@@ -52,320 +58,438 @@ func BuildFlags(cfg Config) map[string]any {
 	return flags
 }
 
-// Host embeds a compiled Elm Browser.element bundle (e.g. Mount Diablo elm.js)
-// inside QuickJS with a minimal browser/rAF/port shim.
+// Host runs a compiled Elm Browser.element bundle (e.g. Mount Diablo elm.js)
+// inside a persistent Node.js V8 JIT helper process communicating over stdin/stdout.
 type Host struct {
-	rt         *quickjs.Runtime
-	ctx        *quickjs.Context
-	stepFn     *quickjs.Value
-	sendPadsFn *quickjs.Value
-	keyEventFn *quickjs.Value
+	cmd        *exec.Cmd
+	stdin      io.WriteCloser
+	stdinBuf   *bufio.Writer
+	stdoutBuf  *bufio.Reader
+	stderrBuf  bytes.Buffer
+	tempBundle string
 
 	sheet      SpriteSheet
 	hasSheet   bool
 	audioBanks [][]byte
 	music      string
 	frame      Frame
-	hasFrame   bool
 	lastPads   [4]PadState
-	padsSent   bool
 	frameCount uint64
-	lastErr    error
 }
 
-const browserShimJS = `
-(function(global) {
-  var nowMs = 0;
-  var nextRafId = 1;
-  var rafQueue = [];
-  var listeners = {};
+const nodeRunnerJS = `
+'use strict';
+const fs = require('fs');
 
-  function addListener(type, fn) {
-    if (!listeners[type]) listeners[type] = [];
-    listeners[type].push(fn);
-  }
-  function removeListener(type, fn) {
-    var list = listeners[type];
-    if (!list) return;
-    for (var i = list.length - 1; i >= 0; i--) {
-      if (list[i] === fn) list.splice(i, 1);
-    }
-  }
-  function makeNode(tag) {
-    return {
-      nodeType: 1,
-      tagName: tag || 'DIV',
-      attributes: [],
-      childNodes: [],
-      style: {},
-      parentNode: null,
-      appendChild: function(c) { c.parentNode = this; this.childNodes.push(c); return c; },
-      removeChild: function(c) {
-        var i = this.childNodes.indexOf(c);
-        if (i >= 0) this.childNodes.splice(i, 1);
-        c.parentNode = null;
-        return c;
-      },
-      replaceChild: function(n, o) {
-        var i = this.childNodes.indexOf(o);
-        n.parentNode = this;
-        if (i >= 0) this.childNodes[i] = n;
-        else this.childNodes.push(n);
-        return o;
-      },
-      insertBefore: function(n, ref) {
-        n.parentNode = this;
-        var i = this.childNodes.indexOf(ref);
-        if (i >= 0) this.childNodes.splice(i, 0, n);
-        else this.childNodes.push(n);
-        return n;
-      },
-      setAttribute: function() {},
-      removeAttribute: function() {},
-      addEventListener: addListener,
-      removeEventListener: removeListener
-    };
-  }
+const bundlePath = process.argv[1];
+const initFlags = JSON.parse(process.argv[2] || '{}');
 
-  var doc = {
-    hidden: false,
-    visibilityState: 'visible',
-    body: makeNode('BODY'),
-    documentElement: makeNode('HTML'),
-    createTextNode: function(text) { return { nodeType: 3, data: String(text), replaceData: function(o, l, s) { this.data = s; } }; },
-    createElement: makeNode,
-    createElementNS: function(_ns, tag) { return makeNode(tag); },
-    createDocumentFragment: function() { return makeNode('#fragment'); },
+let nowMs = 0;
+let nextRafId = 1;
+let rafQueue = [];
+const listeners = Object.create(null);
+
+function addListener(type, fn) {
+  if (!listeners[type]) listeners[type] = [];
+  listeners[type].push(fn);
+}
+function removeListener(type, fn) {
+  const list = listeners[type];
+  if (!list) return;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i] === fn) list.splice(i, 1);
+  }
+}
+function makeNode(tag) {
+  return {
+    nodeType: 1,
+    tagName: tag || 'DIV',
+    attributes: [],
+    childNodes: [],
+    style: {},
+    parentNode: null,
+    appendChild(c) { c.parentNode = this; this.childNodes.push(c); return c; },
+    removeChild(c) {
+      const i = this.childNodes.indexOf(c);
+      if (i >= 0) this.childNodes.splice(i, 1);
+      c.parentNode = null;
+      return c;
+    },
+    replaceChild(n, o) {
+      const i = this.childNodes.indexOf(o);
+      n.parentNode = this;
+      if (i >= 0) this.childNodes[i] = n;
+      else this.childNodes.push(n);
+      return o;
+    },
+    insertBefore(n, ref) {
+      n.parentNode = this;
+      const i = this.childNodes.indexOf(ref);
+      if (i >= 0) this.childNodes.splice(i, 0, n);
+      else this.childNodes.push(n);
+      return n;
+    },
+    setAttribute() {},
+    removeAttribute() {},
     addEventListener: addListener,
     removeEventListener: removeListener
   };
-
-  global.window = global;
-  global.self = global;
-  global.document = doc;
-  global.navigator = { userAgent: 'rg35xx-pro' };
-  global.location = { href: 'http://localhost/', search: '', pathname: '/', hash: '' };
-  global.console = global.console || { log: function() {}, warn: function() {}, error: function() {} };
-  global.performance = { now: function() { return nowMs; } };
-  global.Date.now = function() { return Math.floor(nowMs); };
-
-  global.addEventListener = addListener;
-  global.removeEventListener = removeListener;
-
-  global.requestAnimationFrame = function(cb) {
-    var id = nextRafId++;
-    rafQueue.push({ id: id, cb: cb });
-    return id;
-  };
-  global.cancelAnimationFrame = function(id) {
-    for (var i = rafQueue.length - 1; i >= 0; i--) {
-      if (rafQueue[i].id === id) rafQueue.splice(i, 1);
-    }
-  };
-  global.setTimeout = function(cb) {
-    return global.requestAnimationFrame(cb);
-  };
-  global.clearTimeout = global.cancelAnimationFrame;
-
-  global.__rgStep = function(dtMs) {
-    nowMs += dtMs;
-    var batch = rafQueue;
-    rafQueue = [];
-    for (var i = 0; i < batch.length; i++) {
-      batch[i].cb(nowMs);
-    }
-  };
-
-  global.__rgDispatchKey = function(type, code, repeat) {
-    var list = listeners[type];
-    if (!list) return;
-    var ev = { type: type, code: code, key: code, repeat: !!repeat, preventDefault: function() {} };
-    for (var i = 0; i < list.length; i++) {
-      list[i](ev);
-    }
-  };
-
-  global.__rgBoot = function(flagsJSON) {
-    if (!global.Elm || !global.Elm.Main || !global.Elm.Main.init) {
-      throw new Error('Elm.Main.init not found');
-    }
-    var parent = makeNode('DIV');
-    var mount = makeNode('DIV');
-    parent.appendChild(mount);
-
-    var flags = JSON.parse(flagsJSON);
-    var app = global.Elm.Main.init({
-      node: mount,
-      flags: flags
-    });
-    if (app.ports && app.ports.sprites) {
-      app.ports.sprites.subscribe(function(sheet) {
-        global.__rgOnSprites(JSON.stringify(sheet));
-      });
-    }
-    if (app.ports && app.ports.audio) {
-      app.ports.audio.subscribe(function(bank) {
-        global.__rgOnAudio(JSON.stringify(bank));
-      });
-    }
-    if (app.ports && app.ports.frame) {
-      app.ports.frame.subscribe(function(f) {
-        global.__rgOnFrame(JSON.stringify(f));
-      });
-    }
-    if (app.ports && app.ports.music) {
-      app.ports.music.subscribe(function(t) {
-        global.__rgOnMusic(String(t));
-      });
-    }
-    global.__rgSendPads = function(padsJSON) {
-      if (!app.ports || !app.ports.gamepads) return;
-      app.ports.gamepads.send(JSON.parse(padsJSON));
-    };
-  };
-})(globalThis);
-`
-
-// NewFromFile loads a compiled Elm JS file (e.g. .build/games/mount-diablo/elm.js)
-// and boots Elm.Main in QuickJS.
-func NewFromFile(path string, cfg Config) (*Host, error) {
-	src, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read Elm bundle %s: %w", path, err)
-	}
-	return New(src, cfg)
 }
 
-// New compiles and boots an Elm JS bundle in an isolated QuickJS runtime.
-func New(elmJS []byte, cfg Config) (*Host, error) {
-	rt := quickjs.NewRuntime(
-		quickjs.WithMemoryLimit(128*1024*1024), // 128 MB cap well inside RG35XX Pro's 1 GB RAM
-		quickjs.WithMaxStackSize(0),            // Safe across Go goroutine OS-thread migration
-	)
-	ctx := rt.NewContext()
+const doc = {
+  hidden: false,
+  visibilityState: 'visible',
+  body: makeNode('BODY'),
+  documentElement: makeNode('HTML'),
+  createTextNode(text) { return { nodeType: 3, data: String(text), replaceData(_o, _l, s) { this.data = s; } }; },
+  createElement: makeNode,
+  createElementNS(_ns, tag) { return makeNode(tag); },
+  createDocumentFragment() { return makeNode('#fragment'); },
+  addEventListener: addListener,
+  removeEventListener: removeListener
+};
 
-	h := &Host{
-		rt:    rt,
-		ctx:   ctx,
-		music: "none",
-		frame: Frame{
-			Draws: make([]DrawCmd, 0, 512),
-			SFX:   make([]string, 0, 16),
-		},
+globalThis.window = globalThis;
+globalThis.self = globalThis;
+globalThis.document = doc;
+if (!globalThis.navigator) globalThis.navigator = { userAgent: 'rg35xx-pro' };
+globalThis.location = { href: 'http://localhost/', search: '', pathname: '/', hash: '' };
+globalThis.performance = { now: () => nowMs };
+Date.now = () => Math.floor(nowMs);
+globalThis.addEventListener = addListener;
+globalThis.removeEventListener = removeListener;
+
+globalThis.requestAnimationFrame = (cb) => {
+  const id = nextRafId++;
+  rafQueue.push({ id, cb });
+  return id;
+};
+globalThis.cancelAnimationFrame = (id) => {
+  for (let i = rafQueue.length - 1; i >= 0; i--) {
+    if (rafQueue[i].id === id) rafQueue.splice(i, 1);
+  }
+};
+globalThis.setTimeout = (cb) => globalThis.requestAnimationFrame(cb);
+globalThis.clearTimeout = globalThis.cancelAnimationFrame;
+
+const code = fs.readFileSync(bundlePath, 'utf8');
+new Function(code).call(globalThis);
+
+if (!globalThis.Elm || !globalThis.Elm.Main || !globalThis.Elm.Main.init) {
+  throw new Error('Elm.Main.init not found in ' + bundlePath);
+}
+
+let spriteSheet = null;
+let currentMusic = 'none';
+let pendingAudioBanks = [];
+let lastFrame = { draws: [], sfx: [], muted: false };
+
+const parent = makeNode('DIV');
+const mount = makeNode('DIV');
+parent.appendChild(mount);
+
+const app = globalThis.Elm.Main.init({
+  node: mount,
+  flags: initFlags
+});
+
+if (app.ports && app.ports.sprites) {
+  app.ports.sprites.subscribe((sheet) => { spriteSheet = sheet; });
+}
+if (app.ports && app.ports.audio) {
+  app.ports.audio.subscribe((bank) => { pendingAudioBanks.push(JSON.stringify(bank)); });
+}
+if (app.ports && app.ports.frame) {
+  app.ports.frame.subscribe((f) => { lastFrame = f; });
+}
+if (app.ports && app.ports.music) {
+  app.ports.music.subscribe((t) => { currentMusic = String(t); });
+}
+
+function stepRaf(dtMs) {
+  nowMs += dtMs;
+  const batch = rafQueue;
+  rafQueue = [];
+  for (let i = 0; i < batch.length; i++) {
+    batch[i].cb(nowMs);
+  }
+}
+
+function decodePad(m) {
+  return {
+    left: (m & 1) !== 0,
+    right: (m & 2) !== 0,
+    up: (m & 4) !== 0,
+    down: (m & 8) !== 0,
+    start: (m & 16) !== 0,
+    a: (m & 32) !== 0,
+    b: (m & 64) !== 0,
+    x: (m & 128) !== 0,
+    y: (m & 256) !== 0,
+    l: (m & 512) !== 0,
+    r: (m & 1024) !== 0,
+    select: (m & 2048) !== 0
+  };
+}
+
+let lastPadKey = '';
+
+// Flush initial startup commands (sprites, audio, initial music ports).
+stepRaf(0);
+const startupBanks = pendingAudioBanks;
+pendingAudioBanks = [];
+process.stdout.write(JSON.stringify({ sprites: spriteSheet, music: currentMusic, audioBanks: startupBanks }) + '\n');
+
+let pending = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => {
+  pending += chunk;
+  let nl;
+  while ((nl = pending.indexOf('\n')) !== -1) {
+    const line = pending.slice(0, nl);
+    pending = pending.slice(nl + 1);
+    if (!line) continue;
+    const parts = line.split(' ');
+    const op = parts[0];
+    if (op === 'K') {
+      const type = parts[1] === '1' ? 'keydown' : 'keyup';
+      const repeat = parts[2] === '1';
+      const code = parts[3] || '';
+      const list = listeners[type];
+      if (list) {
+        const ev = { type, code, key: code, repeat, preventDefault() {} };
+        for (let i = 0; i < list.length; i++) list[i](ev);
+      }
+      continue;
+    }
+    if (op === 'S') {
+      const dtMs = parseFloat(parts[1]) || 16.666;
+      const m0 = parseInt(parts[2], 10) || 0;
+      const m1 = parseInt(parts[3], 10) || 0;
+      const m2 = parseInt(parts[4], 10) || 0;
+      const m3 = parseInt(parts[5], 10) || 0;
+      const padKey = m0 + ',' + m1 + ',' + m2 + ',' + m3;
+      if (padKey !== lastPadKey) {
+        lastPadKey = padKey;
+        if (app.ports && app.ports.gamepads) {
+          app.ports.gamepads.send([decodePad(m0), decodePad(m1), decodePad(m2), decodePad(m3)]);
+        }
+      }
+      lastFrame = { draws: [], sfx: [], muted: lastFrame.muted };
+      stepRaf(dtMs);
+      const draws = lastFrame.draws || [];
+      const sfx = lastFrame.sfx || [];
+      const banks = pendingAudioBanks;
+      pendingAudioBanks = [];
+      let out = 'F ' + (lastFrame.muted ? '1' : '0') + ' ' + (currentMusic || 'none') + ' ' + sfx.length + ' ' + draws.length + ' ' + banks.length + '\n';
+      for (let i = 0; i < banks.length; i++) {
+        out += banks[i] + '\n';
+      }
+      for (let i = 0; i < sfx.length; i++) {
+        out += sfx[i] + '\n';
+      }
+      for (let i = 0; i < draws.length; i++) {
+        const d = draws[i];
+        switch (d[0]) {
+          case 'r': out += 'r\t' + d[1] + '\t' + d[2] + '\t' + d[3] + '\t' + d[4] + '\t' + d[5] + '\n'; break;
+          case 's': out += 's\t' + d[1] + '\t' + d[2] + '\t' + d[3] + '\t' + d[4] + '\t' + d[5] + '\t' + d[6] + '\t' + d[7] + '\n'; break;
+          case 't': out += 't\t' + d[2] + '\t' + d[3] + '\t' + d[4] + '\t' + d[5] + '\t' + d[6] + '\t' + String(d[1]).replace(/[\r\n]+/g, ' ') + '\n'; break;
+          case 'c': out += 'c\t' + d[1] + '\t' + d[2] + '\t' + d[3] + '\t' + d[4] + '\t' + d[5] + '\n'; break;
+          case 'l': out += 'l\t' + d[1] + '\t' + d[2] + '\t' + d[3] + '\t' + d[4] + '\t' + d[5] + '\t' + d[6] + '\n'; break;
+          case 'a': out += 'a\t' + d[1] + '\n'; break;
+          default: out += 'x\n'; break;
+        }
+      }
+      process.stdout.write(out);
+    }
+  }
+});
+process.stdin.on('end', () => process.exit(0));
+`
+
+// NewFromFile boots a compiled Elm JS file inside a Node.js V8 JIT worker process.
+func NewFromFile(path string, cfg Config) (*Host, error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("resolve Elm bundle %s: %w", path, err)
 	}
+	if _, err := os.Stat(absPath); err != nil {
+		return nil, fmt.Errorf("stat Elm bundle %s: %w", absPath, err)
+	}
+	return spawnHost(absPath, "", cfg)
+}
 
-	cleanup := true
-	defer func() {
-		if cleanup {
-			h.Close()
-		}
-	}()
-
-	if err := evalCheck(ctx, browserShimJS, "init browser shim"); err != nil {
+// New boots raw Elm JS bytes inside a Node.js V8 JIT worker process.
+func New(elmJS []byte, cfg Config) (*Host, error) {
+	tmp, err := os.CreateTemp("", "rg-elm-*.js")
+	if err != nil {
+		return nil, fmt.Errorf("create temp Elm bundle: %w", err)
+	}
+	tmpPath := tmp.Name()
+	if _, err := tmp.Write(elmJS); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
 		return nil, err
 	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return nil, err
+	}
+	return spawnHost(tmpPath, tmpPath, cfg)
+}
 
-	// Register Go port receivers on globalThis.
-	globals := ctx.Globals()
-	globals.Set("__rgOnSprites", ctx.Function(func(_ *quickjs.Context, _ *quickjs.Value, args []*quickjs.Value) *quickjs.Value {
-		if len(args) > 0 {
-			if err := h.decodeSpriteSheetJSON(args[0].String()); err != nil {
-				h.lastErr = err
-			}
+func spawnHost(bundlePath, tempBundle string, cfg Config) (*Host, error) {
+	nodeBin, err := resolveNodeBinary(cfg.NodePath, bundlePath)
+	if err != nil {
+		if tempBundle != "" {
+			_ = os.Remove(tempBundle)
 		}
-		return ctx.Undefined()
-	}))
-	globals.Set("__rgOnFrame", ctx.Function(func(_ *quickjs.Context, _ *quickjs.Value, args []*quickjs.Value) *quickjs.Value {
-		if len(args) > 0 {
-			if err := h.decodeFrameJSON(args[0].String()); err != nil {
-				h.lastErr = err
-			}
-		}
-		return ctx.Undefined()
-	}))
-	globals.Set("__rgOnAudio", ctx.Function(func(_ *quickjs.Context, _ *quickjs.Value, args []*quickjs.Value) *quickjs.Value {
-		if len(args) > 0 {
-			raw := []byte(args[0].String())
-			if !json.Valid(raw) {
-				h.lastErr = fmt.Errorf("decode audio port: invalid JSON")
-			} else {
-				h.audioBanks = append(h.audioBanks, raw)
-			}
-		}
-		return ctx.Undefined()
-	}))
-	globals.Set("__rgOnMusic", ctx.Function(func(_ *quickjs.Context, _ *quickjs.Value, args []*quickjs.Value) *quickjs.Value {
-		if len(args) > 0 {
-			h.music = args[0].String()
-		}
-		return ctx.Undefined()
-	}))
-
-	if err := evalCheck(ctx, string(elmJS), "evaluate Elm bundle"); err != nil {
 		return nil, err
 	}
 
 	flagsBytes, err := json.Marshal(BuildFlags(cfg))
 	if err != nil {
+		if tempBundle != "" {
+			_ = os.Remove(tempBundle)
+		}
 		return nil, fmt.Errorf("marshal Elm flags: %w", err)
 	}
 
-	bootFn := globals.Get("__rgBoot")
-	defer bootFn.Free()
-	if !bootFn.IsFunction() {
-		return nil, fmt.Errorf("missing __rgBoot helper")
+	cmd := exec.Command(
+		nodeBin,
+		"--max-old-space-size=128",
+		"-e", nodeRunnerJS,
+		bundlePath,
+		string(flagsBytes),
+	)
+	cmd.Env = filteredChildEnv(os.Environ())
+
+	h := &Host{
+		cmd:        cmd,
+		tempBundle: tempBundle,
+		music:      "none",
+		frame: Frame{
+			Draws: make([]DrawCmd, 0, 512),
+			SFX:   make([]string, 0, 16),
+		},
+	}
+	cmd.Stderr = &h.stderrBuf
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		h.cleanupTemp()
+		return nil, fmt.Errorf("open node stdin pipe: %w", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		_ = stdin.Close()
+		h.cleanupTemp()
+		return nil, fmt.Errorf("open node stdout pipe: %w", err)
 	}
 
-	argFlags := ctx.String(string(flagsBytes))
-	bootRes := ctx.Invoke(bootFn, globals, argFlags)
-	argFlags.Free()
-	if bootRes.IsException() {
-		err := ctx.Exception()
-		bootRes.Free()
-		return nil, fmt.Errorf("Elm.Main.init failed: %w", err)
-	}
-	bootRes.Free()
-
-	h.stepFn = globals.Get("__rgStep")
-	h.sendPadsFn = globals.Get("__rgSendPads")
-	h.keyEventFn = globals.Get("__rgDispatchKey")
-	if !h.stepFn.IsFunction() || !h.sendPadsFn.IsFunction() || !h.keyEventFn.IsFunction() {
-		return nil, fmt.Errorf("missing QuickJS runtime helper functions")
+	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		h.cleanupTemp()
+		return nil, fmt.Errorf("start node (%s): %w", nodeBin, err)
 	}
 
-	// Flush initial Elm animation frame / startup sprites port.
-	if _, err := h.Step(0); err != nil {
-		return nil, fmt.Errorf("initial Elm tick failed: %w", err)
-	}
-	if h.lastErr != nil {
-		return nil, h.lastErr
+	h.stdin = stdin
+	h.stdinBuf = bufio.NewWriterSize(stdin, 4096)
+	h.stdoutBuf = bufio.NewReaderSize(stdout, 256*1024)
+
+	// Read startup ready message containing the baked sprite sheet, audio banks & initial music track.
+	readyLine, err := h.stdoutBuf.ReadBytes('\n')
+	if err != nil {
+		stderrMsg := strings.TrimSpace(h.stderrBuf.String())
+		h.Close()
+		if stderrMsg != "" {
+			return nil, fmt.Errorf("elm V8 boot failed: %w: %s", err, stderrMsg)
+		}
+		return nil, fmt.Errorf("elm V8 boot failed: %w", err)
 	}
 
-	cleanup = false
+	if err := h.decodeReadyJSON(readyLine); err != nil {
+		h.Close()
+		return nil, err
+	}
+
 	return h, nil
 }
 
-// Close frees the QuickJS context and runtime cleanly.
+func filteredChildEnv(environ []string) []string {
+	out := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		if strings.HasPrefix(kv, "LD_PRELOAD=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+func resolveNodeBinary(explicit, bundlePath string) (string, error) {
+	candidates := make([]string, 0, 10)
+	if explicit != "" {
+		candidates = append(candidates, explicit)
+	}
+	if env := os.Getenv("RG_NODE_BIN"); env != "" {
+		candidates = append(candidates, env)
+	}
+	if exe, err := os.Executable(); err == nil {
+		exeDir := filepath.Dir(exe)
+		candidates = append(candidates,
+			filepath.Join(exeDir, "node"),
+			filepath.Join(exeDir, "bin", "node"),
+		)
+	}
+	if bundlePath != "" {
+		// Support both <appDir>/game/elm.js and <appDir>/games/<id>/elm.js layouts.
+		p2 := filepath.Dir(filepath.Dir(bundlePath))
+		p3 := filepath.Dir(p2)
+		candidates = append(candidates,
+			filepath.Join(p2, "node"),
+			filepath.Join(p2, "bin", "node"),
+			filepath.Join(p3, "node"),
+			filepath.Join(p3, "bin", "node"),
+		)
+	}
+
+	for _, c := range candidates {
+		if info, err := os.Stat(c); err == nil && !info.IsDir() {
+			return c, nil
+		}
+	}
+
+	if p, err := exec.LookPath("node"); err == nil {
+		return p, nil
+	}
+	// Fallback to mise-installed Node 22 if PATH wasn't wrapped by mise exec.
+	if home, err := os.UserHomeDir(); err == nil {
+		matches, _ := filepath.Glob(filepath.Join(home, ".local", "share", "mise", "installs", "node", "*", "bin", "node"))
+		if len(matches) > 0 {
+			return matches[len(matches)-1], nil
+		}
+	}
+	return "", fmt.Errorf("node binary not found (set RG_NODE_BIN or install node via mise)")
+}
+
+// Close shuts down the Node.js V8 helper process cleanly.
 func (h *Host) Close() {
-	if h.stepFn != nil {
-		h.stepFn.Free()
-		h.stepFn = nil
+	if h.stdin != nil {
+		_ = h.stdin.Close()
+		h.stdin = nil
 	}
-	if h.sendPadsFn != nil {
-		h.sendPadsFn.Free()
-		h.sendPadsFn = nil
+	if h.cmd != nil && h.cmd.Process != nil {
+		_ = h.cmd.Wait()
+		h.cmd = nil
 	}
-	if h.keyEventFn != nil {
-		h.keyEventFn.Free()
-		h.keyEventFn = nil
-	}
-	if h.ctx != nil {
-		h.ctx.Close()
-		h.ctx = nil
-	}
-	if h.rt != nil {
-		h.rt.Close()
-		h.rt = nil
+	h.cleanupTemp()
+}
+
+func (h *Host) cleanupTemp() {
+	if h.tempBundle != "" {
+		_ = os.Remove(h.tempBundle)
+		h.tempBundle = ""
 	}
 }
 
@@ -390,83 +514,97 @@ func (h *Host) MusicTrack() string {
 	return h.music
 }
 
-// SendGamepads sends 4-player gamepad state into Ports.gamepads when changed.
+// SendGamepads updates the 4-player gamepad state that will be delivered on the next Step.
 func (h *Host) SendGamepads(pads [4]PadState) error {
-	if h.padsSent && pads == h.lastPads {
-		return nil
-	}
-	payload, err := json.Marshal(pads)
-	if err != nil {
-		return fmt.Errorf("marshal gamepads: %w", err)
-	}
-
-	arg := h.ctx.String(string(payload))
-	res := h.ctx.Invoke(h.sendPadsFn, h.ctx.Globals(), arg)
-	arg.Free()
-	if res.IsException() {
-		err := h.ctx.Exception()
-		res.Free()
-		return fmt.Errorf("send gamepads: %w", err)
-	}
-	res.Free()
 	h.lastPads = pads
-	h.padsSent = true
 	return nil
 }
 
 // DispatchKey dispatches a synthetic DOM keydown or keyup event ("KeyW", "Enter", etc.).
 func (h *Host) DispatchKey(down bool, code string, repeat bool) error {
-	evType := "keyup"
+	d := 0
 	if down {
-		evType = "keydown"
+		d = 1
 	}
-	a0 := h.ctx.String(evType)
-	a1 := h.ctx.String(code)
-	a2 := h.ctx.Bool(repeat)
-	res := h.ctx.Invoke(h.keyEventFn, h.ctx.Globals(), a0, a1, a2)
-	a0.Free()
-	a1.Free()
-	a2.Free()
-	if res.IsException() {
-		err := h.ctx.Exception()
-		res.Free()
-		return fmt.Errorf("dispatch key %s: %w", code, err)
+	r := 0
+	if repeat {
+		r = 1
 	}
-	res.Free()
-	return nil
+	_, err := fmt.Fprintf(h.stdinBuf, "K %d %d %s\n", d, r, code)
+	return err
 }
 
-// Step advances Elm by dtMs milliseconds and returns the emitted frame.
+// Step advances Elm by dtMs milliseconds in V8 JIT and returns the emitted frame.
 func (h *Host) Step(dtMs float64) (Frame, error) {
-	h.hasFrame = false
-	h.lastErr = nil
-	h.frame.SFX = h.frame.SFX[:0]
-
-	arg := h.ctx.Float64(dtMs)
-	res := h.ctx.Invoke(h.stepFn, h.ctx.Globals(), arg)
-	arg.Free()
-	if res.IsException() {
-		err := h.ctx.Exception()
-		res.Free()
-		return Frame{}, fmt.Errorf("elm step %d failed: %w", h.frameCount, err)
+	if _, err := fmt.Fprintf(h.stdinBuf, "S %.3f %d %d %d %d\n",
+		dtMs,
+		padMask(h.lastPads[0]),
+		padMask(h.lastPads[1]),
+		padMask(h.lastPads[2]),
+		padMask(h.lastPads[3]),
+	); err != nil {
+		return Frame{}, fmt.Errorf("elm step %d write: %w", h.frameCount, err)
 	}
-	res.Free()
-	if h.lastErr != nil {
-		return Frame{}, h.lastErr
+	if err := h.stdinBuf.Flush(); err != nil {
+		return Frame{}, fmt.Errorf("elm step %d flush: %w", h.frameCount, err)
+	}
+
+	if err := h.readFrameLines(); err != nil {
+		stderrMsg := strings.TrimSpace(h.stderrBuf.String())
+		if stderrMsg != "" {
+			return Frame{}, fmt.Errorf("elm step %d read: %w: %s", h.frameCount, err, stderrMsg)
+		}
+		return Frame{}, fmt.Errorf("elm step %d read: %w", h.frameCount, err)
 	}
 	h.frameCount++
 	return h.frame, nil
 }
 
-func evalCheck(ctx *quickjs.Context, code, label string) error {
-	v := ctx.Eval(code)
-	if v.IsException() {
-		err := ctx.Exception()
-		v.Free()
-		return fmt.Errorf("%s: %w", label, err)
+func padMask(p PadState) int {
+	m := 0
+	if p.Left {
+		m |= 1
 	}
-	v.Free()
-	return nil
+	if p.Right {
+		m |= 2
+	}
+	if p.Up {
+		m |= 4
+	}
+	if p.Down {
+		m |= 8
+	}
+	if p.Start {
+		m |= 16
+	}
+	if p.A {
+		m |= 32
+	}
+	if p.B {
+		m |= 64
+	}
+	if p.X {
+		m |= 128
+	}
+	if p.Y {
+		m |= 256
+	}
+	if p.L {
+		m |= 512
+	}
+	if p.R {
+		m |= 1024
+	}
+	if p.Select {
+		m |= 2048
+	}
+	return m
+}
+
+type rawReady struct {
+	Sprites    *rawSpriteSheet `json:"sprites"`
+	Music      string          `json:"music"`
+	AudioBanks []string        `json:"audioBanks"`
 }
 
 type rawSpriteSheet struct {
@@ -478,25 +616,35 @@ type rawSpriteSheet struct {
 	} `json:"sprites"`
 }
 
-func (h *Host) decodeSpriteSheetJSON(raw string) error {
-	var parsed rawSpriteSheet
-	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
-		return fmt.Errorf("decode sprites port: %w", err)
+func (h *Host) decodeReadyJSON(raw []byte) error {
+	var parsed rawReady
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return fmt.Errorf("decode elm ready payload: %w", err)
 	}
-
-	sheet := SpriteSheet{
-		Palette: toBytePalette(parsed.Palette),
-		Sprites: make([]SpriteDef, 0, len(parsed.Sprites)),
+	if parsed.Music != "" {
+		h.music = parsed.Music
 	}
-	for _, s := range parsed.Sprites {
-		sheet.Sprites = append(sheet.Sprites, SpriteDef{
-			ID:   s.ID,
-			Rows: s.Rows,
-			Pal:  toBytePalette(s.Pal),
-		})
+	for _, b := range parsed.AudioBanks {
+		rawBank := []byte(b)
+		if json.Valid(rawBank) {
+			h.audioBanks = append(h.audioBanks, rawBank)
+		}
 	}
-	h.sheet = sheet
-	h.hasSheet = true
+	if parsed.Sprites != nil {
+		sheet := SpriteSheet{
+			Palette: toBytePalette(parsed.Sprites.Palette),
+			Sprites: make([]SpriteDef, 0, len(parsed.Sprites.Sprites)),
+		}
+		for _, s := range parsed.Sprites.Sprites {
+			sheet.Sprites = append(sheet.Sprites, SpriteDef{
+				ID:   s.ID,
+				Rows: s.Rows,
+				Pal:  toBytePalette(s.Pal),
+			})
+		}
+		h.sheet = sheet
+		h.hasSheet = true
+	}
 	return nil
 }
 
@@ -510,110 +658,181 @@ func toBytePalette(in map[string]string) map[byte]string {
 	return out
 }
 
-type rawFrame struct {
-	Draws [][]any  `json:"draws"`
-	SFX   []string `json:"sfx"`
-	Muted bool     `json:"muted"`
-}
-
-func (h *Host) decodeFrameJSON(raw string) error {
-	var parsed rawFrame
-	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
-		return fmt.Errorf("decode frame port: %w", err)
+func (h *Host) readFrameLines() error {
+	hdrLine, err := h.stdoutBuf.ReadString('\n')
+	if err != nil {
+		return err
+	}
+	hdr := strings.Fields(hdrLine)
+	if len(hdr) != 6 || hdr[0] != "F" {
+		return fmt.Errorf("invalid frame header %q", strings.TrimSpace(hdrLine))
+	}
+	h.frame.Muted = hdr[1] == "1"
+	h.music = hdr[2]
+	sfxCount, err := strconv.Atoi(hdr[3])
+	if err != nil {
+		return fmt.Errorf("invalid sfx count %q: %w", hdr[3], err)
+	}
+	drawCount, err := strconv.Atoi(hdr[4])
+	if err != nil {
+		return fmt.Errorf("invalid draw count %q: %w", hdr[4], err)
+	}
+	bankCount, err := strconv.Atoi(hdr[5])
+	if err != nil {
+		return fmt.Errorf("invalid audio bank count %q: %w", hdr[5], err)
 	}
 
-	h.frame.Muted = parsed.Muted
-	h.frame.SFX = append(h.frame.SFX[:0], parsed.SFX...)
+	for i := 0; i < bankCount; i++ {
+		line, err := h.stdoutBuf.ReadString('\n')
+		if err != nil {
+			return err
+		}
+		rawBank := []byte(strings.TrimRight(line, "\r\n"))
+		if json.Valid(rawBank) {
+			h.audioBanks = append(h.audioBanks, rawBank)
+		}
+	}
+
+	h.frame.SFX = h.frame.SFX[:0]
+	for i := 0; i < sfxCount; i++ {
+		line, err := h.stdoutBuf.ReadString('\n')
+		if err != nil {
+			return err
+		}
+		h.frame.SFX = append(h.frame.SFX, strings.TrimRight(line, "\r\n"))
+	}
+
 	h.frame.Draws = h.frame.Draws[:0]
-	if cap(h.frame.Draws) < len(parsed.Draws) {
-		h.frame.Draws = make([]DrawCmd, 0, len(parsed.Draws))
+	if cap(h.frame.Draws) < drawCount {
+		h.frame.Draws = make([]DrawCmd, 0, drawCount)
 	}
-
-	for _, d := range parsed.Draws {
-		if len(d) == 0 {
+	for i := 0; i < drawCount; i++ {
+		line, err := h.stdoutBuf.ReadString('\n')
+		if err != nil {
+			return err
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if len(line) < 2 {
 			continue
 		}
-		tag, _ := d[0].(string)
-		switch tag {
-		case "r":
-			if len(d) >= 6 {
-				h.frame.Draws = append(h.frame.Draws, DrawCmd{
-					Kind:  CmdRect,
-					X:     asFloat(d[1]),
-					Y:     asFloat(d[2]),
-					W:     asFloat(d[3]),
-					H:     asFloat(d[4]),
-					Color: asString(d[5]),
-				})
-			}
-		case "s":
-			if len(d) >= 8 {
-				h.frame.Draws = append(h.frame.Draws, DrawCmd{
-					Kind:   CmdSprite,
-					Str:    asString(d[1]),
-					X:      asFloat(d[2]),
-					Y:      asFloat(d[3]),
-					Anchor: int(asFloat(d[4])),
-					Flip:   asFloat(d[5]) != 0,
-					Flash:  asFloat(d[6]) != 0,
-					Scale:  asFloat(d[7]),
-				})
-			}
-		case "t":
-			if len(d) >= 7 {
-				h.frame.Draws = append(h.frame.Draws, DrawCmd{
-					Kind:   CmdText,
-					Str:    asString(d[1]),
-					X:      asFloat(d[2]),
-					Y:      asFloat(d[3]),
-					Color:  asString(d[4]),
-					Anchor: int(asFloat(d[5])),
-					Scale:  asFloat(d[6]),
-				})
-			}
-		case "c":
-			if len(d) >= 6 {
-				h.frame.Draws = append(h.frame.Draws, DrawCmd{
-					Kind:   CmdCircle,
-					X:      asFloat(d[1]),
-					Y:      asFloat(d[2]),
-					W:      asFloat(d[3]),
-					Color:  asString(d[4]),
-					Filled: asFloat(d[5]) != 0,
-				})
-			}
-		case "l":
-			if len(d) >= 7 {
-				h.frame.Draws = append(h.frame.Draws, DrawCmd{
-					Kind:  CmdLine,
-					X:     asFloat(d[1]),
-					Y:     asFloat(d[2]),
-					W:     asFloat(d[3]),
-					H:     asFloat(d[4]),
-					Scale: asFloat(d[5]),
-					Color: asString(d[6]),
-				})
-			}
-		case "a":
-			if len(d) >= 2 {
+		switch line[0] {
+		case 'r':
+			f := splitTab6(line)
+			h.frame.Draws = append(h.frame.Draws, DrawCmd{
+				Kind:  CmdRect,
+				X:     parseF(f[1]),
+				Y:     parseF(f[2]),
+				W:     parseF(f[3]),
+				H:     parseF(f[4]),
+				Color: f[5],
+			})
+		case 's':
+			f := splitTab8(line)
+			h.frame.Draws = append(h.frame.Draws, DrawCmd{
+				Kind:   CmdSprite,
+				Str:    f[1],
+				X:      parseF(f[2]),
+				Y:      parseF(f[3]),
+				Anchor: parseI(f[4]),
+				Flip:   f[5] == "1",
+				Flash:  f[6] == "1",
+				Scale:  parseF(f[7]),
+			})
+		case 't':
+			f := splitTab7Tail(line)
+			h.frame.Draws = append(h.frame.Draws, DrawCmd{
+				Kind:   CmdText,
+				X:      parseF(f[1]),
+				Y:      parseF(f[2]),
+				Color:  f[3],
+				Anchor: parseI(f[4]),
+				Scale:  parseF(f[5]),
+				Str:    f[6],
+			})
+		case 'c':
+			f := splitTab6(line)
+			h.frame.Draws = append(h.frame.Draws, DrawCmd{
+				Kind:   CmdCircle,
+				X:      parseF(f[1]),
+				Y:      parseF(f[2]),
+				W:      parseF(f[3]),
+				Color:  f[4],
+				Filled: f[5] == "1",
+			})
+		case 'l':
+			f := splitTab7Tail(line)
+			h.frame.Draws = append(h.frame.Draws, DrawCmd{
+				Kind:  CmdLine,
+				X:     parseF(f[1]),
+				Y:     parseF(f[2]),
+				W:     parseF(f[3]),
+				H:     parseF(f[4]),
+				Scale: parseF(f[5]),
+				Color: f[6],
+			})
+		case 'a':
+			if idx := strings.IndexByte(line, '\t'); idx >= 0 {
 				h.frame.Draws = append(h.frame.Draws, DrawCmd{
 					Kind: CmdAlpha,
-					W:    asFloat(d[1]),
+					W:    parseF(line[idx+1:]),
 				})
 			}
 		}
 	}
-
-	h.hasFrame = true
 	return nil
 }
 
-func asFloat(v any) float64 {
-	f, _ := v.(float64)
-	return f
+func splitTab6(s string) [6]string {
+	var out [6]string
+	for i := 0; i < 5; i++ {
+		idx := strings.IndexByte(s, '\t')
+		if idx < 0 {
+			out[i] = s
+			return out
+		}
+		out[i] = s[:idx]
+		s = s[idx+1:]
+	}
+	out[5] = s
+	return out
 }
 
-func asString(v any) string {
-	s, _ := v.(string)
-	return s
+func splitTab7Tail(s string) [7]string {
+	var out [7]string
+	for i := 0; i < 6; i++ {
+		idx := strings.IndexByte(s, '\t')
+		if idx < 0 {
+			out[i] = s
+			return out
+		}
+		out[i] = s[:idx]
+		s = s[idx+1:]
+	}
+	out[6] = s
+	return out
+}
+
+func splitTab8(s string) [8]string {
+	var out [8]string
+	for i := 0; i < 7; i++ {
+		idx := strings.IndexByte(s, '\t')
+		if idx < 0 {
+			out[i] = s
+			return out
+		}
+		out[i] = s[:idx]
+		s = s[idx+1:]
+	}
+	out[7] = s
+	return out
+}
+
+func parseF(s string) float64 {
+	v, _ := strconv.ParseFloat(s, 64)
+	return v
+}
+
+func parseI(s string) int {
+	v, _ := strconv.Atoi(s)
+	return v
 }

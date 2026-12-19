@@ -63,3 +63,9 @@ type InputState struct {
 func (s InputState) QuitRequested() bool {
 	return s.Quit || (s.Select && s.Start) || (s.Menu && s.Start)
 }
+
+// KioskQuitRequested requires window close/Esc or the 4-button adult maintenance
+// chord (L1+R1+SELECT+START) so kids never accidentally exit direct-booted games.
+func (s InputState) KioskQuitRequested() bool {
+	return s.Quit || (s.L1 && s.R1 && s.Select && s.Start)
+}

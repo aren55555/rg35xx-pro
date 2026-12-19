@@ -59,7 +59,7 @@ build-builder-arm64: vm-up
         -t rg35xx-pro-arm64-builder:local \
         containers
 
-# Build the linux/arm64 runtime binary inside Colima (Debian Bookworm glibc 2.36 + SDL2 + QuickJS)
+# Build the linux/arm64 runtime binary inside Colima (Debian Bookworm glibc 2.36 + SDL2)
 build-runtime-arm64: vm-up
     mkdir -p .build/bin
     {{nerdctl}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64
@@ -75,6 +75,22 @@ build-runtime-arm64: vm-up
         rg35xx-pro-arm64-builder:local \
         go build -buildvcs=false -trimpath -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime
     file .build/bin/rg-runtime-linux-arm64
+
+# Fetch and verify the pinned linux/arm64 Node.js 22.22.1 (V8 JIT) binary for RG35XX Pro
+build-node-arm64:
+    mkdir -p .build/cache .build/bin
+    if [ ! -f .build/cache/node-v22.22.1-linux-arm64.tar.xz ]; then \
+        curl -fL --retry 3 -o .build/cache/node-v22.22.1-linux-arm64.tar.xz.tmp \
+            https://nodejs.org/dist/v22.22.1/node-v22.22.1-linux-arm64.tar.xz && \
+        mv .build/cache/node-v22.22.1-linux-arm64.tar.xz.tmp .build/cache/node-v22.22.1-linux-arm64.tar.xz; \
+    fi
+    echo "0f3550d58d45e5d3cf7103d9e3f69937f09fe82fb5dd474c66a5d816fa58c9ee  .build/cache/node-v22.22.1-linux-arm64.tar.xz" | shasum -a 256 -c -
+    if [ ! -x .build/bin/node-linux-arm64 ]; then \
+        tar -xJf .build/cache/node-v22.22.1-linux-arm64.tar.xz -O node-v22.22.1-linux-arm64/bin/node > .build/bin/node-linux-arm64.tmp && \
+        chmod +x .build/bin/node-linux-arm64.tmp && \
+        mv .build/bin/node-linux-arm64.tmp .build/bin/node-linux-arm64; \
+    fi
+    file .build/bin/node-linux-arm64
 
 # Launch the interactive cross-platform RG35XX Pro Simulator (Native Go + Linux ARM64 + muOS 2606.0)
 sim *ARGS: setup
@@ -94,7 +110,7 @@ sim-build-muos *ARGS: vm-up
     ./scripts/build-muos-rootfs.sh {{ARGS}}
 
 # Launch the RG35XX Pro Simulator booted directly into the real muOS 2606.0 rootfs via libSDL2 shim
-sim-muos *ARGS: build-runtime-arm64 sim-build-muos sim-build-shim
+sim-muos *ARGS: build-runtime-arm64 build-node-arm64 sim-build-muos sim-build-shim
     case " {{ARGS}} " in *" --game="*|*" --game "*|*" -game="*|*" -game "*) ;; *) test -f .build/games/mount-diablo/elm.js || just build-games --offline ;; esac
     CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --backend=muos-rootfs {{ARGS}}
 
@@ -103,7 +119,7 @@ sim-sdl2-demo *ARGS: sim-build-muos sim-build-shim
     CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --backend=muos-rootfs --cmd="/opt/rgsim/sdl2-demo" {{ARGS}}
 
 # Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped Colima container
-sim-linux: build-runtime-arm64
+sim-linux: build-runtime-arm64 build-node-arm64
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
     {{nerdctl}} run --rm \
         --platform linux/arm64 \
@@ -114,20 +130,50 @@ sim-linux: build-runtime-arm64
         -e SDL_VIDEODRIVER=dummy \
         -e SDL_AUDIODRIVER=dummy \
         rg35xx-pro-arm64-builder:local \
-        sh -eu -c 'mkdir -p /tmp/app/games/mount-diablo && cp /src/.build/bin/rg-runtime-linux-arm64 /tmp/app/rg-runtime && cp /src/runtime/mux_launch.sh /tmp/app/mux_launch.sh && cp /src/.build/games/mount-diablo/elm.js /tmp/app/games/mount-diablo/elm.js && chmod +x /tmp/app/rg-runtime /tmp/app/mux_launch.sh && ldd /tmp/app/rg-runtime && sh /tmp/app/mux_launch.sh /tmp/app --frames=120'
+        sh -eu -c 'mkdir -p /tmp/app/bin /tmp/app/games/mount-diablo && cp /src/.build/bin/rg-runtime-linux-arm64 /tmp/app/rg-runtime && cp /src/.build/bin/node-linux-arm64 /tmp/app/bin/node && cp /src/runtime/mux_launch.sh /tmp/app/mux_launch.sh && cp /src/.build/games/mount-diablo/elm.js /tmp/app/games/mount-diablo/elm.js && chmod +x /tmp/app/rg-runtime /tmp/app/bin/node /tmp/app/mux_launch.sh && ldd /tmp/app/rg-runtime && sh /tmp/app/mux_launch.sh /tmp/app --frames=120'
 
-# Deploy Mount Diablo + linux/arm64 runtime to a mounted muOS MustardOS card (never deletes saves/)
-deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64
+# Deploy Mount Diablo + linux/arm64 runtime + Node V8 JIT to a mounted muOS MustardOS card (never deletes saves/)
+deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64 build-node-arm64
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
     test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — finish muOS first-boot Install and mount Kingston card first" >&2 && exit 1)
-    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"
+    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/bin" "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"
     COPYFILE_DISABLE=1 cp .build/bin/rg-runtime-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/rg-runtime"
+    COPYFILE_DISABLE=1 cp .build/bin/node-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/bin/node"
     COPYFILE_DISABLE=1 cp runtime/mux_launch.sh "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
     COPYFILE_DISABLE=1 cp .build/games/mount-diablo/elm.js "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo/elm.js"
     COPYFILE_DISABLE=1 cp .build/games/mount-diablo/manifest.json "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo/manifest.json"
-    chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
-    rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"/._*
-    ls -la "{{volume}}/MUOS/application/{{app_name}}/"
+    chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/bin/node" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
+    rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/bin"/._* "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"/._*
+    ls -la "{{volume}}/MUOS/application/{{app_name}}/" "{{volume}}/MUOS/application/{{app_name}}/bin/"
+
+# Generate 640x480 Silkscreen boot screen artwork (BMP + PNG preview) via cmd/artwork
+artwork *ARGS:
+    {{mise}} go run ./cmd/artwork {{ARGS}}
+
+# Generate Stage 5 offline lockdown, direct-boot, and custom 640x480 bootlogo.bmp overlay bundle
+build-overlay *ARGS:
+    {{mise}} go run ./cmd/rgtool overlay build {{ARGS}}
+
+# Verify Stage 5 overlay apply.sh, verify.sh, and revert.sh against the real muOS 2606.0 rootfs in Colima
+test-overlay-muos: build-overlay sim-build-muos
+    {{nerdctl}} run --rm \
+        --platform linux/arm64 \
+        -v "$(pwd)/.build/overlay":/mnt/mmc/MUOS/overlay:ro \
+        rg35xx-pro-muos-rootfs:local \
+        sh -eu -c 'mkdir -p /mnt/mmc/MUOS/init /mnt/boot && echo STOCK > /mnt/boot/bootlogo.bmp && RG_OVERLAY_DIR=/mnt/mmc/MUOS/overlay sh /mnt/mmc/MUOS/overlay/apply.sh && sh /mnt/mmc/MUOS/overlay/verify.sh && sh /mnt/mmc/MUOS/overlay/revert.sh && grep -q "^0$" /opt/muos/kiosk/enable && echo "MUOS OVERLAY E2E PASS"'
+
+# Deploy Stage 5 offline lockdown + direct-boot + bootlogo.bmp installer to a mounted MustardOS card
+deploy-overlay volume="/Volumes/MustardOS": build-overlay
+    test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — mount Kingston card first" >&2 && exit 1)
+    mkdir -p "{{volume}}/MUOS/overlay" "{{volume}}/MUOS/init" "{{volume}}/MUOS/application/Apply Lockdown"
+    COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.bmp "{{volume}}/MUOS/overlay/bootlogo.bmp"
+    COPYFILE_DISABLE=1 cp .build/overlay/apply.sh "{{volume}}/MUOS/overlay/apply.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/verify.sh "{{volume}}/MUOS/overlay/verify.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/revert.sh "{{volume}}/MUOS/overlay/revert.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/00-rg35xx-offline.sh "{{volume}}/MUOS/overlay/00-rg35xx-offline.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/apply_mux_launch.sh "{{volume}}/MUOS/application/Apply Lockdown/mux_launch.sh"
+    rm -f "{{volume}}/MUOS/overlay"/._* "{{volume}}/MUOS/application/Apply Lockdown"/._*
+    ls -la "{{volume}}/MUOS/overlay/"
 
 # Start dedicated Apple Silicon (vz) linux/arm64 Colima VM (containerd runtime) for builds & simulation
 vm-up: setup

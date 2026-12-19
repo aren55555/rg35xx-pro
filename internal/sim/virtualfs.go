@@ -61,6 +61,18 @@ func DeployToVirtualSD(repoRoot, sdRoot, appName, gamePath string) error {
 		return fmt.Errorf("copy mux_launch.sh to virtual SD: %w", err)
 	}
 
+	// Copy linux/arm64 Node.js V8 JIT runtime if built so --mode=elm executes at full speed.
+	nodeSrc := filepath.Join(repoRoot, ".build", "bin", "node-linux-arm64")
+	if _, err := os.Stat(nodeSrc); err == nil {
+		nodeDir := filepath.Join(appDir, "bin")
+		if err := os.MkdirAll(nodeDir, 0o755); err != nil {
+			return fmt.Errorf("create virtual bin dir: %w", err)
+		}
+		if err := copyFile(nodeSrc, filepath.Join(nodeDir, "node"), 0o755); err != nil {
+			return fmt.Errorf("copy node-linux-arm64 to virtual SD: %w", err)
+		}
+	}
+
 	explicitGame := gamePath != ""
 	elmSrc := resolveGamePath(repoRoot, gamePath)
 	info, err := os.Stat(elmSrc)

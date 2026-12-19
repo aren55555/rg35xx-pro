@@ -163,14 +163,31 @@ func (c *Canvas) FillCircle(cx, cy, r int, col Color) {
 	}
 }
 
-// DrawText renders ASCII text in the crisp 5x7 pixel font at integer scale >= 1.
+// DrawText renders ASCII text in uppercase using the crisp 5x7 pixel font at integer scale >= 1.
 func (c *Canvas) DrawText(x, y int, text string, col Color, scale int) {
+	c.drawText(x, y, text, col, scale, true)
+}
+
+// DrawTextMixed renders ASCII text preserving mixed case (uppercase and lowercase)
+// in the crisp 5x7 pixel font at integer scale >= 1.
+func (c *Canvas) DrawTextMixed(x, y int, text string, col Color, scale int) {
+	c.drawText(x, y, text, col, scale, false)
+}
+
+func (c *Canvas) drawText(x, y int, text string, col Color, scale int, forceUpper bool) {
 	if scale < 1 {
 		scale = 1
 	}
 	cx := x
 	for _, r := range text {
-		glyph, ok := font5x7[unicode.ToUpper(r)]
+		lookup := r
+		if forceUpper {
+			lookup = unicode.ToUpper(r)
+		}
+		glyph, ok := font5x7[lookup]
+		if !ok {
+			glyph, ok = font5x7[unicode.ToUpper(r)]
+		}
 		if !ok {
 			glyph = font5x7['?']
 		}

@@ -51,7 +51,7 @@ func paceFrame(frameStart time.Time, target time.Duration, isSim bool) {
 }
 
 func init() {
-	// SDL2 video/events and QuickJS runtime must stay pinned to the main OS thread.
+	// SDL2 video/events must stay pinned to the main OS thread.
 	runtime.LockOSThread()
 }
 
@@ -72,6 +72,7 @@ func run() error {
 	maxFrames := flag.Int("frames", 0, "exit cleanly after N frames (0 = run until quit chord)")
 	windowed := flag.Bool("windowed", runtime.GOOS == "darwin", "run in a 640x480 window instead of fullscreen")
 	mute := flag.Bool("mute", false, "disable SDL2 audio output")
+	kiosk := flag.Bool("kiosk", os.Getenv("RG_KIOSK") == "1", "kiosk mode: require L1+R1+SELECT+START chord to exit")
 	simAddr := flag.String("sim-addr", os.Getenv("RG_SIM_ADDR"), "connect to RG35XX Pro simulator at host:port instead of local SDL2")
 	flag.Parse()
 
@@ -88,25 +89,18 @@ func run() error {
 			TitleBoss:  *titleBoss,
 			Seed:       *seed,
 			ExtraFlags: extraFlags,
-		}, *maxFrames, *windowed, *mute, *simAddr)
+		}, *maxFrames, *windowed, *mute, *kiosk, *simAddr)
 	default:
 		return fmt.Errorf("unsupported --mode %q (expected: elm, smoke)", *mode)
 	}
 }
 
-func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mute bool, simAddr string) error {
+func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mute, kiosk bool, simAddr string) error {
 	bootStart := time.Now()
-	elm, err := elmhost.NewFromFile(gamePath, elmCfg)
-	if err != nil {
-		return err
-	}
-	defer elm.Close()
-
 	rend := renderer.New()
-	if sheet, ok := elm.SpriteSheet(); ok {
-		rend.BakeSprites(sheet)
-	}
 
+	// Initialize display first and immediately present a Mount Diablo loading screen
+	// so the handheld never shows a blank black screen during engine startup.
 	host, isSim, err := openHost(simAddr, sdl.Config{
 		Title:         windowTitleForGame(gamePath),
 		WindowWidth:   640,
@@ -121,6 +115,20 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 		return err
 	}
 	defer host.Close()
+
+	drawLoadingSplash(rend.Canvas, "MOUNT DIABLO", "CLIMBING THE MOUNTAIN...")
+	_ = host.Present(rend.Canvas.Pix)
+	_ = host.PollInput()
+
+	elm, err := elmhost.NewFromFile(gamePath, elmCfg)
+	if err != nil {
+		return err
+	}
+	defer elm.Close()
+
+	if sheet, ok := elm.SpriteSheet(); ok {
+		rend.BakeSprites(sheet)
+	}
 
 	synth := audio.New(host.SampleRate())
 	for _, bankRaw := range elm.DrainAudioBanks() {
@@ -156,7 +164,11 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 		if in.ControllersOpen > maxControllers {
 			maxControllers = in.ControllersOpen
 		}
-		if in.QuitRequested() {
+		if kiosk {
+			if in.KioskQuitRequested() {
+				break
+			}
+		} else if in.QuitRequested() {
 			break
 		}
 

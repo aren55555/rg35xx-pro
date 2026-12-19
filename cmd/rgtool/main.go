@@ -16,6 +16,7 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/builder"
 	"github.com/aren55555/rg35xx-pro/internal/config"
 	"github.com/aren55555/rg35xx-pro/internal/disk"
+	"github.com/aren55555/rg35xx-pro/internal/overlay"
 )
 
 type deps struct {
@@ -47,6 +48,8 @@ func run(ctx context.Context, args []string, d deps, stdout, stderr io.Writer) i
 		err = runConfigCmd(args[1:], stdout, stderr)
 	case "games":
 		err = runGamesCmd(ctx, args[1:], stdout, stderr)
+	case "overlay":
+		err = runOverlayCmd(args[1:], stdout, stderr)
 	case "sd":
 		err = runSDCmd(ctx, args[1:], d, stdout, stderr)
 	default:
@@ -131,6 +134,54 @@ func runGamesCmd(ctx context.Context, args []string, stdout, stderr io.Writer) e
 		return err
 	default:
 		return fmt.Errorf("unknown games subcommand %q (expected: build)", args[0])
+	}
+}
+
+func runOverlayCmd(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 || isHelpFlag(args[0]) {
+		_, _ = fmt.Fprintln(stdout, "Usage: rgtool overlay build [--config-dir config] [--out-dir .build/overlay] [--app \"Mount Diablo\"] [--title \"GaymBoiii\"] [--subtitle \"BOOTING...\"] [--direct-boot=true]")
+		if len(args) == 0 {
+			return errors.New("missing overlay subcommand (expected: build)")
+		}
+		return nil
+	}
+
+	switch args[0] {
+	case "build":
+		fs := flag.NewFlagSet("overlay build", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		configDir := fs.String("config-dir", "config", "path to configuration directory")
+		outDir := fs.String("out-dir", ".build/overlay", "directory to emit Stage 5 overlay bundle")
+		appName := fs.String("app", "", "target app title (defaults to first enabled game)")
+		splashTitle := fs.String("title", "GaymBoiii", "bootlogo.bmp title text")
+		subtitle := fs.String("subtitle", "BOOTING...", "bootlogo.bmp subtitle text")
+		directBoot := fs.Bool("direct-boot", true, "enable direct boot into the target game on power-on")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 {
+			return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+		}
+		dev, games, err := config.LoadAll(*configDir)
+		if err != nil {
+			return err
+		}
+		art, err := overlay.Generate(dev, games, overlay.Options{
+			OutDir:      *outDir,
+			AppName:     *appName,
+			SplashTitle: *splashTitle,
+			SplashSub:   *subtitle,
+			DirectBoot:  *directBoot,
+		})
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(stdout, "Stage 5 overlay generated in %s\n", art.OutDir)
+		_, _ = fmt.Fprintf(stdout, "  bootlogo.bmp: %d bytes (sha256=%s...)\n", art.BootLogoBytes, art.BootLogoSHA256[:12])
+		_, _ = fmt.Fprintf(stdout, "  wifi=%t bluetooth=%t direct_boot=%t\n", dev.Network.WifiEnabled, dev.Network.BluetoothEnabled, *directBoot)
+		return nil
+	default:
+		return fmt.Errorf("unknown overlay subcommand %q (expected: build)", args[0])
 	}
 }
 
