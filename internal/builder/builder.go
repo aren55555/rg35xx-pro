@@ -1,0 +1,218 @@
+package builder
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/aren55555/rg35xx-pro/internal/config"
+)
+
+// Runner executes external commands inside a specific working directory.
+type Runner interface {
+	RunInDir(ctx context.Context, dir, name string, args ...string) ([]byte, error)
+}
+
+// ExecRunner invokes real OS commands via os/exec.
+type ExecRunner struct{}
+
+// RunInDir executes name with args inside dir and returns combined output on error.
+func (ExecRunner) RunInDir(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	if dir != "" {
+		cmd.Dir = dir
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return out, fmt.Errorf("run %s %v (dir=%s): %w\n%s", name, args, dir, err, strings.TrimSpace(string(out)))
+	}
+	return out, nil
+}
+
+// Options configures repository syncing and game output paths.
+type Options struct {
+	ReposDir string
+	OutDir   string
+	Offline  bool
+}
+
+// Manifest is emitted alongside each built game bundle under .build/games/<id>/manifest.json.
+type Manifest struct {
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Repo       string `json:"repo"`
+	Ref        string `json:"ref"`
+	Commit     string `json:"commit"`
+	Runtime    string `json:"runtime"`
+	Entrypoint string `json:"entrypoint"`
+	SHA256     string `json:"sha256"`
+	SizeBytes  int64  `json:"size_bytes"`
+}
+
+// Builder fetches and builds games declared in config/games.toml.
+type Builder struct {
+	Runner Runner
+	Out    io.Writer
+}
+
+// BuildAll builds every enabled game in cfg and writes manifests to opts.OutDir.
+func (b *Builder) BuildAll(ctx context.Context, cfg config.GamesConfig, opts Options) ([]Manifest, error) {
+	if opts.ReposDir == "" {
+		opts.ReposDir = filepath.Join(".build", "repos")
+	}
+	if opts.OutDir == "" {
+		opts.OutDir = filepath.Join(".build", "games")
+	}
+
+	runner := b.Runner
+	if runner == nil {
+		runner = ExecRunner{}
+	}
+	out := b.Out
+	if out == nil {
+		out = io.Discard
+	}
+
+	enabled := cfg.EnabledGames()
+	if len(enabled) == 0 {
+		return nil, fmt.Errorf("no enabled games in config")
+	}
+
+	manifests := make([]Manifest, 0, len(enabled))
+	for _, game := range enabled {
+		m, err := b.buildOne(ctx, runner, out, game, opts)
+		if err != nil {
+			return nil, fmt.Errorf("build game %s: %w", game.ID, err)
+		}
+		manifests = append(manifests, m)
+	}
+	return manifests, nil
+}
+
+func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, game config.GameSpec, opts Options) (Manifest, error) {
+	repoDir, err := filepath.Abs(filepath.Join(opts.ReposDir, game.ID))
+	if err != nil {
+		return Manifest{}, err
+	}
+	outGameDir, err := filepath.Abs(filepath.Join(opts.OutDir, game.ID))
+	if err != nil {
+		return Manifest{}, err
+	}
+
+	if err := os.MkdirAll(filepath.Dir(repoDir), 0o755); err != nil {
+		return Manifest{}, fmt.Errorf("create repos dir: %w", err)
+	}
+	if err := os.MkdirAll(outGameDir, 0o755); err != nil {
+		return Manifest{}, fmt.Errorf("create game output dir: %w", err)
+	}
+
+	if err := syncRepo(ctx, runner, out, game, repoDir, opts.Offline); err != nil {
+		return Manifest{}, err
+	}
+
+	commitOut, err := runner.RunInDir(ctx, repoDir, "git", "rev-parse", "HEAD")
+	if err != nil {
+		return Manifest{}, fmt.Errorf("read HEAD commit: %w", err)
+	}
+	commitSHA := strings.TrimSpace(string(commitOut))
+
+	entryOut := filepath.Join(outGameDir, game.Entrypoint)
+	if err := os.MkdirAll(filepath.Dir(entryOut), 0o755); err != nil {
+		return Manifest{}, fmt.Errorf("create entrypoint dir: %w", err)
+	}
+
+	switch game.Runtime {
+	case "elm-canvas-v1":
+		_, _ = fmt.Fprintf(out, "Compiling %s (Elm --optimize) -> %s\n", game.ID, entryOut)
+		if _, err := runner.RunInDir(ctx, repoDir, "elm", "make", "src/Main.elm", "--optimize", "--output="+entryOut); err != nil {
+			return Manifest{}, err
+		}
+	default:
+		return Manifest{}, fmt.Errorf("unsupported game runtime %q", game.Runtime)
+	}
+
+	sum, size, err := hashFile(entryOut)
+	if err != nil {
+		return Manifest{}, err
+	}
+
+	m := Manifest{
+		ID:         game.ID,
+		Title:      game.Title,
+		Repo:       game.Repo,
+		Ref:        game.Ref,
+		Commit:     commitSHA,
+		Runtime:    game.Runtime,
+		Entrypoint: game.Entrypoint,
+		SHA256:     sum,
+		SizeBytes:  size,
+	}
+
+	manifestBytes, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return Manifest{}, err
+	}
+	manifestBytes = append(manifestBytes, '\n')
+	manifestPath := filepath.Join(outGameDir, "manifest.json")
+	if err := os.WriteFile(manifestPath, manifestBytes, 0o644); err != nil {
+		return Manifest{}, fmt.Errorf("write manifest %s: %w", manifestPath, err)
+	}
+
+	_, _ = fmt.Fprintf(out, "Built %s (%s, %d bytes, sha256=%s...)\n", game.ID, commitSHA[:min(8, len(commitSHA))], size, sum[:12])
+	return m, nil
+}
+
+func syncRepo(ctx context.Context, runner Runner, out io.Writer, game config.GameSpec, repoDir string, offline bool) error {
+	if _, err := os.Stat(filepath.Join(repoDir, ".git")); os.IsNotExist(err) {
+		if offline {
+			return fmt.Errorf("repo not present at %s and --offline is set", repoDir)
+		}
+		_, _ = fmt.Fprintf(out, "Cloning %s (%s) -> %s\n", game.Repo, game.Ref, repoDir)
+		if _, err := runner.RunInDir(ctx, "", "git", "clone", "--depth", "1", "--branch", game.Ref, game.Repo, repoDir); err != nil {
+			// Fallback when ref is a commit SHA rather than a branch/tag.
+			if _, err2 := runner.RunInDir(ctx, "", "git", "clone", game.Repo, repoDir); err2 != nil {
+				return err2
+			}
+			if _, err3 := runner.RunInDir(ctx, repoDir, "git", "checkout", "--detach", game.Ref); err3 != nil {
+				return err3
+			}
+		}
+		return nil
+	}
+
+	if offline {
+		_, _ = fmt.Fprintf(out, "Using cached repo %s (offline)\n", repoDir)
+		return nil
+	}
+
+	_, _ = fmt.Fprintf(out, "Updating %s to %s\n", game.ID, game.Ref)
+	if _, err := runner.RunInDir(ctx, repoDir, "git", "fetch", "--depth", "1", "origin", game.Ref); err != nil {
+		return err
+	}
+	if _, err := runner.RunInDir(ctx, repoDir, "git", "checkout", "--detach", "FETCH_HEAD"); err != nil {
+		return err
+	}
+	return nil
+}
+
+func hashFile(p string) (string, int64, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", 0, fmt.Errorf("open built artifact %s: %w", p, err)
+	}
+	defer func() { _ = f.Close() }()
+
+	h := sha256.New()
+	n, err := io.Copy(h, f)
+	if err != nil {
+		return "", 0, fmt.Errorf("hash built artifact %s: %w", p, err)
+	}
+	return hex.EncodeToString(h.Sum(nil)), n, nil
+}

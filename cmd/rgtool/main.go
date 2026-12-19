@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/aren55555/rg35xx-pro/internal/builder"
 	"github.com/aren55555/rg35xx-pro/internal/config"
 	"github.com/aren55555/rg35xx-pro/internal/disk"
 )
@@ -44,6 +45,8 @@ func run(ctx context.Context, args []string, d deps, stdout, stderr io.Writer) i
 	switch args[0] {
 	case "config":
 		err = runConfigCmd(args[1:], stdout, stderr)
+	case "games":
+		err = runGamesCmd(ctx, args[1:], stdout, stderr)
 	case "sd":
 		err = runSDCmd(ctx, args[1:], d, stdout, stderr)
 	default:
@@ -89,6 +92,45 @@ func runConfigCmd(args []string, stdout, stderr io.Writer) error {
 		return nil
 	default:
 		return fmt.Errorf("unknown config subcommand %q (expected: validate)", args[0])
+	}
+}
+
+func runGamesCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 || isHelpFlag(args[0]) {
+		_, _ = fmt.Fprintln(stdout, "Usage: rgtool games build [--config-dir config] [--repos-dir .build/repos] [--out-dir .build/games] [--offline]")
+		if len(args) == 0 {
+			return errors.New("missing games subcommand (expected: build)")
+		}
+		return nil
+	}
+
+	switch args[0] {
+	case "build":
+		fs := flag.NewFlagSet("games build", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		configDir := fs.String("config-dir", "config", "path to configuration directory")
+		reposDir := fs.String("repos-dir", ".build/repos", "directory for cached game git repos")
+		outDir := fs.String("out-dir", ".build/games", "directory for built game bundles")
+		offline := fs.Bool("offline", false, "skip git fetch/clone and build from local cached repos")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 {
+			return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+		}
+		gamesCfg, err := config.LoadGames(*configDir + "/games.toml")
+		if err != nil {
+			return err
+		}
+		b := &builder.Builder{Out: stdout}
+		_, err = b.BuildAll(ctx, gamesCfg, builder.Options{
+			ReposDir: *reposDir,
+			OutDir:   *outDir,
+			Offline:  *offline,
+		})
+		return err
+	default:
+		return fmt.Errorf("unknown games subcommand %q (expected: build)", args[0])
 	}
 }
 

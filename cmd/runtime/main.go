@@ -1,0 +1,257 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"runtime"
+	"time"
+
+	"github.com/aren55555/rg35xx-pro/internal/audio"
+	"github.com/aren55555/rg35xx-pro/internal/elmhost"
+	"github.com/aren55555/rg35xx-pro/internal/renderer"
+	"github.com/aren55555/rg35xx-pro/internal/sdl"
+	"github.com/aren55555/rg35xx-pro/internal/smoke"
+)
+
+func init() {
+	// SDL2 video/events and QuickJS runtime must stay pinned to the main OS thread.
+	runtime.LockOSThread()
+}
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintf(os.Stderr, "rg-runtime error: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	mode := flag.String("mode", "elm", "runtime mode: elm | smoke")
+	gamePath := flag.String("game", ".build/games/mount-diablo/elm.js", "path to compiled Elm JS bundle (for --mode=elm)")
+	titleBoss := flag.Int("title-boss", 0, "optional title boss override 1..11 (0 = random)")
+	debugMode := flag.Bool("debug", false, "pass debug=true flag to Elm")
+	maxFrames := flag.Int("frames", 0, "exit cleanly after N frames (0 = run until quit chord)")
+	windowed := flag.Bool("windowed", runtime.GOOS == "darwin", "run in a 640x480 window instead of fullscreen")
+	mute := flag.Bool("mute", false, "disable SDL2 audio output")
+	flag.Parse()
+
+	switch *mode {
+	case "smoke":
+		return runSmoke(*maxFrames, *windowed, *mute)
+	case "elm":
+		return runElm(*gamePath, *titleBoss, *debugMode, *maxFrames, *windowed, *mute)
+	default:
+		return fmt.Errorf("unsupported --mode %q (expected: elm, smoke)", *mode)
+	}
+}
+
+func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windowed, mute bool) error {
+	bootStart := time.Now()
+	elm, err := elmhost.NewFromFile(gamePath, elmhost.Config{
+		Debug:     debugMode,
+		TitleBoss: titleBoss,
+	})
+	if err != nil {
+		return err
+	}
+	defer elm.Close()
+
+	rend := renderer.New()
+	if sheet, ok := elm.SpriteSheet(); ok {
+		rend.BakeSprites(sheet)
+	}
+
+	host, err := sdl.Init(sdl.Config{
+		Title:         "Mount Diablo — RG35XX Pro",
+		WindowWidth:   640,
+		WindowHeight:  480,
+		LogicalWidth:  elmhost.LogicalWidth,
+		LogicalHeight: elmhost.LogicalHeight,
+		Fullscreen:    !windowed,
+		SampleRate:    44100,
+		AudioEnabled:  !mute,
+	})
+	if err != nil {
+		return err
+	}
+	defer host.Close()
+
+	synth := audio.New(host.SampleRate())
+	synth.SetTrack(elm.MusicTrack())
+	bootDur := time.Since(bootStart)
+
+	const targetFrameDuration = time.Second / 60
+	samplesPerFrame := host.SampleRate() / 60
+
+	start := time.Now()
+	prevTick := start
+	var (
+		totalFrames       int
+		totalAudioSamples int64
+		totalElmDur       time.Duration
+		totalRenderDur    time.Duration
+		maxControllers    int
+	)
+
+	for {
+		frameStart := time.Now()
+		dtMs := frameStart.Sub(prevTick).Seconds() * 1000.0
+		prevTick = frameStart
+		if dtMs < 1.0 || dtMs > 33.3 {
+			dtMs = 16.666
+		}
+
+		in := host.PollInput()
+		if in.ControllersOpen > maxControllers {
+			maxControllers = in.ControllersOpen
+		}
+		if in.QuitRequested() {
+			break
+		}
+
+		var pads [4]elmhost.PadState
+		for i := 0; i < 4; i++ {
+			pads[i] = elmhost.PadState{
+				Left:  in.Pads[i].Left,
+				Right: in.Pads[i].Right,
+				Up:    in.Pads[i].Up,
+				Down:  in.Pads[i].Down,
+				Start: in.Pads[i].Start,
+			}
+		}
+		if err := elm.SendGamepads(pads); err != nil {
+			return err
+		}
+
+		t0 := time.Now()
+		frame, err := elm.Step(dtMs)
+		if err != nil {
+			return err
+		}
+		totalElmDur += time.Since(t0)
+
+		t1 := time.Now()
+		rend.Render(frame.Draws)
+		if err := host.Present(rend.Canvas.Pix); err != nil {
+			return err
+		}
+		totalRenderDur += time.Since(t1)
+
+		synth.SetMuted(frame.Muted)
+		synth.SetTrack(elm.MusicTrack())
+		for _, cue := range frame.SFX {
+			synth.Play(cue)
+		}
+
+		if host.AudioReady() && host.QueuedAudioBytes() < uint32(samplesPerFrame*2*4) {
+			pcm := synth.RenderFrame(samplesPerFrame)
+			if err := host.QueueAudio(pcm); err != nil {
+				return err
+			}
+			totalAudioSamples += int64(len(pcm))
+		} else {
+			// Keep synth clock advancing even when audio is muted/disabled.
+			_ = synth.RenderFrame(samplesPerFrame)
+		}
+
+		totalFrames++
+		if maxFrames > 0 && totalFrames >= maxFrames {
+			break
+		}
+
+		if elapsed := time.Since(frameStart); elapsed < targetFrameDuration {
+			sleepMs := uint32((targetFrameDuration - elapsed) / time.Millisecond)
+			if sleepMs > 0 {
+				sdl.Delay(sleepMs)
+			}
+		}
+	}
+
+	elapsed := time.Since(start)
+	avgFPS := float64(totalFrames) / max(elapsed.Seconds(), 0.001)
+	avgElmMs := float64(totalElmDur.Microseconds()) / 1000.0 / float64(max(totalFrames, 1))
+	avgRenderMs := float64(totalRenderDur.Microseconds()) / 1000.0 / float64(max(totalFrames, 1))
+	fmt.Printf("rg-runtime (elm): boot=%s sprites=%d frames=%d elapsed=%s avg_fps=%.1f avg_elm_ms=%.2f avg_render_ms=%.2f audio_ready=%t audio_samples=%d controllers=%d\n",
+		bootDur.Round(time.Millisecond), rend.SpriteCount(), totalFrames, elapsed.Round(time.Millisecond),
+		avgFPS, avgElmMs, avgRenderMs, host.AudioReady(), totalAudioSamples, maxControllers)
+	return nil
+}
+
+func runSmoke(maxFrames int, windowed, mute bool) error {
+	host, err := sdl.Init(sdl.Config{
+		Title:         "RG35XX Pro — Hello Pixels",
+		WindowWidth:   640,
+		WindowHeight:  480,
+		LogicalWidth:  smoke.LogicalWidth,
+		LogicalHeight: smoke.LogicalHeight,
+		Fullscreen:    !windowed,
+		SampleRate:    44100,
+		AudioEnabled:  !mute,
+	})
+	if err != nil {
+		return err
+	}
+	defer host.Close()
+
+	app := smoke.New(host.SampleRate())
+
+	const targetFrameDuration = time.Second / 60
+	start := time.Now()
+	fpsWindowStart := start
+	fpsWindowFrames := 0
+	displayFPS := 60.0
+	var totalFrames int
+	var totalAudioSamples int64
+	maxControllers := 0
+
+	for {
+		frameStart := time.Now()
+
+		in := host.PollInput()
+		if in.ControllersOpen > maxControllers {
+			maxControllers = in.ControllersOpen
+		}
+		if in.QuitRequested() {
+			break
+		}
+
+		pcm := app.Step(in, displayFPS)
+		if err := host.Present(app.Canvas.Pix); err != nil {
+			return err
+		}
+
+		// Keep audio queue low-latency (~3 frames max buffered).
+		if host.AudioReady() && host.QueuedAudioBytes() < uint32(len(pcm)*2*4) {
+			if err := host.QueueAudio(pcm); err != nil {
+				return err
+			}
+			totalAudioSamples += int64(len(pcm))
+		}
+
+		totalFrames++
+		fpsWindowFrames++
+		if elapsed := time.Since(fpsWindowStart); elapsed >= 500*time.Millisecond {
+			displayFPS = float64(fpsWindowFrames) / elapsed.Seconds()
+			fpsWindowStart = time.Now()
+			fpsWindowFrames = 0
+		}
+
+		if maxFrames > 0 && totalFrames >= maxFrames {
+			break
+		}
+
+		if elapsed := time.Since(frameStart); elapsed < targetFrameDuration {
+			sleepMs := uint32((targetFrameDuration - elapsed) / time.Millisecond)
+			if sleepMs > 0 {
+				sdl.Delay(sleepMs)
+			}
+		}
+	}
+
+	elapsed := time.Since(start)
+	avgFPS := float64(totalFrames) / max(elapsed.Seconds(), 0.001)
+	fmt.Printf("rg-runtime (smoke): frames=%d elapsed=%s avg_fps=%.1f audio_ready=%t audio_samples=%d controllers=%d\n",
+		totalFrames, elapsed.Round(time.Millisecond), avgFPS, host.AudioReady(), totalAudioSamples, maxControllers)
+	return nil
+}

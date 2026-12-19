@@ -40,6 +40,67 @@ sd-detect *ARGS:
 flash *ARGS:
     {{mise}} go run ./cmd/rgtool sd flash {{ARGS}}
 
+# Fetch and compile all enabled games from config/games.toml into .build/games/
+build-games *ARGS:
+    {{mise}} go run ./cmd/rgtool games build {{ARGS}}
+
+# Run Mount Diablo natively on macOS in a 640x480 SDL2 window (Esc or SELECT+START to exit)
+run-local *ARGS:
+    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+    {{mise}} go run ./cmd/runtime --mode=elm --game=.build/games/mount-diablo/elm.js --windowed {{ARGS}}
+
+# Build (or rebuild) the local linux/arm64 CGo + SDL2 builder image in Colima
+build-builder-arm64: vm-up
+    {{mise}} docker --context {{docker_ctx}} build \
+        --platform linux/arm64 \
+        -f docker/arm64-builder.Dockerfile \
+        -t rg35xx-pro-arm64-builder:local \
+        docker
+
+# Build the linux/arm64 runtime binary inside Colima (Debian Bookworm glibc 2.36 + SDL2 + QuickJS)
+build-runtime-arm64: vm-up
+    mkdir -p .build/bin
+    {{mise}} docker --context {{docker_ctx}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64
+    {{mise}} docker --context {{docker_ctx}} run --rm \
+        --platform linux/arm64 \
+        -v "$(pwd)":/src \
+        -v "$({{mise}} go env GOMODCACHE)":/go/pkg/mod:ro \
+        -w /src \
+        -e CGO_ENABLED=1 \
+        -e GOCACHE=/tmp/go-build \
+        -e GOMODCACHE=/go/pkg/mod \
+        -e GOPROXY=off \
+        rg35xx-pro-arm64-builder:local \
+        go build -trimpath -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime
+    file .build/bin/rg-runtime-linux-arm64
+
+# Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped Colima container
+sim-linux: build-runtime-arm64
+    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+    {{mise}} docker --context {{docker_ctx}} run --rm \
+        --platform linux/arm64 \
+        --cpus=4 \
+        --memory=1g \
+        --memory-swap=1g \
+        -v "$(pwd)":/src:ro \
+        -e SDL_VIDEODRIVER=dummy \
+        -e SDL_AUDIODRIVER=dummy \
+        rg35xx-pro-arm64-builder:local \
+        sh -eu -c 'mkdir -p /tmp/app/games/mount-diablo && cp /src/.build/bin/rg-runtime-linux-arm64 /tmp/app/rg-runtime && cp /src/runtime/mux_launch.sh /tmp/app/mux_launch.sh && cp /src/.build/games/mount-diablo/elm.js /tmp/app/games/mount-diablo/elm.js && chmod +x /tmp/app/rg-runtime /tmp/app/mux_launch.sh && ldd /tmp/app/rg-runtime && sh /tmp/app/mux_launch.sh /tmp/app --frames=120'
+
+# Deploy Mount Diablo + linux/arm64 runtime to a mounted muOS MustardOS card (never deletes saves/)
+deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64
+    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+    test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — finish muOS first-boot Install and mount Kingston card first" >&2 && exit 1)
+    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"
+    COPYFILE_DISABLE=1 cp .build/bin/rg-runtime-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/rg-runtime"
+    COPYFILE_DISABLE=1 cp runtime/mux_launch.sh "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
+    COPYFILE_DISABLE=1 cp .build/games/mount-diablo/elm.js "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo/elm.js"
+    COPYFILE_DISABLE=1 cp .build/games/mount-diablo/manifest.json "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo/manifest.json"
+    chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
+    rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"/._*
+    ls -la "{{volume}}/MUOS/application/{{app_name}}/"
+
 # Start dedicated Apple Silicon (vz) linux/arm64 Colima VM for builds & simulation
 vm-up: setup
     {{mise}} colima start \

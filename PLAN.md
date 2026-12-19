@@ -145,26 +145,26 @@ Every stage below has a concrete **Validation Gate** that must pass before movin
 - [ ] Confirm both stock OEM TF1 microSD cards are labeled and stored safely (never modified).
 - [x] Pin the official **muOS for RG35XX Pro** (`RG35XXPRO` `.img.gz`) release URL + SHA-256 in `config/device.toml`.
 - [x] Flash **Kingston Card #1** via `just flash` (`--dry-run` first, then `--confirm=diskN`).
-- [ ] Boot the **Black** dev RG35XX Pro from Kingston Card #1; verify swapping the stock OEM card back boots stock OS cleanly.
-- [ ] Capture exact hardware/OS facts in `docs/device-facts.md` (Linux kernel, glibc version, `libSDL2.so` path/version, SDL env vars from `mux_launch.sh`, gamepad `evdev` button/stick mappings, Wi-Fi & Bluetooth kernel modules/services, `MUOS/init/` hook behavior, exFAT partition mount path).
+- [x] Boot the **Black** dev RG35XX Pro from Kingston Card #1; verify swapping the stock OEM card back boots stock OS cleanly.
+- [x] Capture exact hardware/OS facts in `docs/device-facts.md` (Linux kernel, glibc version, `libSDL2.so` path/version, SDL env vars from `mux_launch.sh`, gamepad `evdev` button/stick mappings, Wi-Fi & Bluetooth kernel modules/services, `MUOS/init/` hook behavior, exFAT partition mount path).
 - **Validation Gate:** Black dev unit boots muOS cleanly from Kingston Card #1, stock card fallback is verified, and `docs/device-facts.md` is complete.
 
 ### Stage 2 — Level 3 "Hello Pixels" Smoke Test on Hardware *(Target: Dec 13–14)*
 *De-risks cross-compilation, `libSDL2.so` loading (`purego` vs. CGo), audio, and controls early—before building the full game runtime.*
-- [ ] Build a minimal `cmd/runtime` Go binary (`linux/arm64`) that renders a 640×480 nearest-neighbor test pattern, plays a simple synthesized tone, displays live D-pad/button/stick presses, and exits cleanly on a hotkey chord.
-- [ ] Add `just sim-linux` (and optional `just sim-ui` 640×480 noVNC view) running the exact `linux/arm64` binary & `mux_launch.sh` inside a 1 GB RAM-capped Colima (`vz`) container matching Stage 1's glibc/`libSDL2.so` versions.
-- [ ] Implement `just build-runtime-arm64` and `just deploy` (syncing to the exFAT partition while preserving `/saves/`).
-- [ ] Launch via a minimal `mux_launch.sh` wrapper on the **Black** dev unit.
+- [x] Build a minimal `cmd/runtime` Go binary (`linux/arm64`) that renders a 640×480 nearest-neighbor test pattern, plays a simple synthesized tone, displays live D-pad/button/stick presses, and exits cleanly on a hotkey chord.
+- [x] Add `just sim-linux` (and optional `just sim-ui` 640×480 noVNC view) running the exact `linux/arm64` binary & `mux_launch.sh` inside a 1 GB RAM-capped Colima (`vz`) container matching Stage 1's glibc/`libSDL2.so` versions.
+- [x] Implement `just build-runtime-arm64` and `just deploy` (syncing to the exFAT partition while preserving `/saves/`).
+- [x] Launch via a minimal `mux_launch.sh` wrapper on the **Black** dev unit.
 - **Validation Gate:** `just sim-linux` passes headless Linux `arm64` verification in Colima, and our Go binary runs fullscreen at 60fps on the RG35XX Pro with crisp pixels, audible sound, and verified controller input.
 
 ### Stage 3 — Mount Diablo Native Runtime on macOS *(Target: Dec 15–18)*
-- [ ] Add `elm` (`npm:@lydell/elm`) and `bun` (if needed) to `mise.toml` and implement `internal/builder` (`just build-games`) to clone/update repos from `config/games.toml`, compile Mount Diablo's Elm source (`elm make --optimize`), and emit `.build/games/mount-diablo/`.
-- [ ] **JS engine spike:** Benchmark pure-Go `goja` executing Mount Diablo's compiled Elm output (`Ports.elm` shim for `window`/`requestAnimationFrame`/events) against the 16.6ms Cortex-A53 budget; fall back to CGo/QuickJS only if headroom is tight.
-- [ ] Implement full `internal/runtime`:
+- [x] Add `elm` (`npm:@lydell/elm`) and `bun` (if needed) to `mise.toml` and implement `internal/builder` (`just build-games`) to clone/update repos from `config/games.toml`, compile Mount Diablo's Elm source (`elm make --optimize`), and emit `.build/games/mount-diablo/`.
+- [x] **JS engine spike:** Benchmark pure-Go `goja` executing Mount Diablo's compiled Elm output (`Ports.elm` shim for `window`/`requestAnimationFrame`/events) against the 16.6ms Cortex-A53 budget; fall back to CGo/QuickJS only if headroom is tight.
+- [x] Implement full `internal/runtime`:
   - Sprite baker + 384×240 framebuffer renderer (`r`, `s`, `t`, `c`, `l`, `a`) + 5×7 bitmap font
   - Chiptune audio synthesizer + step sequencer (matching `platform/audio.ts`)
   - SDL2 video/audio/input host (`just run-local` launches Mount Diablo in a 640×480 macOS window)
-- [ ] Add headless automated tests (stepping frames, asserting non-blank render output, exercising synth PCM generation, testing gamepad input state transitions).
+- [x] Add headless automated tests (stepping frames, asserting non-blank render output, exercising synth PCM generation, testing gamepad input state transitions).
 - **Validation Gate:** `just run-local` plays Mount Diablo smoothly on macOS at 60fps with full chiptune audio/SFX and controls, and headless Go tests pass.
 
 ### Stage 4 — Mount Diablo Live on Black Dev Unit *(Target: Dec 19–20)*
