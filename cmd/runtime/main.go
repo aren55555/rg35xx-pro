@@ -11,8 +11,41 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
+	"github.com/aren55555/rg35xx-pro/internal/simhost"
 	"github.com/aren55555/rg35xx-pro/internal/smoke"
 )
+
+type runtimeHost interface {
+	SampleRate() int
+	AudioReady() bool
+	PollInput() sdl.InputState
+	Present(rgba []byte) error
+	QueueAudio(samples []int16) error
+	QueuedAudioBytes() uint32
+	Close()
+}
+
+func openHost(simAddr string, cfg sdl.Config) (runtimeHost, bool, error) {
+	if simAddr != "" {
+		h, err := simhost.Init(simAddr, cfg)
+		return h, true, err
+	}
+	h, err := sdl.Init(cfg)
+	return h, false, err
+}
+
+func paceFrame(frameStart time.Time, target time.Duration, isSim bool) {
+	if elapsed := time.Since(frameStart); elapsed < target {
+		if isSim {
+			time.Sleep(target - elapsed)
+		} else {
+			sleepMs := uint32((target - elapsed) / time.Millisecond)
+			if sleepMs > 0 {
+				sdl.Delay(sleepMs)
+			}
+		}
+	}
+}
 
 func init() {
 	// SDL2 video/events and QuickJS runtime must stay pinned to the main OS thread.
@@ -34,19 +67,20 @@ func run() error {
 	maxFrames := flag.Int("frames", 0, "exit cleanly after N frames (0 = run until quit chord)")
 	windowed := flag.Bool("windowed", runtime.GOOS == "darwin", "run in a 640x480 window instead of fullscreen")
 	mute := flag.Bool("mute", false, "disable SDL2 audio output")
+	simAddr := flag.String("sim-addr", os.Getenv("RG_SIM_ADDR"), "connect to RG35XX Pro simulator at host:port instead of local SDL2")
 	flag.Parse()
 
 	switch *mode {
 	case "smoke":
-		return runSmoke(*maxFrames, *windowed, *mute)
+		return runSmoke(*maxFrames, *windowed, *mute, *simAddr)
 	case "elm":
-		return runElm(*gamePath, *titleBoss, *debugMode, *maxFrames, *windowed, *mute)
+		return runElm(*gamePath, *titleBoss, *debugMode, *maxFrames, *windowed, *mute, *simAddr)
 	default:
 		return fmt.Errorf("unsupported --mode %q (expected: elm, smoke)", *mode)
 	}
 }
 
-func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windowed, mute bool) error {
+func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windowed, mute bool, simAddr string) error {
 	bootStart := time.Now()
 	elm, err := elmhost.NewFromFile(gamePath, elmhost.Config{
 		Debug:     debugMode,
@@ -62,7 +96,7 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 		rend.BakeSprites(sheet)
 	}
 
-	host, err := sdl.Init(sdl.Config{
+	host, isSim, err := openHost(simAddr, sdl.Config{
 		Title:         "Mount Diablo — RG35XX Pro",
 		WindowWidth:   640,
 		WindowHeight:  480,
@@ -160,12 +194,7 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 			break
 		}
 
-		if elapsed := time.Since(frameStart); elapsed < targetFrameDuration {
-			sleepMs := uint32((targetFrameDuration - elapsed) / time.Millisecond)
-			if sleepMs > 0 {
-				sdl.Delay(sleepMs)
-			}
-		}
+		paceFrame(frameStart, targetFrameDuration, isSim)
 	}
 
 	elapsed := time.Since(start)
@@ -178,8 +207,8 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 	return nil
 }
 
-func runSmoke(maxFrames int, windowed, mute bool) error {
-	host, err := sdl.Init(sdl.Config{
+func runSmoke(maxFrames int, windowed, mute bool, simAddr string) error {
+	host, isSim, err := openHost(simAddr, sdl.Config{
 		Title:         "RG35XX Pro — Hello Pixels",
 		WindowWidth:   640,
 		WindowHeight:  480,
@@ -241,12 +270,7 @@ func runSmoke(maxFrames int, windowed, mute bool) error {
 			break
 		}
 
-		if elapsed := time.Since(frameStart); elapsed < targetFrameDuration {
-			sleepMs := uint32((targetFrameDuration - elapsed) / time.Millisecond)
-			if sleepMs > 0 {
-				sdl.Delay(sleepMs)
-			}
-		}
+		paceFrame(frameStart, targetFrameDuration, isSim)
 	}
 
 	elapsed := time.Since(start)

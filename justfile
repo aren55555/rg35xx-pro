@@ -74,6 +74,18 @@ build-runtime-arm64: vm-up
         go build -trimpath -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime
     file .build/bin/rg-runtime-linux-arm64
 
+# Launch the interactive cross-platform RG35XX Pro Simulator (Native Go + Linux ARM64 + muOS 2606.0)
+sim *ARGS:
+    {{mise}} go run ./cmd/rgsim {{ARGS}}
+
+# Extract real muOS 2606.0 rootfs + bootlogo.bmp from cached .img.gz into Colima
+sim-build-muos *ARGS: vm-up
+    ./scripts/build-muos-rootfs.sh {{ARGS}}
+
+# Launch the RG35XX Pro Simulator booted directly into the real muOS 2606.0 rootfs in Colima
+sim-muos *ARGS: build-runtime-arm64 sim-build-muos
+    {{mise}} go run ./cmd/rgsim --backend=muos-rootfs {{ARGS}}
+
 # Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped Colima container
 sim-linux: build-runtime-arm64
     test -f .build/games/mount-diablo/elm.js || just build-games --offline

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RG35XX Pro Simulator</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-shell="teal" data-display="handheld" data-power="off">
+  <!-- Frosted Simulator Toolbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-dot" id="status-dot"></span>
+        <span class="brand-title">RG35XX Pro</span>
+        <span class="brand-sub">Simulator</span>
+      </div>
+      <div class="status-pill" id="status-pill">OFF</div>
+    </div>
+
+    <!-- Pluggable Guest Backend Selector -->
+    <div class="backend-segmented" id="backend-switcher" role="tablist" aria-label="Guest Backend">
+      <button class="seg-btn active" data-backend="native" title="Native Go runtime (<1s restart)">
+        <span class="avail-dot" id="avail-native"></span>Native Go
+      </button>
+      <button class="seg-btn" data-backend="linux-arm64" title="1GB RAM / 4-core linux/arm64 Colima container">
+        <span class="avail-dot" id="avail-linux-arm64"></span>Linux ARM64
+      </button>
+      <button class="seg-btn" data-backend="muos-rootfs" title="Real extracted muOS 2606.0 rootfs + user_init.sh + mux_launch.sh">
+        <span class="avail-dot" id="avail-muos-rootfs"></span>muOS 2606.0
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="tool-btn primary" id="btn-cold-boot" title="Cold Boot with bootlogo.bmp splash">
+        <span>&#x23FB;</span> Cold Boot
+      </button>
+      <button class="tool-btn" id="btn-restart" title="Hot Restart (⌘R / Ctrl+R)">
+        <span>&#x21BB;</span> Restart
+      </button>
+      <button class="tool-btn" id="btn-sleep" title="Toggle Sleep / Wake">
+        <span>&#x263E;</span> Sleep
+      </button>
+      <div class="divider"></div>
+      <button class="tool-btn" id="btn-shell-toggle" title="Switch Shell Colorway (Transparent Teal / Matte Black)">
+        <span class="swatch" id="shell-swatch"></span><span id="shell-label">Teal</span>
+      </button>
+      <button class="tool-btn" id="btn-hdmi-toggle" title="Toggle 3.5&quot; IPS (640x480) vs Mini-HDMI TV (1280x720)">
+        <span id="hdmi-label">IPS 4:3</span>
+      </button>
+      <button class="tool-btn" id="btn-screenshot" title="Save Screenshot PNG (⌘S / Ctrl+S)">
+        <span>&#x1F4F7;</span>
+      </button>
+      <button class="tool-btn active" id="btn-inspector-toggle" title="Toggle Inspector Panel">
+        Inspector
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Center Simulator Stage -->
+    <section class="stage" id="stage">
+      <!-- Handheld 3.5" IPS Chassis -->
+      <div class="device-wrap" id="device-wrap">
+        <!-- Side Hardware Triggers & Buttons -->
+        <div class="side-controls side-left">
+          <button class="side-btn shoulder" data-btn="l2" title="L2 Shoulder (Key: 1)">L2</button>
+          <button class="side-btn shoulder" data-btn="l1" title="L1 Shoulder (Key: Q)">L1</button>
+          <div class="vol-rocker">
+            <button class="side-btn vol" id="hw-vol-up" title="Volume Up (+)">+</button>
+            <span class="vol-tag">VOL</span>
+            <button class="side-btn vol" id="hw-vol-down" title="Volume Down (-)">&minus;</button>
+          </div>
+        </div>
+
+        <div class="side-controls side-right">
+          <button class="side-btn shoulder" data-btn="r2" title="R2 Shoulder (Key: 3)">R2</button>
+          <button class="side-btn shoulder" data-btn="r1" title="R1 Shoulder (Key: E)">R1</button>
+          <button class="side-btn power-side" id="hw-power-btn" title="Power: Sleep/Wake (Hold/Click)">PWR</button>
+          <button class="side-btn reset-side" id="hw-reset-btn" title="Reset: Hot Restart">RST</button>
+        </div>
+
+        <!-- Main Vertical RG35XX Pro Shell -->
+        <div class="handheld-shell" id="handheld-shell">
+          <!-- Subtle Translucent Internal PCB Silhouette (visible in Transparent Teal mode) -->
+          <svg class="pcb-backdrop" viewBox="0 0 380 560" aria-hidden="true">
+            <g opacity="0.16" stroke="#78ffe4" fill="none" stroke-width="1">
+              <rect x="34" y="305" width="312" height="218" rx="14" stroke-dasharray="4 3" />
+              <rect x="132" y="340" width="116" height="86" rx="6" fill="rgba(6,24,24,0.35)" />
+              <path d="M55 360 H125 M55 372 H125 M55 384 H115 M255 360 H325 M255 372 H325 M160 426 V490 M190 426 V505 M220 426 V490" />
+              <circle cx="48" cy="318" r="4" /><circle cx="332" cy="318" r="4" />
+              <circle cx="48" cy="510" r="4" /><circle cx="332" cy="510" r="4" />
+            </g>
+          </svg>
+
+          <!-- Top LED Bar -->
+          <div class="shell-top-bar">
+            <div class="led-group">
+              <span class="hw-led" id="hw-led-power" title="Power / Charging LED"></span>
+              <span class="led-label">PWR</span>
+            </div>
+            <div class="shell-notch">RG35XX PRO</div>
+            <div class="led-group">
+              <span class="batt-mini" id="batt-mini">92%</span>
+            </div>
+          </div>
+
+          <!-- Glossy 3.5" 4:3 IPS Screen Bezel -->
+          <div class="screen-bezel" id="screen-bezel">
+            <div class="screen-viewport" id="screen-viewport">
+              <canvas id="screen-canvas" width="320" height="240"></canvas>
+              <div class="pixel-grid-overlay" id="pixel-grid-overlay"></div>
+              <div class="screen-brightness-mask" id="brightness-mask"></div>
+              <div class="screen-glass-sheen"></div>
+
+              <!-- Bootlogo Overlay -->
+              <div class="screen-overlay boot-overlay" id="boot-overlay">
+                <img id="bootlogo-img" src="/api/bootlogo.bmp" alt="Boot Logo" />
+                <div class="boot-fallback" id="boot-fallback">
+                  <div class="boot-title">RG35XX PRO</div>
+                  <div class="boot-sub">BOOTING VIRTUAL HANDHELD...</div>
+                </div>
+              </div>
+
+              <!-- Sleep Overlay -->
+              <div class="screen-overlay sleep-overlay" id="sleep-overlay">
+                <div class="overlay-badge">SLEEPING</div>
+                <div class="overlay-hint">Click Sleep or press Power to wake</div>
+              </div>
+
+              <!-- Power Off Overlay -->
+              <div class="screen-overlay off-overlay" id="off-overlay">
+                <div class="overlay-badge">POWERED OFF</div>
+                <button class="overlay-cta" id="btn-overlay-boot">Cold Boot Device</button>
+              </div>
+
+              <!-- Audio Unlock Pill -->
+              <button class="audio-unlock-pill hidden" id="audio-unlock-pill">
+                &#x1F50A; Click or press any key to enable audio
+              </button>
+            </div>
+            <div class="bezel-brand">ANBERNIC &middot; 3.5&Prime; IPS 640&times;480</div>
+          </div>
+
+          <!-- Lower Control Deck -->
+          <div class="control-deck">
+            <!-- Top Row: D-Pad | MENU | ABXY -->
+            <div class="deck-row-main">
+              <!-- Tactile D-Pad -->
+              <div class="dpad" id="dpad" aria-label="D-Pad">
+                <div class="dpad-cross">
+                  <button class="dpad-arm dpad-up" data-btn="up" title="Up (W / ↑)">&#x25B2;</button>
+                  <button class="dpad-arm dpad-down" data-btn="down" title="Down (S / ↓)">&#x25BC;</button>
+                  <button class="dpad-arm dpad-left" data-btn="left" title="Left (A / ←)">&#x25C0;</button>
+                  <button class="dpad-arm dpad-right" data-btn="right" title="Right (D / →)">&#x25B6;</button>
+                  <div class="dpad-center"></div>
+                </div>
+              </div>
+
+              <!-- Center MENU Button -->
+              <div class="center-menu-col">
+                <button class="menu-btn" data-btn="menu" title="MENU (Key: M)">M</button>
+                <span class="btn-caption">MENU</span>
+              </div>
+
+              <!-- Nintendo-Diamond ABXY Cluster (RG35XX Pro layout: X top, Y left, A right, B bottom) -->
+              <div class="abxy" aria-label="Face Buttons">
+                <button class="face-btn btn-x" data-btn="x" title="X (Key: C / I)">X</button>
+                <button class="face-btn btn-y" data-btn="y" title="Y (Key: V / U)">Y</button>
+                <button class="face-btn btn-a" data-btn="a" title="A (Key: Z / K)">A</button>
+                <button class="face-btn btn-b" data-btn="b" title="B (Key: X / J)">B</button>
+              </div>
+            </div>
+
+            <!-- Middle Row: Dual Analog Sticks (LS / RS) -->
+            <div class="deck-row-sticks">
+              <div class="stick-well" id="stick-left" data-stick="left" title="Left Stick (Drag or Gamepad LS)">
+                <div class="stick-cap" id="stick-cap-left"><span>LS</span></div>
+              </div>
+              <div class="stick-well" id="stick-right" data-stick="right" title="Right Stick (Drag or Gamepad RS)">
+                <div class="stick-cap" id="stick-cap-right"><span>RS</span></div>
+              </div>
+            </div>
+
+            <!-- Bottom Row: SELECT / Speaker Grille / START -->
+            <div class="deck-row-bottom">
+              <div class="pill-wrap">
+                <button class="pill-btn" data-btn="select" title="SELECT (Key: Tab / Right Shift)"></button>
+                <span class="btn-caption">SELECT</span>
+              </div>
+
+              <div class="speaker-grille" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+
+              <div class="pill-wrap">
+                <button class="pill-btn" data-btn="start" title="START (Key: Enter / Space)"></button>
+                <span class="btn-caption">START</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini-HDMI 1280x720 TV Output Frame (shown when HDMI mode is active) -->
+      <div class="hdmi-wrap" id="hdmi-wrap">
+        <div class="tv-frame">
+          <div class="tv-header">
+            <span>MINI-HDMI OUTPUT &middot; 1280&times;720 @ 60Hz</span>
+            <span class="tv-badge">4:3 INTEGER SCALE</span>
+          </div>
+          <div class="tv-screen-mount" id="tv-screen-mount"></div>
+        </div>
+        <div class="tv-stand"></div>
+      </div>
+
+      <!-- Compact Keyboard & Gamepad Legend -->
+      <footer class="stage-legend">
+        <span><kbd>WASD</kbd>/<kbd>&uarr;&darr;&larr;&rarr;</kbd> D-Pad</span>
+        <span><kbd>Z</kbd>/<kbd>K</kbd> A</span>
+        <span><kbd>X</kbd>/<kbd>J</kbd> B</span>
+        <span><kbd>C</kbd>/<kbd>I</kbd> X</span>
+        <span><kbd>V</kbd>/<kbd>U</kbd> Y</span>
+        <span><kbd>Q</kbd>/<kbd>E</kbd> L1/R1</span>
+        <span><kbd>Tab</kbd> Select</span>
+        <span><kbd>Enter</kbd> Start</span>
+        <span><kbd>M</kbd> Menu</span>
+        <span id="gamepad-legend" class="gamepad-badge">No Gamepad</span>
+      </footer>
+    </section>
+
+    <!-- Collapsible iOS-Simulator-Style Inspector Drawer -->
+    <aside class="inspector" id="inspector">
+      <!-- Live Telemetry Card -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Telemetry &amp; Budget</h2>
+          <span class="mono-tag" id="tel-arch">—</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric">
+            <span class="metric-label">FPS</span>
+            <span class="metric-val" id="tel-fps">0.0</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Frame Time</span>
+            <span class="metric-val" id="tel-frametime">0.0 ms</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Resolution</span>
+            <span class="metric-val" id="tel-res">320&times;240</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Audio</span>
+            <span class="metric-val" id="tel-audio">44.1 kHz</span>
+          </div>
+        </div>
+        <div class="sparkline-wrap">
+          <canvas id="sparkline-canvas" width="300" height="54"></canvas>
+          <div class="sparkline-caption">
+            <span>Frame time history</span>
+            <span>Dashed: 16.6ms (60fps)</span>
+          </div>
+        </div>
+        <div class="error-banner hidden" id="error-banner"></div>
+      </section>
+
+      <!-- Virtual Hardware Controls (AXP2202 + Display + Audio) -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Virtual Hardware</h2>
+          <span class="mono-tag">axp2202</span>
+        </div>
+
+        <label class="slider-row">
+          <span>Battery <strong id="val-battery">92%</strong></span>
+          <input type="range" id="ctrl-battery" min="0" max="100" value="92" />
+        </label>
+
+        <label class="slider-row">
+          <span>Brightness <strong id="val-brightness">235</strong></span>
+          <input type="range" id="ctrl-brightness" min="30" max="255" value="235" />
+        </label>
+
+        <label class="slider-row">
+          <span>Volume <strong id="val-volume">80%</strong></span>
+          <input type="range" id="ctrl-volume" min="0" max="100" value="80" />
+        </label>
+
+        <div class="toggle-grid">
+          <label class="check-pill">
+            <input type="checkbox" id="ctrl-charging" />
+            <span>USB-C Charger</span>
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" id="ctrl-mute" />
+            <span>Mute Audio</span>
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" id="ctrl-mono-eq" checked />
+            <span>Mono Speaker EQ</span>
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" id="ctrl-pixel-grid" />
+            <span>IPS Pixel Grid</span>
+          </label>
+        </div>
+
+        <div class="card-actions">
+          <button class="small-btn" id="btn-rumble">Test Rumble</button>
+          <button class="small-btn danger" id="btn-power-off">Power Off</button>
+        </div>
+      </section>
+
+      <!-- Virtual SD Card (/mnt/mmc) -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Virtual SD (/mnt/mmc)</h2>
+          <div class="head-actions">
+            <button class="tiny-btn" id="btn-deploy-sd" title="Build &amp; copy linux/arm64 runtime + mux_launch.sh into virtual SD">Deploy</button>
+            <button class="tiny-btn" id="btn-refresh-sd" title="Refresh virtual SD tree">&#x21BB;</button>
+          </div>
+        </div>
+        <div class="sd-tree" id="sd-tree">Loading...</div>
+      </section>
+
+      <!-- Live Console -->
+      <section class="card console-card">
+        <div class="card-head">
+          <h2>Console</h2>
+          <div class="head-actions">
+            <button class="tiny-btn" id="btn-clear-logs">Clear</button>
+          </div>
+        </div>
+        <div class="console-output" id="console-output"></div>
+      </section>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
