@@ -1,0 +1,7 @@
+.git
+.build
+docs
+*.img
+*.img.gz
+*.img.zst
+*.img.xz

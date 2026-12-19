@@ -58,6 +58,12 @@ if [ "$FOUND_INIT" -eq 0 ]; then
     echo "[muos-sim] user_init: no hooks in /mnt/mmc/MUOS/init/*.sh"
 fi
 
+# If RG_CUSTOM_CMD is provided, launch any unmodified Linux ARM64 SDL2 binary directly.
+if [ -n "${RG_CUSTOM_CMD:-}" ]; then
+    echo "[muos-sim] Launching custom command via libSDL2 shim: $RG_CUSTOM_CMD"
+    exec /bin/sh -c "$RG_CUSTOM_CMD"
+fi
+
 # Verify target app and real muOS dynamic library linkage (glibc + libSDL2-2.0.so.0).
 if [ ! -x "$APP_DIR/mux_launch.sh" ]; then
     echo "[muos-sim] ERROR: $APP_DIR/mux_launch.sh not found on virtual SD card" >&2
@@ -69,5 +75,5 @@ if [ -x "$APP_DIR/rg-runtime" ] && command -v ldd >/dev/null 2>&1; then
     ldd "$APP_DIR/rg-runtime" | sed 's/^/[muos-sim]   /'
 fi
 
-echo "[muos-sim] Launching $APP_DIR/mux_launch.sh (RG_SIM_ADDR=${RG_SIM_ADDR:-<unset>})"
+echo "[muos-sim] Launching $APP_DIR/mux_launch.sh (RG_SDL_SIM_ADDR=${RG_SDL_SIM_ADDR:-<unset>} RG_SIM_ADDR=${RG_SIM_ADDR:-<unset>})"
 exec sh "$APP_DIR/mux_launch.sh" "$APP_DIR" "$@"

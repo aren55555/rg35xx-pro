@@ -16,7 +16,9 @@ if [ "${1:-}" = "--force" ]; then
     shift
 fi
 
-IMG_GZ="${1:-$ROOT_DIR/.build/cache/MustardOS_RG35XX-PRO_2606.0_ANDROMEDA-db2a3bd0.img.gz}"
+DEFAULT_IMG_FILENAME="$(grep -E '^[[:space:]]*image_filename[[:space:]]*=' "$ROOT_DIR/config/device.toml" 2>/dev/null | head -n1 | cut -d'"' -f2 || true)"
+DEFAULT_IMG_FILENAME="${DEFAULT_IMG_FILENAME:-MustardOS_RG35XX-PRO_2606.0_ANDROMEDA-db2a3bd0.img.gz}"
+IMG_GZ="${1:-$ROOT_DIR/.build/cache/$DEFAULT_IMG_FILENAME}"
 OUT_SIM_DIR="$ROOT_DIR/.build/sim"
 OUT_BOOTLOGO="$OUT_SIM_DIR/bootlogo.bmp"
 

@@ -51,6 +51,7 @@ type Status struct {
 	FrameNum          uint64                 `json:"frame_num"`
 	FrameTimeUs       uint32                 `json:"frame_time_us"`
 	BootlogoAvailable bool                   `json:"bootlogo_available"`
+	SDLShimAvailable  bool                   `json:"sdl_shim_available"`
 	Hardware          simproto.HardwareState `json:"hardware"`
 	Backends          []BackendStatus        `json:"backends"`
 	Error             string                 `json:"error,omitempty"`

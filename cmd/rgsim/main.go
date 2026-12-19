@@ -30,6 +30,8 @@ func run() error {
 	backend := flag.String("backend", string(sim.BackendNative), "initial guest backend (native, linux-arm64, muos-rootfs)")
 	mode := flag.String("mode", "", "runtime mode: elm | smoke (defaults to elm when Mount Diablo is built)")
 	appName := flag.String("app", "", "application name on virtual SD (defaults to Mount Diablo for elm, Hello Pixels for smoke)")
+	customCmd := flag.String("cmd", "", "optional custom command to launch inside linux-arm64 or muos-rootfs via libSDL2 shim")
+	noSDLShim := flag.Bool("no-sdl-shim", false, "disable LD_PRELOAD libSDL2 shim and fall back to RG_SIM_ADDR")
 	noOpen := flag.Bool("no-open", false, "do not automatically open the browser")
 	noBoot := flag.Bool("no-boot", false, "start powered off instead of auto cold-booting")
 	flag.Parse()
@@ -42,6 +44,8 @@ func run() error {
 	sup, err := sim.NewSupervisor(sim.Config{
 		AppName:        *appName,
 		Mode:           *mode,
+		CustomCmd:      *customCmd,
+		DisableSDLShim: *noSDLShim,
 		InitialBackend: sim.BackendID(*backend),
 		StaticFS:       staticFS,
 	})

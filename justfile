@@ -75,16 +75,26 @@ build-runtime-arm64: vm-up
     file .build/bin/rg-runtime-linux-arm64
 
 # Launch the interactive cross-platform RG35XX Pro Simulator (Native Go + Linux ARM64 + muOS 2606.0)
-sim *ARGS:
+sim *ARGS: setup
+    test -f .build/games/mount-diablo/elm.js || just build-games --offline
     {{mise}} go run ./cmd/rgsim {{ARGS}}
+
+# Build the minimal SDL 2.28.5 + LD_PRELOAD librgsim_sdl2.so bridge for unmodified Linux ARM64 SDL2 apps
+sim-build-shim *ARGS: vm-up
+    ./scripts/build-sdl2-shim.sh {{ARGS}}
 
 # Extract real muOS 2606.0 rootfs + bootlogo.bmp from cached .img.gz into Colima
 sim-build-muos *ARGS: vm-up
     ./scripts/build-muos-rootfs.sh {{ARGS}}
 
-# Launch the RG35XX Pro Simulator booted directly into the real muOS 2606.0 rootfs in Colima
-sim-muos *ARGS: build-runtime-arm64 sim-build-muos
+# Launch the RG35XX Pro Simulator booted directly into the real muOS 2606.0 rootfs via libSDL2 shim
+sim-muos *ARGS: build-runtime-arm64 sim-build-muos sim-build-shim
+    test -f .build/games/mount-diablo/elm.js || just build-games --offline
     {{mise}} go run ./cmd/rgsim --backend=muos-rootfs {{ARGS}}
+
+# Run the unmodified C SDL2 demo app inside the real muOS 2606.0 rootfs via LD_PRELOAD libSDL2 shim
+sim-sdl2-demo *ARGS: sim-build-muos sim-build-shim
+    {{mise}} go run ./cmd/rgsim --backend=muos-rootfs --cmd="/opt/rgsim/sdl2-demo" {{ARGS}}
 
 # Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped Colima container
 sim-linux: build-runtime-arm64

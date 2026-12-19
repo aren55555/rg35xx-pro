@@ -36,6 +36,8 @@ type Config struct {
 	RepoRoot       string
 	AppName        string
 	Mode           string
+	CustomCmd      string
+	DisableSDLShim bool
 	InitialBackend BackendID
 	DockerContext  string
 	BuilderImage   string
@@ -153,6 +155,7 @@ type Supervisor struct {
 	cfg            Config
 	sdRoot         string
 	sysfsRoot      string
+	shimDir        string
 	bootlogoPath   string
 	screenshotsDir string
 
@@ -223,6 +226,7 @@ func NewSupervisor(cfg Config) (*Supervisor, error) {
 
 	sdRoot := filepath.Join(cfg.RepoRoot, ".build", "sim-sd")
 	sysfsRoot := filepath.Join(cfg.RepoRoot, ".build", "sim-sysfs")
+	shimDir := filepath.Join(cfg.RepoRoot, ".build", "sim-shim")
 	bootlogoPath := filepath.Join(cfg.RepoRoot, ".build", "sim", "bootlogo.bmp")
 	screenshotsDir := filepath.Join(cfg.RepoRoot, ".build", "screenshots")
 
@@ -243,6 +247,7 @@ func NewSupervisor(cfg Config) (*Supervisor, error) {
 		cfg:            cfg,
 		sdRoot:         sdRoot,
 		sysfsRoot:      sysfsRoot,
+		shimDir:        shimDir,
 		bootlogoPath:   bootlogoPath,
 		screenshotsDir: screenshotsDir,
 		backend:        cfg.InitialBackend,
@@ -379,14 +384,16 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 		cmd.Env = append(os.Environ(), fmt.Sprintf("RG_SIM_ADDR=127.0.0.1:%d", s.guestPort))
 
 	case BackendLinuxARM64:
-		if err := s.ensureARM64BinaryAndSD(ctx); err != nil {
-			s.failSession(sess, err)
-			return
+		if s.cfg.CustomCmd == "" {
+			if err := s.ensureARM64BinaryAndSD(ctx); err != nil {
+				s.failSession(sess, err)
+				return
+			}
 		}
 		sess.containerName = fmt.Sprintf("rgsim-linux-%d-%d", os.Getpid(), sess.id)
 		appDir := fmt.Sprintf("/mnt/mmc/MUOS/application/%s", s.cfg.AppName)
-		cmd = exec.CommandContext(ctx,
-			"docker", "--context", s.cfg.DockerContext,
+		dockerArgs := []string{
+			"--context", s.cfg.DockerContext,
 			"run", "--rm",
 			"--name", sess.containerName,
 			"--platform", "linux/arm64",
@@ -396,16 +403,23 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 			"--add-host=host.docker.internal:host-gateway",
 			"-v", fmt.Sprintf("%s:/mnt/mmc", s.sdRoot),
 			"-v", fmt.Sprintf("%s:/run/sim-sysfs:ro", s.sysfsRoot),
-			"-e", fmt.Sprintf("RG_SIM_ADDR=host.docker.internal:%d", s.guestPort),
-			s.cfg.BuilderImage,
-			"sh", appDir+"/mux_launch.sh", appDir, "--mode="+s.cfg.Mode,
-		)
+		}
+		dockerArgs = append(dockerArgs, s.sdlShimDockerArgs()...)
+		dockerArgs = append(dockerArgs, s.cfg.BuilderImage)
+		if s.cfg.CustomCmd != "" {
+			dockerArgs = append(dockerArgs, "sh", "-c", s.cfg.CustomCmd)
+		} else {
+			dockerArgs = append(dockerArgs, "sh", appDir+"/mux_launch.sh", appDir, "--mode="+s.cfg.Mode)
+		}
+		cmd = exec.CommandContext(ctx, "docker", dockerArgs...)
 		cmd.Dir = s.cfg.RepoRoot
 
 	case BackendMuOSRootfs:
-		if err := s.ensureARM64BinaryAndSD(ctx); err != nil {
-			s.failSession(sess, err)
-			return
+		if s.cfg.CustomCmd == "" {
+			if err := s.ensureARM64BinaryAndSD(ctx); err != nil {
+				s.failSession(sess, err)
+				return
+			}
 		}
 		if !s.dockerImageExists(s.cfg.MuOSImage) {
 			s.failSession(sess, fmt.Errorf("muOS rootfs image %q not built yet — run 'just sim-build-muos'", s.cfg.MuOSImage))
@@ -413,8 +427,8 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 		}
 		sess.containerName = fmt.Sprintf("rgsim-muos-%d-%d", os.Getpid(), sess.id)
 		bootScript := filepath.Join(s.cfg.RepoRoot, "docker", "muos-sim-boot.sh")
-		cmd = exec.CommandContext(ctx,
-			"docker", "--context", s.cfg.DockerContext,
+		dockerArgs := []string{
+			"--context", s.cfg.DockerContext,
 			"run", "--rm",
 			"--name", sess.containerName,
 			"--platform", "linux/arm64",
@@ -425,11 +439,14 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 			"-v", fmt.Sprintf("%s:/mnt/mmc", s.sdRoot),
 			"-v", fmt.Sprintf("%s:/run/sim-sysfs:ro", s.sysfsRoot),
 			"-v", fmt.Sprintf("%s:/opt/sim-boot.sh:ro", bootScript),
-			"-e", fmt.Sprintf("RG_SIM_ADDR=host.docker.internal:%d", s.guestPort),
 			"-e", fmt.Sprintf("RG_APP_NAME=%s", s.cfg.AppName),
-			s.cfg.MuOSImage,
-			"/bin/sh", "/opt/sim-boot.sh", "--mode="+s.cfg.Mode,
-		)
+		}
+		if s.cfg.CustomCmd != "" {
+			dockerArgs = append(dockerArgs, "-e", fmt.Sprintf("RG_CUSTOM_CMD=%s", s.cfg.CustomCmd))
+		}
+		dockerArgs = append(dockerArgs, s.sdlShimDockerArgs()...)
+		dockerArgs = append(dockerArgs, s.cfg.MuOSImage, "/bin/sh", "/opt/sim-boot.sh", "--mode="+s.cfg.Mode)
+		cmd = exec.CommandContext(ctx, "docker", dockerArgs...)
 		cmd.Dir = s.cfg.RepoRoot
 
 	default:
@@ -518,22 +535,63 @@ func (s *Supervisor) ensureNativeBinary(ctx context.Context) (string, error) {
 	return binPath, nil
 }
 
+func (s *Supervisor) sdlShimAvailable() bool {
+	if s.cfg.DisableSDLShim {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(s.shimDir, "librgsim_sdl2.so")); err != nil {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(s.shimDir, "libSDL2-2.0.so.0")); err != nil {
+		return false
+	}
+	return true
+}
+
+func (s *Supervisor) sdlShimDockerArgs() []string {
+	if s.sdlShimAvailable() {
+		s.appendLog("sim", "Using LD_PRELOAD libSDL2 simulator bridge (/opt/rgsim/librgsim_sdl2.so)")
+		return []string{
+			"-v", fmt.Sprintf("%s:/opt/rgsim:ro", s.shimDir),
+			"-e", "LD_LIBRARY_PATH=/opt/rgsim",
+			"-e", "LD_PRELOAD=/opt/rgsim/librgsim_sdl2.so",
+			"-e", "SDL_VIDEODRIVER=dummy",
+			"-e", "SDL_AUDIODRIVER=dummy",
+			"-e", fmt.Sprintf("RG_SDL_SIM_ADDR=host.docker.internal:%d", s.guestPort),
+		}
+	}
+	return []string{
+		"-e", fmt.Sprintf("RG_SIM_ADDR=host.docker.internal:%d", s.guestPort),
+	}
+}
+
 func (s *Supervisor) ensureARM64BinaryAndSD(ctx context.Context) error {
 	arm64Bin := filepath.Join(s.cfg.RepoRoot, ".build", "bin", "rg-runtime-linux-arm64")
 	if _, err := os.Stat(arm64Bin); err != nil {
 		s.appendLog("build", "Building linux/arm64 runtime in Colima...")
-		buildCmd := exec.CommandContext(ctx,
-			"docker", "--context", s.cfg.DockerContext,
+		args := []string{
+			"--context", s.cfg.DockerContext,
 			"run", "--rm",
 			"--platform", "linux/arm64",
 			"-v", fmt.Sprintf("%s:/src", s.cfg.RepoRoot),
 			"-w", "/src",
 			"-e", "CGO_ENABLED=1",
 			"-e", "GOCACHE=/tmp/go-build",
-			"-e", "GOMODCACHE=/tmp/go-mod",
+		}
+		if outMod, modErr := exec.CommandContext(ctx, "go", "env", "GOMODCACHE").Output(); modErr == nil {
+			if modCache := strings.TrimSpace(string(outMod)); modCache != "" {
+				args = append(args,
+					"-v", fmt.Sprintf("%s:/go/pkg/mod:ro", modCache),
+					"-e", "GOMODCACHE=/go/pkg/mod",
+					"-e", "GOPROXY=off",
+				)
+			}
+		}
+		args = append(args,
 			s.cfg.BuilderImage,
 			"go", "build", "-trimpath", "-o", ".build/bin/rg-runtime-linux-arm64", "./cmd/runtime",
 		)
+		buildCmd := exec.CommandContext(ctx, "docker", args...)
 		buildCmd.Dir = s.cfg.RepoRoot
 		out, buildErr := buildCmd.CombinedOutput()
 		if len(out) > 0 {
@@ -761,6 +819,7 @@ func (s *Supervisor) Status() Status {
 		FrameNum:          s.frameNum,
 		FrameTimeUs:       s.frameTimeUs,
 		BootlogoAvailable: bootErr == nil,
+		SDLShimAvailable:  s.sdlShimAvailable(),
 		Hardware:          s.hardware,
 		Backends:          backendsCopy,
 		Error:             s.lastErr,
@@ -807,6 +866,9 @@ func (s *Supervisor) refreshBackends() {
 	muosOK := dockerOK && s.dockerImageExists(s.cfg.MuOSImage)
 
 	linuxDetail := "1 GB RAM / 4-core Debian Bookworm ARM64 container"
+	if s.sdlShimAvailable() {
+		linuxDetail += " + LD_PRELOAD libSDL2 shim"
+	}
 	if !dockerOK {
 		linuxDetail = "Run 'just vm-up' to start Colima"
 	} else if !builderOK {
@@ -814,6 +876,9 @@ func (s *Supervisor) refreshBackends() {
 	}
 
 	muosDetail := "Real extracted MustardOS 2606.0 rootfs + user_init.sh + mux_launch.sh"
+	if s.sdlShimAvailable() {
+		muosDetail += " + LD_PRELOAD libSDL2 shim"
+	}
 	if !dockerOK {
 		muosDetail = "Run 'just vm-up' to start Colima"
 	} else if !muosOK {
