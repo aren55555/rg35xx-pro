@@ -23,6 +23,23 @@ doctor: setup
     {{mise}} limactl --version
     {{mise}} docker --version
 
+# Lint all Go packages and validate config/ TOML files
+check:
+    {{mise}} golangci-lint run ./...
+    {{mise}} go run ./cmd/rgtool config validate
+
+# Run all Go unit tests with the race detector
+test:
+    {{mise}} go test -race ./...
+
+# Detect eligible removable microSD targets (100% read-only)
+sd-detect *ARGS:
+    {{mise}} go run ./cmd/rgtool sd detect --all {{ARGS}}
+
+# Safe SD card flasher (defaults to --dry-run; requires --confirm=diskN to write)
+flash *ARGS:
+    {{mise}} go run ./cmd/rgtool sd flash {{ARGS}}
+
 # Start dedicated Apple Silicon (vz) linux/arm64 Colima VM for builds & simulation
 vm-up: setup
     {{mise}} colima start \

@@ -134,11 +134,11 @@ Every stage below has a concrete **Validation Gate** that must pass before movin
 
 ### Stage 0 — Repo Scaffold & Safe SD Tooling *(Target: Dec 12)*
 - [x] Add `mise.toml` (`go`, `golangci-lint`, `just`, `colima`, `lima`, `docker-cli`) and `justfile` (`setup`, `doctor`, `vm-up`, `vm-status`, `vm-down`, `sim-smoke`, `clean`).
-- [ ] Add `.gitignore`, `go.mod`, `config/device.toml`, and `config/games.toml` (with Mount Diablo).
-- [ ] Implement `internal/config` (strict TOML parser + validation) and `internal/disk` (macOS `diskutil list -plist` + `diskutil info -plist` parser + safety eligibility classifier).
-- [ ] Implement `cmd/rgtool` subcommands: `config validate`, `sd detect` (100% read-only), and `sd flash` (download + SHA-256 verify + `.img.gz` stream + `--dry-run` default + explicit `--confirm=diskN`).
-- [ ] Add Go unit tests covering valid/invalid TOML configs and disk refusal cases (internal SSD, APFS container, Simulator disk images, oversized external drive, stock Anbernic OEM card using `docs/oem-card-snapshot/` fixtures, and valid 64GB Kingston SD card).
-- [ ] Wire `just check`, `just test`, `just sd-detect`, and `just flash`.
+- [x] Add `.gitignore`, `go.mod`, `config/device.toml`, and `config/games.toml` (with Mount Diablo).
+- [x] Implement `internal/config` (strict TOML parser + validation) and `internal/disk` (macOS `diskutil list -plist` + `diskutil info -plist` parser + safety eligibility classifier).
+- [x] Implement `cmd/rgtool` subcommands: `config validate`, `sd detect` (100% read-only), and `sd flash` (download + SHA-256 verify + `.img.gz` stream + `--dry-run` default + explicit `--confirm=diskN`).
+- [x] Add Go unit tests covering valid/invalid TOML configs and disk refusal cases (internal SSD, APFS container, Simulator disk images, oversized external drive, stock Anbernic OEM card using `docs/oem-card-snapshot/` fixtures, and valid 64GB Kingston SD card).
+- [x] Wire `just check`, `just test`, `just sd-detect`, and `just flash`.
 - **Validation Gate:** `just check && just test` pass; inserting **Kingston Card #1** into the MobileMate Micro shows *only* that card as eligible in `just sd-detect` (and rejects internal disks, Simulator images, and OEM layouts).
 
 ### Stage 1 — Stock-Safe muOS Boot & Device Recon *(Target: Dec 12–13)*

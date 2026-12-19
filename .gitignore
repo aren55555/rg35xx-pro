@@ -1,0 +1,11 @@
+# Local build outputs, downloaded images, and caches
+.build/
+bin/
+*.img
+*.img.gz
+*.img.zst
+*.img.xz
+coverage.out
+
+# macOS metadata
+.DS_Store

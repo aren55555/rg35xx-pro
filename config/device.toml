@@ -1,0 +1,21 @@
+[device]
+name = "rg35xx-pro"
+arch = "linux/arm64"
+screen_width = 640
+screen_height = 480
+
+[os]
+name = "muos"
+# Pinned during Stage 1 after verifying the latest official RG35XX Pro release
+image_url = ""
+image_sha256 = ""
+
+[network]
+wifi_enabled = false
+bluetooth_enabled = false
+
+[safety]
+# Hard limits enforced by rgtool before any disk write
+max_disk_size_gb = 128
+require_removable = true
+require_external = true

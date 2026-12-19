@@ -1,0 +1,8 @@
+[[games]]
+id = "mount-diablo"
+title = "Mount Diablo"
+repo = "https://github.com/aren55555/diablo-game.git"
+ref = "main"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true
