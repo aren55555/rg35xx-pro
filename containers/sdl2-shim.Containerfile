@@ -1,7 +1,14 @@
 # Builds a zero-desktop-dependency libSDL2-2.0.so.0 (SDL 2.28.5, matching muOS 2606.0)
 # with dummy video/audio + software renderer enabled, alongside librgsim_sdl2.so
 # (our LD_PRELOAD interposer) so ANY unmodified Linux ARM64 SDL2 app runs inside rgsim.
-FROM rg35xx-pro-arm64-builder:local
+FROM mirror.gcr.io/library/golang:1.27-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libc6-dev \
+    libsdl2-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG SDL2_VERSION=2.28.5
 

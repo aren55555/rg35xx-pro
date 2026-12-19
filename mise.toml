@@ -1,6 +1,5 @@
 [tools]
 colima = "0.10.3"
-docker-cli = "29.10.2"
 go = "1.27.4"
 golangci-lint = "2.15.0"
 just = "1.59.0"

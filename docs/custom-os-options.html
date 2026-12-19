@@ -1033,8 +1033,8 @@
             status: "We build",
             statusClass: "owned",
             badge: "badge-teal",
-            desc: "Tiny declarative Buildroot or Alpine/musl rootfs built in Docker. Zero RetroArch, zero network stack, ~30-line /init.",
-            tech: "Buildroot / Docker rootfs • genimage • SquashFS/Ext4 + exFAT /saves"
+            desc: "Tiny declarative Buildroot or Alpine/musl rootfs built in Colima (containerd). Zero RetroArch, zero network stack, ~30-line /init.",
+            tech: "Buildroot / OCI rootfs • genimage • SquashFS/Ext4 + exFAT /saves"
           },
           {
             num: "L2",
@@ -1142,7 +1142,7 @@
         title: "Path 2 (Ambitious): Go Straight to Tier B Custom Appliance OS for Christmas",
         badge: "True Custom OS Day 1",
         badgeClass: "badge-amber",
-        summary: "Skips muOS's userspace completely for V1. Still reuses the proven H700 bootloader + kernel extracted in Phase 1, while building a minimal Docker/Buildroot rootfs that boots straight into our Go binary.",
+        summary: "Skips muOS's userspace completely for V1. Still reuses the proven H700 bootloader + kernel extracted in Phase 1, while building a minimal OCI/Buildroot rootfs that boots straight into our Go binary.",
         milestones: [
           { when: "Dec 12–13", title: "Phase 0 + Kernel Extract", desc: "Build rgtool, boot pinned muOS once on Kingston #1 to verify hardware and extract the proven U-Boot + kernel + DTB + essential drivers." },
           { when: "Dec 14–16", title: "Minimal RootFS Boot Proof", desc: "Build a ~35 MB custom image (Buildroot/Alpine + genimage) that boots straight to a Go framebuffer hello-world on the Black unit." },

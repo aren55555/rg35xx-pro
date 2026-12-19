@@ -4,7 +4,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 mise := "mise exec --"
 colima_profile := "rg35xx-pro"
-docker_ctx := "colima-rg35xx-pro"
+nerdctl := mise + " colima --profile " + colima_profile + " nerdctl --"
 
 # List available recipes
 default:
@@ -21,7 +21,6 @@ doctor: setup
     {{mise}} just --version
     {{mise}} colima version
     {{mise}} limactl --version
-    {{mise}} docker --version
 
 # Lint all Go packages and validate config/ TOML files
 check:
@@ -49,19 +48,19 @@ run-local *ARGS:
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
     {{mise}} go run ./cmd/runtime --mode=elm --game=.build/games/mount-diablo/elm.js --windowed {{ARGS}}
 
-# Build (or rebuild) the local linux/arm64 CGo + SDL2 builder image in Colima
+# Build (or rebuild) the local linux/arm64 CGo + SDL2 builder image in Colima (containerd)
 build-builder-arm64: vm-up
-    {{mise}} docker --context {{docker_ctx}} build \
+    {{nerdctl}} build \
         --platform linux/arm64 \
-        -f docker/arm64-builder.Dockerfile \
+        -f containers/arm64-builder.Containerfile \
         -t rg35xx-pro-arm64-builder:local \
-        docker
+        containers
 
 # Build the linux/arm64 runtime binary inside Colima (Debian Bookworm glibc 2.36 + SDL2 + QuickJS)
 build-runtime-arm64: vm-up
     mkdir -p .build/bin
-    {{mise}} docker --context {{docker_ctx}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64
-    {{mise}} docker --context {{docker_ctx}} run --rm \
+    {{nerdctl}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64
+    {{nerdctl}} run --rm \
         --platform linux/arm64 \
         -v "$(pwd)":/src \
         -v "$({{mise}} go env GOMODCACHE)":/go/pkg/mod:ro \
@@ -99,7 +98,7 @@ sim-sdl2-demo *ARGS: sim-build-muos sim-build-shim
 # Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped Colima container
 sim-linux: build-runtime-arm64
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
-    {{mise}} docker --context {{docker_ctx}} run --rm \
+    {{nerdctl}} run --rm \
         --platform linux/arm64 \
         --cpus=4 \
         --memory=1g \
@@ -123,10 +122,11 @@ deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64
     rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"/._*
     ls -la "{{volume}}/MUOS/application/{{app_name}}/"
 
-# Start dedicated Apple Silicon (vz) linux/arm64 Colima VM for builds & simulation
+# Start dedicated Apple Silicon (vz) linux/arm64 Colima VM (containerd runtime) for builds & simulation
 vm-up: setup
     {{mise}} colima start \
         --profile {{colima_profile}} \
+        --runtime containerd \
         --arch aarch64 \
         --vm-type vz \
         --cpu 4 \
@@ -143,12 +143,12 @@ vm-down: setup
 
 # Smoke-test a 1GB RAM-capped linux/arm64 container inside Colima (mirrors RG35XX Pro limits)
 sim-smoke: vm-up
-    {{mise}} docker --context {{docker_ctx}} run --rm \
+    {{nerdctl}} run --rm \
         --platform linux/arm64 \
         --cpus=4 \
         --memory=1g \
         --memory-swap=1g \
-        alpine:3.21 sh -c 'uname -a && free -m'
+        mirror.gcr.io/library/alpine:3.21 sh -c 'uname -a && free -m'
 
 # Remove local build artifacts and caches
 clean:

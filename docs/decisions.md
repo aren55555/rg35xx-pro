@@ -22,7 +22,7 @@ Key design decisions locked in during project planning (2026-12-11) ahead of the
 - **Decision:** Do not hard-commit to CGo or zero-CGo until we run a quick Phase 2 spike:
   1. Inspect muOS's `libSDL2.so` and glibc on the Black dev unit (Phase 1).
   2. Benchmark pure-Go `goja` running Mount Diablo's compiled Elm JS output (`elm make --optimize`) against the 16.6ms/frame (60fps) ARM Cortex-A53 budget.
-- **Preference:** If `goja` leaves comfortable 60fps headroom, use **zero-CGo Go** (`goja` + `purego` dynamic `dlopen` of `libSDL2`) so `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build` works natively on macOS with zero C cross-toolchain friction. If `goja` is too tight for Cortex-A53, switch to **CGo (`QuickJS` + SDL2)** via a reproducible Linux ARM64 cross-toolchain (Docker/Zig).
+- **Preference:** If `goja` leaves comfortable 60fps headroom, use **zero-CGo Go** (`goja` + `purego` dynamic `dlopen` of `libSDL2`) so `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build` works natively on macOS with zero C cross-toolchain friction. If `goja` is too tight for Cortex-A53, switch to **CGo (`QuickJS` + SDL2)** via a reproducible Linux ARM64 cross-toolchain (Colima containerd/Zig).
 
 ## 5. Stock OEM Card Protection & Read-Only Snapshot
 - **Decision:** Never write to either stock OEM TF1 card. Retain a read-only metadata snapshot in [`docs/oem-card-snapshot/`](./oem-card-snapshot/README.md) (including real `diskutil -plist` fixtures) and enforce a **stock-OEM-card refusal rule** in `internal/disk` so `rgtool` automatically refuses disks exhibiting Anbernic's `Volumn` / 7-partition OEM layout.
@@ -37,7 +37,7 @@ Key design decisions locked in during project planning (2026-12-11) ahead of the
 - **Long-term upgrade path:** Because our entire Level 3 Go OS/runtime is self-contained, we can swap out muOS's Layer 3 rootfs for a tiny (~40 MB) **Tier B Buildroot/Go-as-init** appliance image in 2027 without rewriting any game or UI code.
 
 ## 7. Local Dev & Linux ARM64 Simulation via Colima (`mise` + `just`)
-- **Decision:** Pin `colima`, `lima`, and `docker-cli` in `mise.toml` and expose all VM/simulation operations through `just` recipes (`just vm-up`, `just vm-status`, `just vm-down`, `just sim-smoke`, and Stage 2's `just sim-linux`) using a dedicated `rg35xx-pro` Colima profile on Apple's native Virtualization.framework (`--vm-type vz --arch aarch64`).
+- **Decision:** Pin `colima` and `lima` in `mise.toml` (100% FOSS/CNCF stack: Colima `--runtime containerd` + `colima nerdctl`, zero Docker binaries or daemons) and expose all VM/simulation operations through `just` recipes (`just vm-up`, `just vm-status`, `just vm-down`, `just sim-smoke`, and Stage 2's `just sim-linux`) using a dedicated `rg35xx-pro` Colima profile on Apple's native Virtualization.framework (`--vm-type vz --arch aarch64`).
 - **Dual local testing model:**
   - **Native macOS SDL2 (`just run-local`):** Metal hardware-accelerated 60fps window, CoreAudio chiptune audio, and live gamepad/keyboard iteration.
   - **Colima `linux/arm64` simulator (`just sim-linux`):** Native-speed (zero CPU emulation) verification of the exact `linux/arm64` binary, glibc/`libSDL2.so` ABI, BusyBox POSIX boot scripts, and 1 GB RAM cap (`--memory=1g --cpus=4`), plus fast Linux `arm64` CGo/Buildroot builds.

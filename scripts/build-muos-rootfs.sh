@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the local rg35xx-pro-muos-rootfs:local Docker image inside Colima by
-# extracting Partition 5 (rootfs ext4) and Partition 2 (bootlogo.bmp) directly
-# from the verified cached MustardOS RG35XX Pro .img.gz image.
+# Builds the local rg35xx-pro-muos-rootfs:local OCI container image inside Colima
+# (containerd) by extracting Partition 5 (rootfs ext4) and Partition 2 (bootlogo.bmp)
+# directly from the verified cached MustardOS RG35XX Pro .img.gz image.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COLIMA_PROFILE="${COLIMA_PROFILE:-rg35xx-pro}"
-DOCKER_CTX="colima-${COLIMA_PROFILE}"
 IMAGE_TAG="${MUOS_ROOTFS_IMAGE:-rg35xx-pro-muos-rootfs:local}"
 FORCE=0
 
@@ -28,7 +27,7 @@ if [ ! -f "$IMG_GZ" ]; then
     exit 1
 fi
 
-if [ "$FORCE" -eq 0 ] && [ -f "$OUT_BOOTLOGO" ] && mise exec -- docker --context "$DOCKER_CTX" image inspect "$IMAGE_TAG" >/dev/null 2>&1; then
+if [ "$FORCE" -eq 0 ] && [ -f "$OUT_BOOTLOGO" ] && mise exec -- colima --profile "$COLIMA_PROFILE" nerdctl -- image inspect "$IMAGE_TAG" >/dev/null 2>&1; then
     echo "[muos-rootfs] $IMAGE_TAG and $OUT_BOOTLOGO already exist (pass --force to rebuild)."
     exit 0
 fi
@@ -137,15 +136,15 @@ fi
 sudo umount "$MNT_P2"
 rm -f "$WORK_DIR/boot-resource.img"
 
-echo "[muos-rootfs] Mounting rootfs (p5) and importing into Docker as $IMAGE_TAG..."
+echo "[muos-rootfs] Mounting rootfs (p5) and importing into containerd as $IMAGE_TAG..."
 sudo mount -o loop,ro "$WORK_DIR/rootfs.img" "$MNT_P5"
-sudo tar --numeric-owner -C "$MNT_P5" -cf - . | docker import \
+sudo tar --numeric-owner -C "$MNT_P5" -cf - . | sudo nerdctl import \
     --platform linux/arm64 \
     --message "Extracted from RG35XX Pro MustardOS 2606.0 Andromeda rootfs" \
     - "$IMAGE_TAG"
 
 echo "[muos-rootfs] Verifying imported image..."
-docker run --rm --platform linux/arm64 "$IMAGE_TAG" /bin/sh -c '
+sudo nerdctl run --rm --platform linux/arm64 "$IMAGE_TAG" /bin/sh -c '
     echo "OS: $(grep PRETTY_NAME /etc/os-release 2>/dev/null || echo unknown)"
     ls -lh /usr/lib/libSDL2-2.0.so.0 /lib/libc.so.6 /opt/muos/script/mux/frontend.sh
 '

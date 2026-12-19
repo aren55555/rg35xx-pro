@@ -3,11 +3,10 @@ set -euo pipefail
 
 # Builds the minimal SDL 2.28.5 (dummy video/audio, libc+libm only),
 # librgsim_sdl2.so (LD_PRELOAD interposer), and the unmodified C sdl2-demo
-# binary inside Colima, exporting them to .build/sim-shim/.
+# binary inside Colima (containerd + nerdctl), exporting them to .build/sim-shim/.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COLIMA_PROFILE="${COLIMA_PROFILE:-rg35xx-pro}"
-DOCKER_CTX="colima-${COLIMA_PROFILE}"
 IMAGE_TAG="rg35xx-pro-sdl2-shim:local"
 OUT_DIR="$ROOT_DIR/.build/sim-shim"
 FORCE=0
@@ -22,17 +21,28 @@ if [ "$FORCE" -eq 0 ] && [ -f "$OUT_DIR/libSDL2-2.0.so.0" ] && [ -f "$OUT_DIR/li
 fi
 
 mkdir -p "$OUT_DIR"
-mise exec -- docker --context "$DOCKER_CTX" image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || (cd "$ROOT_DIR" && just build-builder-arm64)
+
+# Stage only the two C sources into a tiny build context inside $ROOT_DIR/.build
+# (which is mounted in Colima) so BuildKit never scans .git or large .img.gz caches.
+STAGE_DIR="$ROOT_DIR/.build/.sdl2-shim-ctx-$$"
+cleanup() {
+    rm -rf "$STAGE_DIR"
+}
+trap cleanup EXIT
+
+mkdir -p "$STAGE_DIR/shim/sdl2" "$STAGE_DIR/examples/sdl2-demo"
+cp "$ROOT_DIR/shim/sdl2/rgsim_sdl2.c" "$STAGE_DIR/shim/sdl2/rgsim_sdl2.c"
+cp "$ROOT_DIR/examples/sdl2-demo/main.c" "$STAGE_DIR/examples/sdl2-demo/main.c"
+
 echo "[sdl2-shim] Building minimal SDL 2.28.5 + librgsim_sdl2.so inside Colima ($COLIMA_PROFILE)..."
-mise exec -- docker --context "$DOCKER_CTX" build \
-    --pull=false \
+mise exec -- colima --profile "$COLIMA_PROFILE" nerdctl -- build \
     --platform linux/arm64 \
-    -f "$ROOT_DIR/docker/sdl2-shim.Dockerfile" \
+    -f "$ROOT_DIR/containers/sdl2-shim.Containerfile" \
     -t "$IMAGE_TAG" \
-    "$ROOT_DIR"
+    "$STAGE_DIR"
 
 echo "[sdl2-shim] Extracting artifacts to $OUT_DIR..."
-mise exec -- docker --context "$DOCKER_CTX" run --rm \
+mise exec -- colima --profile "$COLIMA_PROFILE" nerdctl -- run --rm \
     --platform linux/arm64 \
     -v "$OUT_DIR":/export \
     "$IMAGE_TAG" \

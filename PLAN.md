@@ -33,7 +33,7 @@ Heavy web browsers (Chromium / Electron / WebKit) are impractical on the Allwinn
 
 **Runtime design (`cmd/runtime`):**
 - Runs compiled Elm JS (or future JS games speaking the same contract) inside an embedded JS engine.
-- **Spike-first cross-compilation decision:** Before locking in the runtime backend, we will (1) inspect the real RG35XX Pro's `libSDL2.so` and glibc under muOS (Phase 1), and (2) benchmark pure-Go `goja` on Mount Diablo's compiled Elm output (Phase 2). If `goja` has comfortable 60fps headroom on Cortex-A53, we strongly prefer **zero-CGo Go** (`goja` + `purego` dynamic `dlopen` of `libSDL2`) for effortless `GOOS=linux GOARCH=arm64` cross-compilation on macOS; otherwise we use **CGo** (`QuickJS` + SDL2) via a reproducible Linux ARM64 cross-toolchain (Docker/Zig).
+- **Spike-first cross-compilation decision:** Before locking in the runtime backend, we will (1) inspect the real RG35XX Pro's `libSDL2.so` and glibc under muOS (Phase 1), and (2) benchmark pure-Go `goja` on Mount Diablo's compiled Elm output (Phase 2). If `goja` has comfortable 60fps headroom on Cortex-A53, we strongly prefer **zero-CGo Go** (`goja` + `purego` dynamic `dlopen` of `libSDL2`) for effortless `GOOS=linux GOARCH=arm64` cross-compilation on macOS; otherwise we use **CGo** (`QuickJS` + SDL2) via a reproducible Linux ARM64 cross-toolchain (Colima containerd/Zig).
 - Renders via **SDL2** (hardware-scaled 384×240 → 640×480 with nearest-neighbor pixel sharpness, identical on macOS and RG35XX Pro).
 - Synthesizes Mount Diablo's 8-bit chiptune music and SFX in Go PCM audio (`square`, `triangle`, `sawtooth`, `sine`, 8-bit noise, simple filters) streamed to SDL2 Audio—100% deterministic and unit-testable.
 - Maps SDL2 GameController/keyboard events (with a safe quit/menu chord for future Game Picker navigation).
@@ -86,7 +86,7 @@ enabled = true
 rg35xx-pro/
 ├── README.md
 ├── PLAN.md
-├── mise.toml                 # Pinned deps: go, golangci-lint, just, colima, lima, docker-cli (+ elm later)
+├── mise.toml                 # Pinned deps: go, golangci-lint, just, colima, lima, elm
 ├── justfile                  # All operations (doctor, vm-up/down, sim-linux, check, test, sd-detect, build-games, run-local, deploy, flash)
 ├── go.mod
 ├── go.sum
@@ -133,7 +133,7 @@ Strategy: **Path 1 + Full Level 3 in Go** (see [`docs/decisions.md`](docs/decisi
 Every stage below has a concrete **Validation Gate** that must pass before moving on.
 
 ### Stage 0 — Repo Scaffold & Safe SD Tooling *(Target: Dec 12)*
-- [x] Add `mise.toml` (`go`, `golangci-lint`, `just`, `colima`, `lima`, `docker-cli`) and `justfile` (`setup`, `doctor`, `vm-up`, `vm-status`, `vm-down`, `sim-smoke`, `clean`).
+- [x] Add `mise.toml` (`go`, `golangci-lint`, `just`, `colima`, `lima`) and `justfile` (`setup`, `doctor`, `vm-up`, `vm-status`, `vm-down`, `sim-smoke`, `clean`).
 - [x] Add `.gitignore`, `go.mod`, `config/device.toml`, and `config/games.toml` (with Mount Diablo).
 - [x] Implement `internal/config` (strict TOML parser + validation) and `internal/disk` (macOS `diskutil list -plist` + `diskutil info -plist` parser + safety eligibility classifier).
 - [x] Implement `cmd/rgtool` subcommands: `config validate`, `sd detect` (100% read-only), and `sd flash` (download + SHA-256 verify + `.img.gz` stream + `--dry-run` default + explicit `--confirm=diskN`).
