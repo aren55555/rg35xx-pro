@@ -11,13 +11,20 @@ else
 fi
 
 LOG_FILE="$APP_DIR/runtime.log"
-GAME_BUNDLE="$APP_DIR/games/mount-diablo/elm.js"
+if [ -n "${RG_GAME_BUNDLE:-}" ]; then
+    GAME_BUNDLE="$RG_GAME_BUNDLE"
+elif [ -f "$APP_DIR/game/elm.js" ]; then
+    GAME_BUNDLE="$APP_DIR/game/elm.js"
+else
+    GAME_BUNDLE="$APP_DIR/games/mount-diablo/elm.js"
+fi
 
 # When invoked interactively from muOS (no extra CLI flags), log everything from line 1.
 if [ "$#" -eq 0 ]; then
     exec >>"$LOG_FILE" 2>&1
-    echo "=== Mount Diablo launch $(date 2>/dev/null || true) ==="
+    echo "=== RG35XX Pro runtime launch ($(basename "$APP_DIR")) $(date 2>/dev/null || true) ==="
     echo "APP_DIR=$APP_DIR"
+    echo "GAME_BUNDLE=$GAME_BUNDLE"
 fi
 
 if [ -z "${SDL_GAMECONTROLLERCONFIG_FILE:-}" ] && [ -r /usr/lib/gamecontrollerdb.txt ]; then

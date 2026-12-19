@@ -5,6 +5,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 mise := "mise exec --"
 colima_profile := "rg35xx-pro"
 nerdctl := mise + " colima --profile " + colima_profile + " nerdctl --"
+has_sdl2 := if path_exists("/opt/homebrew/include/SDL2/SDL.h") == "true" { "true" } else if path_exists("/usr/include/SDL2/SDL.h") == "true" { "true" } else { "false" }
+go_sdl_tags := if has_sdl2 == "true" { "" } else { "-tags nosdl2" }
+lint_sdl_tags := if has_sdl2 == "true" { "" } else { "--build-tags=nosdl2" }
 
 # List available recipes
 default:
@@ -24,12 +27,12 @@ doctor: setup
 
 # Lint all Go packages and validate config/ TOML files
 check:
-    {{mise}} golangci-lint run ./...
+    {{mise}} golangci-lint run {{lint_sdl_tags}} ./...
     {{mise}} go run ./cmd/rgtool config validate
 
 # Run all Go unit tests with the race detector
 test:
-    {{mise}} go test -race ./...
+    {{mise}} go test -race {{go_sdl_tags}} ./...
 
 # Detect eligible removable microSD targets (100% read-only)
 sd-detect *ARGS:
@@ -70,13 +73,17 @@ build-runtime-arm64: vm-up
         -e GOMODCACHE=/go/pkg/mod \
         -e GOPROXY=off \
         rg35xx-pro-arm64-builder:local \
-        go build -trimpath -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime
+        go build -buildvcs=false -trimpath -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime
     file .build/bin/rg-runtime-linux-arm64
 
 # Launch the interactive cross-platform RG35XX Pro Simulator (Native Go + Linux ARM64 + muOS 2606.0)
 sim *ARGS: setup
-    test -f .build/games/mount-diablo/elm.js || just build-games --offline
-    {{mise}} go run ./cmd/rgsim {{ARGS}}
+    case " {{ARGS}} " in *" --game="*|*" --game "*|*" -game="*|*" -game "*) ;; *) test -f .build/games/mount-diablo/elm.js || just build-games --offline ;; esac
+    CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim {{ARGS}}
+
+# Launch the RG35XX Pro Simulator directly with any compiled Elm game bundle (elm.js)
+sim-game game_path *ARGS: setup
+    CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --game="{{game_path}}" {{ARGS}}
 
 # Build the minimal SDL 2.28.5 + LD_PRELOAD librgsim_sdl2.so bridge for unmodified Linux ARM64 SDL2 apps
 sim-build-shim *ARGS: vm-up
@@ -88,12 +95,12 @@ sim-build-muos *ARGS: vm-up
 
 # Launch the RG35XX Pro Simulator booted directly into the real muOS 2606.0 rootfs via libSDL2 shim
 sim-muos *ARGS: build-runtime-arm64 sim-build-muos sim-build-shim
-    test -f .build/games/mount-diablo/elm.js || just build-games --offline
-    {{mise}} go run ./cmd/rgsim --backend=muos-rootfs {{ARGS}}
+    case " {{ARGS}} " in *" --game="*|*" --game "*|*" -game="*|*" -game "*) ;; *) test -f .build/games/mount-diablo/elm.js || just build-games --offline ;; esac
+    CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --backend=muos-rootfs {{ARGS}}
 
 # Run the unmodified C SDL2 demo app inside the real muOS 2606.0 rootfs via LD_PRELOAD libSDL2 shim
 sim-sdl2-demo *ARGS: sim-build-muos sim-build-shim
-    {{mise}} go run ./cmd/rgsim --backend=muos-rootfs --cmd="/opt/rgsim/sdl2-demo" {{ARGS}}
+    CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --backend=muos-rootfs --cmd="/opt/rgsim/sdl2-demo" {{ARGS}}
 
 # Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped Colima container
 sim-linux: build-runtime-arm64

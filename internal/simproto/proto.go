@@ -291,13 +291,21 @@ func (p InputPacket) ToSDLInput() sdl.InputState {
 		st.Down = true
 	}
 
-	// Mirror internal/sdl Player 1 pad mapping (A = jump/up, B/X/Y = attack/down).
+	// Mirror internal/sdl Player 1 pad mapping (A = jump/up, B/X/Y = attack/down)
+	// while forwarding every physical RG35XX Pro button for newer elm-canvas-v1 games.
 	st.Pads[0] = sdl.PadSnapshot{
-		Left:  st.Left,
-		Right: st.Right,
-		Up:    st.Up || st.A,
-		Down:  st.Down || st.B || st.X || st.Y,
-		Start: st.Start,
+		Left:   st.Left,
+		Right:  st.Right,
+		Up:     st.Up || st.A,
+		Down:   st.Down || st.B || st.X || st.Y,
+		A:      st.A,
+		B:      st.B,
+		X:      st.X,
+		Y:      st.Y,
+		L:      st.L1 || st.L2,
+		R:      st.R1 || st.R2,
+		Start:  st.Start,
+		Select: st.Select,
 	}
 	return st
 }

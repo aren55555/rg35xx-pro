@@ -11,8 +11,8 @@ func TestSynthMusicAndAllSFX(t *testing.T) {
 		t.Fatal("expected silence when track is none and no SFX played")
 	}
 
-	// Background music produces signal for every track.
-	for _, track := range []string{"title", "climb", "boss", "win"} {
+	// Background music produces signal for every built-in track (Mount Diablo + Freight).
+	for _, track := range []string{"title", "climb", "boss", "win", "cruise", "pass", "hub"} {
 		s.SetTrack(track)
 		gotSignal := false
 		for i := 0; i < 10; i++ {
@@ -33,8 +33,9 @@ func TestSynthMusicAndAllSFX(t *testing.T) {
 	s.SetMuted(false)
 	s.SetTrack("none")
 
-	// Exercise all SFX and character voices cleanly without panic or silence.
+	// Exercise all built-in SFX and character voices cleanly without panic or silence.
 	cues := []string{
+		// Mount Diablo cues
 		"jump", "djump", "punch", "swish", "sword", "gun", "rocket", "boom",
 		"fart", "laser", "hurt", "coin", "diamond", "heart", "pickup",
 		"enemyDie", "ko", "roar", "clear", "breath", "freeze", "zap", "stomp",
@@ -42,6 +43,8 @@ func TestSynthMusicAndAllSFX(t *testing.T) {
 		"voice_goblin", "voice_fairy", "voice_popstar", "voice_dino",
 		"voice_tree", "voice_pie", "voice_dog", "voice_block",
 		"voice_poopy", "voice_ghost", "voice_beer", "voice_spider",
+		// Freight Company highway game cues
+		"horn", "lane", "boost", "hub", "crash", "takeover", "autopilot", "click",
 	}
 	for _, cue := range cues {
 		s2 := New(44100)
@@ -50,6 +53,70 @@ func TestSynthMusicAndAllSFX(t *testing.T) {
 		if !hasSignal(pcm) {
 			t.Errorf("expected non-zero PCM for cue %q", cue)
 		}
+	}
+}
+
+func TestSynthCustomAudioBankRegistration(t *testing.T) {
+	s := New(44100)
+
+	// Unknown track and SFX produce silence before registration.
+	s.SetTrack("hyperdrive")
+	if hasSignal(s.RenderFrame(2205)) {
+		t.Fatal("expected silence for unregistered track")
+	}
+	s.SetTrack("none")
+	s.Play("warp")
+	if hasSignal(s.RenderFrame(2205)) {
+		t.Fatal("expected silence for unregistered SFX")
+	}
+
+	bankJSON := []byte(`{
+		"songs": {
+			"hyperdrive": {
+				"bpm": 135,
+				"bass": [36, 0, 43, 0],
+				"lead": [72, 76, 79, 84],
+				"hihat_step": 2
+			}
+		},
+		"sfx": {
+			"warp": [
+				{ "wave": "sawtooth", "freq0": 200, "freq1": 900, "dur": 0.15, "vol": 0.18 },
+				{ "wave": "noise", "freq0": 2400, "freq1": 600, "dur": 0.10, "vol": 0.15, "delay": 0.02 }
+			],
+			"arpeggio": [
+				{ "wave": "triangle", "notes": [60, 64, 67, 72], "dur": 0.08, "vol": 0.14, "gap": 0.03 }
+			]
+		}
+	}`)
+	if err := s.RegisterBankJSON(bankJSON); err != nil {
+		t.Fatalf("RegisterBankJSON: %v", err)
+	}
+
+	s.SetTrack("hyperdrive")
+	gotMusic := false
+	for i := 0; i < 10; i++ {
+		if hasSignal(s.RenderFrame(735)) {
+			gotMusic = true
+		}
+	}
+	if !gotMusic {
+		t.Fatal("expected non-zero PCM for custom registered track 'hyperdrive'")
+	}
+
+	for _, cue := range []string{"warp", "arpeggio"} {
+		s2 := New(44100)
+		if err := s2.RegisterBankJSON(bankJSON); err != nil {
+			t.Fatalf("RegisterBankJSON: %v", err)
+		}
+		s2.Play(cue)
+		if !hasSignal(s2.RenderFrame(4410)) {
+			t.Errorf("expected non-zero PCM for custom SFX %q", cue)
+		}
+	}
+
+	if err := s.RegisterBankJSON([]byte(`{invalid`)); err == nil {
+		t.Fatal("expected error for invalid JSON audio bank")
 	}
 }
 

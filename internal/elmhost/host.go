@@ -11,8 +11,45 @@ import (
 
 // Config controls Elm runtime initialization flags.
 type Config struct {
-	Debug     bool
-	TitleBoss int // 1..11; 0 picks randomly
+	Debug      bool
+	TitleBoss  int            // 1..11; 0 picks randomly
+	Seed       int            // optional >0 seed flag for elm-canvas-v1 games
+	ExtraFlags map[string]any // optional extra JSON flags merged into init flags
+}
+
+// ParseFlagsJSON parses a JSON object string into ExtraFlags.
+func ParseFlagsJSON(raw string) (map[string]any, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, fmt.Errorf("parse --flags-json: %w", err)
+	}
+	if out == nil {
+		return nil, fmt.Errorf("parse --flags-json: expected a JSON object")
+	}
+	return out, nil
+}
+
+// BuildFlags constructs the init flags object passed to Elm.Main.init.
+// It always includes debug and titleBoss so Mount Diablo's decoder remains intact.
+func BuildFlags(cfg Config) map[string]any {
+	titleBoss := cfg.TitleBoss
+	if titleBoss < 1 || titleBoss > 11 {
+		titleBoss = 1 + rand.IntN(11)
+	}
+	flags := map[string]any{
+		"debug":     cfg.Debug,
+		"titleBoss": titleBoss,
+	}
+	if cfg.Seed > 0 {
+		flags["seed"] = cfg.Seed
+	}
+	for k, v := range cfg.ExtraFlags {
+		flags[k] = v
+	}
+	return flags
 }
 
 // Host embeds a compiled Elm Browser.element bundle (e.g. Mount Diablo elm.js)
@@ -26,6 +63,7 @@ type Host struct {
 
 	sheet      SpriteSheet
 	hasSheet   bool
+	audioBanks [][]byte
 	music      string
 	frame      Frame
 	hasFrame   bool
@@ -147,7 +185,7 @@ const browserShimJS = `
     }
   };
 
-  global.__rgBoot = function(debug, titleBoss) {
+  global.__rgBoot = function(flagsJSON) {
     if (!global.Elm || !global.Elm.Main || !global.Elm.Main.init) {
       throw new Error('Elm.Main.init not found');
     }
@@ -155,13 +193,19 @@ const browserShimJS = `
     var mount = makeNode('DIV');
     parent.appendChild(mount);
 
+    var flags = JSON.parse(flagsJSON);
     var app = global.Elm.Main.init({
       node: mount,
-      flags: { debug: !!debug, titleBoss: titleBoss | 0 }
+      flags: flags
     });
     if (app.ports && app.ports.sprites) {
       app.ports.sprites.subscribe(function(sheet) {
         global.__rgOnSprites(JSON.stringify(sheet));
+      });
+    }
+    if (app.ports && app.ports.audio) {
+      app.ports.audio.subscribe(function(bank) {
+        global.__rgOnAudio(JSON.stringify(bank));
       });
     }
     if (app.ports && app.ports.frame) {
@@ -174,14 +218,9 @@ const browserShimJS = `
         global.__rgOnMusic(String(t));
       });
     }
-    global.__rgSendPads = function(p0l,p0r,p0u,p0d,p0s, p1l,p1r,p1u,p1d,p1s, p2l,p2r,p2u,p2d,p2s, p3l,p3r,p3u,p3d,p3s) {
+    global.__rgSendPads = function(padsJSON) {
       if (!app.ports || !app.ports.gamepads) return;
-      app.ports.gamepads.send([
-        { left: !!p0l, right: !!p0r, up: !!p0u, down: !!p0d, start: !!p0s },
-        { left: !!p1l, right: !!p1r, up: !!p1u, down: !!p1d, start: !!p1s },
-        { left: !!p2l, right: !!p2r, up: !!p2u, down: !!p2d, start: !!p2s },
-        { left: !!p3l, right: !!p3r, up: !!p3u, down: !!p3d, start: !!p3s }
-      ]);
+      app.ports.gamepads.send(JSON.parse(padsJSON));
     };
   };
 })(globalThis);
@@ -244,6 +283,17 @@ func New(elmJS []byte, cfg Config) (*Host, error) {
 		}
 		return ctx.Undefined()
 	}))
+	globals.Set("__rgOnAudio", ctx.Function(func(_ *quickjs.Context, _ *quickjs.Value, args []*quickjs.Value) *quickjs.Value {
+		if len(args) > 0 {
+			raw := []byte(args[0].String())
+			if !json.Valid(raw) {
+				h.lastErr = fmt.Errorf("decode audio port: invalid JSON")
+			} else {
+				h.audioBanks = append(h.audioBanks, raw)
+			}
+		}
+		return ctx.Undefined()
+	}))
 	globals.Set("__rgOnMusic", ctx.Function(func(_ *quickjs.Context, _ *quickjs.Value, args []*quickjs.Value) *quickjs.Value {
 		if len(args) > 0 {
 			h.music = args[0].String()
@@ -255,9 +305,9 @@ func New(elmJS []byte, cfg Config) (*Host, error) {
 		return nil, err
 	}
 
-	titleBoss := cfg.TitleBoss
-	if titleBoss < 1 || titleBoss > 11 {
-		titleBoss = 1 + rand.IntN(11)
+	flagsBytes, err := json.Marshal(BuildFlags(cfg))
+	if err != nil {
+		return nil, fmt.Errorf("marshal Elm flags: %w", err)
 	}
 
 	bootFn := globals.Get("__rgBoot")
@@ -266,11 +316,9 @@ func New(elmJS []byte, cfg Config) (*Host, error) {
 		return nil, fmt.Errorf("missing __rgBoot helper")
 	}
 
-	argDebug := ctx.Bool(cfg.Debug)
-	argBoss := ctx.Int32(int32(titleBoss))
-	bootRes := ctx.Invoke(bootFn, globals, argDebug, argBoss)
-	argDebug.Free()
-	argBoss.Free()
+	argFlags := ctx.String(string(flagsBytes))
+	bootRes := ctx.Invoke(bootFn, globals, argFlags)
+	argFlags.Free()
 	if bootRes.IsException() {
 		err := ctx.Exception()
 		bootRes.Free()
@@ -326,7 +374,18 @@ func (h *Host) SpriteSheet() (SpriteSheet, bool) {
 	return h.sheet, h.hasSheet
 }
 
-// MusicTrack returns the current background music track name ("title", "climb", "boss", "win", "none").
+// DrainAudioBanks returns and clears any audio bank JSON payloads emitted on Ports.audio.
+func (h *Host) DrainAudioBanks() [][]byte {
+	if len(h.audioBanks) == 0 {
+		return nil
+	}
+	out := make([][]byte, len(h.audioBanks))
+	copy(out, h.audioBanks)
+	h.audioBanks = h.audioBanks[:0]
+	return out
+}
+
+// MusicTrack returns the current background music track name (e.g. "title", "climb", "cruise", "none").
 func (h *Host) MusicTrack() string {
 	return h.music
 }
@@ -336,27 +395,22 @@ func (h *Host) SendGamepads(pads [4]PadState) error {
 	if h.padsSent && pads == h.lastPads {
 		return nil
 	}
-	h.lastPads = pads
-	h.padsSent = true
+	payload, err := json.Marshal(pads)
+	if err != nil {
+		return fmt.Errorf("marshal gamepads: %w", err)
+	}
 
-	args := make([]*quickjs.Value, 20)
-	for i := 0; i < 4; i++ {
-		args[i*5+0] = h.ctx.Bool(pads[i].Left)
-		args[i*5+1] = h.ctx.Bool(pads[i].Right)
-		args[i*5+2] = h.ctx.Bool(pads[i].Up)
-		args[i*5+3] = h.ctx.Bool(pads[i].Down)
-		args[i*5+4] = h.ctx.Bool(pads[i].Start)
-	}
-	res := h.ctx.Invoke(h.sendPadsFn, h.ctx.Globals(), args...)
-	for _, a := range args {
-		a.Free()
-	}
+	arg := h.ctx.String(string(payload))
+	res := h.ctx.Invoke(h.sendPadsFn, h.ctx.Globals(), arg)
+	arg.Free()
 	if res.IsException() {
 		err := h.ctx.Exception()
 		res.Free()
 		return fmt.Errorf("send gamepads: %w", err)
 	}
 	res.Free()
+	h.lastPads = pads
+	h.padsSent = true
 	return nil
 }
 

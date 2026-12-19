@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/aren55555/rg35xx-pro/internal/audio"
@@ -63,6 +66,8 @@ func run() error {
 	mode := flag.String("mode", "elm", "runtime mode: elm | smoke")
 	gamePath := flag.String("game", ".build/games/mount-diablo/elm.js", "path to compiled Elm JS bundle (for --mode=elm)")
 	titleBoss := flag.Int("title-boss", 0, "optional title boss override 1..11 (0 = random)")
+	seed := flag.Int("seed", 0, "optional positive integer seed flag passed to Elm init")
+	flagsJSON := flag.String("flags-json", "", "optional JSON object of extra Elm init flags (merged with {debug, titleBoss})")
 	debugMode := flag.Bool("debug", false, "pass debug=true flag to Elm")
 	maxFrames := flag.Int("frames", 0, "exit cleanly after N frames (0 = run until quit chord)")
 	windowed := flag.Bool("windowed", runtime.GOOS == "darwin", "run in a 640x480 window instead of fullscreen")
@@ -74,18 +79,24 @@ func run() error {
 	case "smoke":
 		return runSmoke(*maxFrames, *windowed, *mute, *simAddr)
 	case "elm":
-		return runElm(*gamePath, *titleBoss, *debugMode, *maxFrames, *windowed, *mute, *simAddr)
+		extraFlags, err := elmhost.ParseFlagsJSON(*flagsJSON)
+		if err != nil {
+			return err
+		}
+		return runElm(*gamePath, elmhost.Config{
+			Debug:      *debugMode,
+			TitleBoss:  *titleBoss,
+			Seed:       *seed,
+			ExtraFlags: extraFlags,
+		}, *maxFrames, *windowed, *mute, *simAddr)
 	default:
 		return fmt.Errorf("unsupported --mode %q (expected: elm, smoke)", *mode)
 	}
 }
 
-func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windowed, mute bool, simAddr string) error {
+func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mute bool, simAddr string) error {
 	bootStart := time.Now()
-	elm, err := elmhost.NewFromFile(gamePath, elmhost.Config{
-		Debug:     debugMode,
-		TitleBoss: titleBoss,
-	})
+	elm, err := elmhost.NewFromFile(gamePath, elmCfg)
 	if err != nil {
 		return err
 	}
@@ -97,7 +108,7 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 	}
 
 	host, isSim, err := openHost(simAddr, sdl.Config{
-		Title:         "Mount Diablo — RG35XX Pro",
+		Title:         windowTitleForGame(gamePath),
 		WindowWidth:   640,
 		WindowHeight:  480,
 		LogicalWidth:  elmhost.LogicalWidth,
@@ -112,6 +123,11 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 	defer host.Close()
 
 	synth := audio.New(host.SampleRate())
+	for _, bankRaw := range elm.DrainAudioBanks() {
+		if err := synth.RegisterBankJSON(bankRaw); err != nil {
+			fmt.Fprintf(os.Stderr, "rg-runtime audio bank warning: %v\n", err)
+		}
+	}
 	synth.SetTrack(elm.MusicTrack())
 	bootDur := time.Since(bootStart)
 
@@ -147,11 +163,18 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 		var pads [4]elmhost.PadState
 		for i := 0; i < 4; i++ {
 			pads[i] = elmhost.PadState{
-				Left:  in.Pads[i].Left,
-				Right: in.Pads[i].Right,
-				Up:    in.Pads[i].Up,
-				Down:  in.Pads[i].Down,
-				Start: in.Pads[i].Start,
+				Left:   in.Pads[i].Left,
+				Right:  in.Pads[i].Right,
+				Up:     in.Pads[i].Up,
+				Down:   in.Pads[i].Down,
+				A:      in.Pads[i].A,
+				B:      in.Pads[i].B,
+				X:      in.Pads[i].X,
+				Y:      in.Pads[i].Y,
+				L:      in.Pads[i].L,
+				R:      in.Pads[i].R,
+				Start:  in.Pads[i].Start,
+				Select: in.Pads[i].Select,
 			}
 		}
 		if err := elm.SendGamepads(pads); err != nil {
@@ -172,6 +195,11 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 		}
 		totalRenderDur += time.Since(t1)
 
+		for _, bankRaw := range elm.DrainAudioBanks() {
+			if err := synth.RegisterBankJSON(bankRaw); err != nil {
+				fmt.Fprintf(os.Stderr, "rg-runtime audio bank warning: %v\n", err)
+			}
+		}
 		synth.SetMuted(frame.Muted)
 		synth.SetTrack(elm.MusicTrack())
 		for _, cue := range frame.SFX {
@@ -205,6 +233,22 @@ func runElm(gamePath string, titleBoss int, debugMode bool, maxFrames int, windo
 		bootDur.Round(time.Millisecond), rend.SpriteCount(), totalFrames, elapsed.Round(time.Millisecond),
 		avgFPS, avgElmMs, avgRenderMs, host.AudioReady(), totalAudioSamples, maxControllers)
 	return nil
+}
+
+func windowTitleForGame(gamePath string) string {
+	manifestPath := filepath.Join(filepath.Dir(gamePath), "manifest.json")
+	if raw, err := os.ReadFile(manifestPath); err == nil {
+		var m struct {
+			Title string `json:"title"`
+		}
+		if json.Unmarshal(raw, &m) == nil && strings.TrimSpace(m.Title) != "" {
+			return fmt.Sprintf("%s — RG35XX Pro", strings.TrimSpace(m.Title))
+		}
+	}
+	if strings.Contains(filepath.ToSlash(gamePath), "mount-diablo") {
+		return "Mount Diablo — RG35XX Pro"
+	}
+	return "RG35XX Pro — Elm Runtime"
 }
 
 func runSmoke(maxFrames int, windowed, mute bool, simAddr string) error {

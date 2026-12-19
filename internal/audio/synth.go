@@ -1,6 +1,8 @@
 package audio
 
 import (
+	"encoding/json"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"strings"
@@ -33,32 +35,71 @@ const (
 	envLinear
 )
 
-type song struct {
-	bpm  float64
-	bass []int
-	lead []int
+// SongDef defines a looping chiptune background track (MIDI note numbers; 0 = rest).
+type SongDef struct {
+	BPM       float64 `json:"bpm"`
+	Bass      []int   `json:"bass"`
+	Lead      []int   `json:"lead"`
+	HiHatStep int     `json:"hihat_step,omitempty"`
 }
 
-var songs = map[string]song{
+// SFXStep defines one tone, arpeggio sequence, or filtered noise burst in a custom SFX cue.
+type SFXStep struct {
+	Wave  string  `json:"wave"`            // "square" | "triangle" | "sawtooth" | "sine" | "noise"
+	Freq0 float64 `json:"freq0,omitempty"` // start frequency Hz (tones) or lowpass start Hz (noise)
+	Freq1 float64 `json:"freq1,omitempty"` // end frequency Hz (0 = steady)
+	Dur   float64 `json:"dur"`             // duration in seconds
+	Vol   float64 `json:"vol"`             // linear gain (e.g. 0.05..0.5)
+	Delay float64 `json:"delay,omitempty"` // start offset in seconds
+	Notes []int   `json:"notes,omitempty"` // optional MIDI arpeggio sequence
+	Gap   float64 `json:"gap,omitempty"`   // seconds between notes in Notes
+}
+
+// AudioBank bundles custom background songs and SFX cues registered by an Elm game at startup
+// via Ports.audio or directly in Go.
+type AudioBank struct {
+	Songs map[string]SongDef   `json:"songs,omitempty"`
+	SFX   map[string][]SFXStep `json:"sfx,omitempty"`
+}
+
+var defaultSongs = map[string]SongDef{
+	// Mount Diablo tracks
 	"title": {
-		bpm:  120,
-		bass: []int{48, 0, 55, 0, 48, 0, 55, 0, 45, 0, 52, 0, 45, 0, 52, 0, 41, 0, 48, 0, 41, 0, 48, 0, 43, 0, 50, 0, 43, 0, 47, 0},
-		lead: []int{72, 0, 76, 0, 79, 0, 76, 0, 72, 0, 76, 0, 81, 0, 79, 0, 77, 0, 76, 0, 74, 0, 72, 0, 74, 0, 0, 0, 71, 0, 0, 0},
+		BPM:  120,
+		Bass: []int{48, 0, 55, 0, 48, 0, 55, 0, 45, 0, 52, 0, 45, 0, 52, 0, 41, 0, 48, 0, 41, 0, 48, 0, 43, 0, 50, 0, 43, 0, 47, 0},
+		Lead: []int{72, 0, 76, 0, 79, 0, 76, 0, 72, 0, 76, 0, 81, 0, 79, 0, 77, 0, 76, 0, 74, 0, 72, 0, 74, 0, 0, 0, 71, 0, 0, 0},
 	},
 	"climb": {
-		bpm:  140,
-		bass: []int{45, 0, 45, 0, 52, 0, 45, 0, 43, 0, 43, 0, 50, 0, 43, 0, 41, 0, 41, 0, 48, 0, 41, 0, 40, 0, 40, 0, 47, 0, 44, 0},
-		lead: []int{69, 0, 72, 0, 76, 0, 74, 72, 71, 0, 67, 0, 71, 74, 0, 0, 69, 0, 72, 0, 77, 0, 76, 74, 72, 0, 71, 0, 68, 0, 0, 0},
+		BPM:  140,
+		Bass: []int{45, 0, 45, 0, 52, 0, 45, 0, 43, 0, 43, 0, 50, 0, 43, 0, 41, 0, 41, 0, 48, 0, 41, 0, 40, 0, 40, 0, 47, 0, 44, 0},
+		Lead: []int{69, 0, 72, 0, 76, 0, 74, 72, 71, 0, 67, 0, 71, 74, 0, 0, 69, 0, 72, 0, 77, 0, 76, 74, 72, 0, 71, 0, 68, 0, 0, 0},
 	},
 	"boss": {
-		bpm:  170,
-		bass: []int{38, 38, 50, 38, 38, 50, 38, 50, 36, 36, 48, 36, 36, 48, 36, 48, 34, 34, 46, 34, 34, 46, 34, 46, 33, 33, 45, 33, 40, 40, 45, 44},
-		lead: []int{62, 0, 65, 0, 69, 0, 68, 69, 0, 0, 67, 65, 64, 0, 0, 0, 62, 0, 65, 0, 70, 0, 69, 67, 65, 0, 64, 0, 61, 0, 0, 0},
+		BPM:       170,
+		Bass:      []int{38, 38, 50, 38, 38, 50, 38, 50, 36, 36, 48, 36, 36, 48, 36, 48, 34, 34, 46, 34, 34, 46, 34, 46, 33, 33, 45, 33, 40, 40, 45, 44},
+		Lead:      []int{62, 0, 65, 0, 69, 0, 68, 69, 0, 0, 67, 65, 64, 0, 0, 0, 62, 0, 65, 0, 70, 0, 69, 67, 65, 0, 64, 0, 61, 0, 0, 0},
+		HiHatStep: 2,
 	},
 	"win": {
-		bpm:  132,
-		bass: []int{48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 53, 0, 60, 0, 55, 0, 62, 0, 55, 0, 62, 0, 48, 0, 55, 0, 48, 0, 0, 0},
-		lead: []int{72, 76, 79, 84, 0, 79, 84, 0, 77, 81, 84, 89, 0, 84, 89, 0, 79, 83, 86, 91, 0, 86, 91, 0, 84, 0, 84, 0, 84, 0, 0, 0},
+		BPM:  132,
+		Bass: []int{48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 53, 0, 60, 0, 55, 0, 62, 0, 55, 0, 62, 0, 48, 0, 55, 0, 48, 0, 0, 0},
+		Lead: []int{72, 76, 79, 84, 0, 79, 84, 0, 77, 81, 84, 89, 0, 84, 89, 0, 79, 83, 86, 91, 0, 86, 91, 0, 84, 0, 84, 0, 84, 0, 0, 0},
+	},
+	// Freight Company highway game tracks
+	"cruise": {
+		BPM:  112,
+		Bass: []int{38, 0, 45, 0, 38, 0, 45, 0, 43, 0, 50, 0, 43, 0, 48, 0, 41, 0, 48, 0, 41, 0, 48, 0, 45, 0, 52, 0, 45, 0, 43, 0},
+		Lead: []int{62, 0, 65, 0, 69, 0, 0, 67, 65, 0, 62, 0, 64, 0, 0, 0, 60, 0, 64, 0, 67, 0, 0, 65, 64, 0, 62, 0, 69, 0, 0, 0},
+	},
+	"pass": {
+		BPM:  128,
+		Bass: []int{38, 38, 45, 0, 38, 38, 50, 0, 36, 36, 43, 0, 36, 36, 48, 0, 34, 34, 41, 0, 34, 34, 46, 0, 33, 33, 45, 0, 40, 0, 43, 0},
+		Lead: []int{69, 0, 72, 0, 74, 0, 72, 69, 67, 0, 65, 0, 67, 69, 0, 0, 65, 0, 69, 0, 70, 0, 69, 67, 64, 0, 62, 0, 64, 0, 0, 0},
+	},
+	"hub": {
+		BPM:  122,
+		Bass: []int{48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 55, 0, 62, 0, 48, 0, 55, 0, 48, 0, 55, 0, 50, 0, 57, 0, 55, 0, 0, 0},
+		Lead: []int{72, 76, 79, 0, 84, 0, 79, 0, 77, 81, 84, 0, 79, 0, 0, 0, 72, 76, 79, 0, 84, 0, 86, 0, 84, 0, 0, 0, 79, 0, 0, 0},
 	},
 }
 
@@ -92,18 +133,20 @@ type voice struct {
 	prevInput float64
 }
 
-// Synth synthesizes Mount Diablo's 8-bit chiptune music, SFX, and voices into mono S16 PCM.
+// Synth synthesizes 8-bit chiptune music, SFX, and voices into mono S16 PCM.
 type Synth struct {
-	sampleRate int
-	nowSec     float64
-	muted      bool
-	track      string
-	step       int
-	nextNote   float64
-	noiseBuf   []float64
-	voices     []voice
-	lastPlay   map[string]float64
-	pcmBuf     []int16
+	sampleRate  int
+	nowSec      float64
+	muted       bool
+	track       string
+	step        int
+	nextNote    float64
+	noiseBuf    []float64
+	voices      []voice
+	lastPlay    map[string]float64
+	customSongs map[string]SongDef
+	customSFX   map[string][]SFXStep
+	pcmBuf      []int16
 }
 
 // New creates a chiptune Synth running at sampleRate Hz (e.g. 44100).
@@ -122,12 +165,70 @@ func New(sampleRate int) *Synth {
 		noise[i] = v
 	}
 	return &Synth{
-		sampleRate: sampleRate,
-		track:      "none",
-		noiseBuf:   noise,
-		voices:     make([]voice, 0, 64),
-		lastPlay:   make(map[string]float64, 32),
+		sampleRate:  sampleRate,
+		track:       "none",
+		noiseBuf:    noise,
+		voices:      make([]voice, 0, 64),
+		lastPlay:    make(map[string]float64, 32),
+		customSongs: make(map[string]SongDef),
+		customSFX:   make(map[string][]SFXStep),
 	}
+}
+
+// RegisterSong adds or overrides a named looping chiptune track on this Synth instance.
+func (s *Synth) RegisterSong(name string, def SongDef) {
+	if name == "" || name == "none" {
+		return
+	}
+	if def.BPM <= 0 {
+		def.BPM = 120
+	}
+	cp := SongDef{
+		BPM:       def.BPM,
+		HiHatStep: def.HiHatStep,
+	}
+	if len(def.Bass) > 0 {
+		cp.Bass = append([]int(nil), def.Bass...)
+	}
+	if len(def.Lead) > 0 {
+		cp.Lead = append([]int(nil), def.Lead...)
+	}
+	s.customSongs[name] = cp
+}
+
+// RegisterSFX adds or overrides a named SFX cue on this Synth instance.
+func (s *Synth) RegisterSFX(name string, steps []SFXStep) {
+	if name == "" || len(steps) == 0 {
+		return
+	}
+	cp := make([]SFXStep, len(steps))
+	for i, st := range steps {
+		cp[i] = st
+		if len(st.Notes) > 0 {
+			cp[i].Notes = append([]int(nil), st.Notes...)
+		}
+	}
+	s.customSFX[name] = cp
+}
+
+// RegisterBank registers all songs and SFX definitions from a game AudioBank.
+func (s *Synth) RegisterBank(bank AudioBank) {
+	for name, sg := range bank.Songs {
+		s.RegisterSong(name, sg)
+	}
+	for name, steps := range bank.SFX {
+		s.RegisterSFX(name, steps)
+	}
+}
+
+// RegisterBankJSON decodes a JSON AudioBank payload (such as from Elm's Ports.audio) and registers it.
+func (s *Synth) RegisterBankJSON(raw []byte) error {
+	var bank AudioBank
+	if err := json.Unmarshal(raw, &bank); err != nil {
+		return fmt.Errorf("decode audio bank: %w", err)
+	}
+	s.RegisterBank(bank)
+	return nil
 }
 
 // SetMuted toggles audio output while keeping sequencer timing consistent.
@@ -148,7 +249,7 @@ func (s *Synth) SetTrack(t string) {
 	s.nextNote = s.nowSec + 0.02
 }
 
-// Play triggers one Mount Diablo SFX or voice_* cue with 45ms debounce.
+// Play triggers one built-in, custom-registered, or voice_* SFX cue with 45ms debounce.
 func (s *Synth) Play(name string) {
 	if s.muted || name == "" {
 		return
@@ -157,6 +258,11 @@ func (s *Synth) Play(name string) {
 		return
 	}
 	s.lastPlay[name] = s.nowSec
+
+	if steps, ok := s.customSFX[name]; ok {
+		s.playCustomSFX(steps)
+		return
+	}
 
 	if key, ok := strings.CutPrefix(name, "voice_"); ok {
 		s.playVoice(key)
@@ -234,6 +340,86 @@ func (s *Synth) Play(name string) {
 		s.addTone(220, 2.20, waveSawtooth, 0.025, 110, 0)
 	case "win":
 		s.addSeq([]int{72, 76, 79, 84, 88, 91, 96}, 0.30, waveSquare, 0.08, 0.13)
+
+	// Freight Company highway game cues
+	case "horn":
+		// Two-tone diesel air horn chord (F3 + A3).
+		s.addTone(174.6, 0.34, waveSawtooth, 0.20, 172, 0)
+		s.addTone(220, 0.34, waveSawtooth, 0.16, 217, 0)
+	case "lane":
+		s.addTone(220, 0.06, waveTriangle, 0.12, 290, 0)
+	case "boost":
+		s.addTone(260, 0.22, waveSawtooth, 0.16, 740, 0)
+	case "hub":
+		s.addTone(523.25, 0.10, waveSquare, 0.14, 0, 0)
+		s.addTone(659.25, 0.10, waveSquare, 0.14, 0, 0.09)
+		s.addTone(783.99, 0.12, waveSquare, 0.14, 0, 0.18)
+		s.addTone(1046.5, 0.22, waveSquare, 0.16, 0, 0.28)
+	case "crash":
+		s.addNoise(0.24, 0.28, 3000, 300, 0, 1.0)
+		s.addTone(140, 0.22, waveSawtooth, 0.22, 48, 0)
+	case "takeover":
+		s.addTone(330, 0.10, waveTriangle, 0.15, 494, 0)
+	case "autopilot":
+		s.addTone(494, 0.12, waveTriangle, 0.12, 330, 0)
+	case "click":
+		s.addTone(620, 0.04, waveSquare, 0.09, 740, 0)
+	}
+}
+
+func (s *Synth) playCustomSFX(steps []SFXStep) {
+	for _, st := range steps {
+		dur := st.Dur
+		if dur <= 0 {
+			dur = 0.10
+		}
+		vol := st.Vol
+		if vol <= 0 {
+			vol = 0.12
+		}
+		delay := max(st.Delay, 0)
+		w := parseWaveKind(st.Wave)
+		if w == waveNoise {
+			filt0 := st.Freq0
+			if filt0 <= 0 {
+				filt0 = 4000
+			}
+			s.addNoise(dur, vol, filt0, st.Freq1, delay, 1.0)
+			continue
+		}
+		if len(st.Notes) > 0 {
+			gap := st.Gap
+			if gap < 0 {
+				gap = 0
+			}
+			for i, n := range st.Notes {
+				if n <= 0 {
+					continue
+				}
+				s.addTone(midiHz(n), dur, w, vol, 0, delay+float64(i)*gap)
+			}
+			continue
+		}
+		f0 := st.Freq0
+		if f0 <= 0 {
+			f0 = 440
+		}
+		s.addTone(f0, dur, w, vol, st.Freq1, delay)
+	}
+}
+
+func parseWaveKind(name string) waveKind {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "triangle":
+		return waveTriangle
+	case "sawtooth", "saw":
+		return waveSawtooth
+	case "sine":
+		return waveSine
+	case "noise":
+		return waveNoise
+	default:
+		return waveSquare
 	}
 }
 
@@ -284,44 +470,59 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 	return s.pcmBuf
 }
 
+func (s *Synth) lookupSong(name string) (SongDef, bool) {
+	if sg, ok := s.customSongs[name]; ok {
+		return sg, true
+	}
+	sg, ok := defaultSongs[name]
+	return sg, ok
+}
+
 func (s *Synth) scheduleMusic(horizonSec float64) {
 	if s.track == "none" {
 		s.nextNote = s.nowSec + 0.02
 		return
 	}
-	sg, ok := songs[s.track]
-	if !ok || len(sg.lead) == 0 {
+	sg, ok := s.lookupSong(s.track)
+	if !ok || (len(sg.Lead) == 0 && len(sg.Bass) == 0) {
 		return
 	}
-	stepDur := 60.0 / sg.bpm / 2.0
+	bpm := sg.BPM
+	if bpm <= 0 {
+		bpm = 120
+	}
+	stepDur := 60.0 / bpm / 2.0
 	const musicGain = 0.50
 
 	if s.nextNote < s.nowSec-stepDur {
 		s.nextNote = s.nowSec
 	}
 	for s.nextNote < horizonSec {
-		idx := s.step % len(sg.lead)
-		if lead := sg.lead[idx]; lead > 0 {
-			s.pushVoice(voice{
-				wave:     waveSquare,
-				env:      envNote,
-				startSec: s.nextNote,
-				durSec:   stepDur * 0.90,
-				f0:       midiHz(lead),
-				vol:      0.05 * musicGain,
-			})
+		if len(sg.Lead) > 0 {
+			if lead := sg.Lead[s.step%len(sg.Lead)]; lead > 0 {
+				s.pushVoice(voice{
+					wave:     waveSquare,
+					env:      envNote,
+					startSec: s.nextNote,
+					durSec:   stepDur * 0.90,
+					f0:       midiHz(lead),
+					vol:      0.05 * musicGain,
+				})
+			}
 		}
-		if bass := sg.bass[idx]; bass > 0 {
-			s.pushVoice(voice{
-				wave:     waveTriangle,
-				env:      envNote,
-				startSec: s.nextNote,
-				durSec:   stepDur * 0.95,
-				f0:       midiHz(bass),
-				vol:      0.12 * musicGain,
-			})
+		if len(sg.Bass) > 0 {
+			if bass := sg.Bass[s.step%len(sg.Bass)]; bass > 0 {
+				s.pushVoice(voice{
+					wave:     waveTriangle,
+					env:      envNote,
+					startSec: s.nextNote,
+					durSec:   stepDur * 0.95,
+					f0:       midiHz(bass),
+					vol:      0.12 * musicGain,
+				})
+			}
 		}
-		if s.track == "boss" && idx%2 == 0 {
+		if sg.HiHatStep > 0 && s.step%sg.HiHatStep == 0 {
 			s.pushVoice(voice{
 				wave:     waveNoise,
 				env:      envExpDecay,

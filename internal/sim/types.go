@@ -41,6 +41,8 @@ type Status struct {
 	Backend           BackendID              `json:"backend"`
 	Power             PowerState             `json:"power"`
 	AppName           string                 `json:"app_name"`
+	Mode              string                 `json:"mode,omitempty"`
+	GamePath          string                 `json:"game_path,omitempty"`
 	GuestGOOS         string                 `json:"guest_goos"`
 	GuestGOARCH       string                 `json:"guest_goarch"`
 	GuestPID          int                    `json:"guest_pid"`

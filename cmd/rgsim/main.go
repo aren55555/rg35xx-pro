@@ -28,8 +28,11 @@ func main() {
 func run() error {
 	addr := flag.String("addr", "127.0.0.1:3555", "HTTP listen address for the simulator UI")
 	backend := flag.String("backend", string(sim.BackendNative), "initial guest backend (native, linux-arm64, muos-rootfs)")
-	mode := flag.String("mode", "", "runtime mode: elm | smoke (defaults to elm when Mount Diablo is built)")
-	appName := flag.String("app", "", "application name on virtual SD (defaults to Mount Diablo for elm, Hello Pixels for smoke)")
+	mode := flag.String("mode", "", "runtime mode: elm | smoke (defaults to elm when --game or Mount Diablo exists)")
+	gamePath := flag.String("game", "", "path to compiled Elm JS bundle (defaults to .build/games/mount-diablo/elm.js)")
+	seed := flag.Int("seed", 0, "optional positive integer seed flag passed to Elm init")
+	flagsJSON := flag.String("flags-json", "", "optional JSON object of extra Elm init flags (merged with {debug, titleBoss})")
+	appName := flag.String("app", "", "application name on virtual SD (defaults to manifest title, Mount Diablo, Elm Game, or Hello Pixels)")
 	customCmd := flag.String("cmd", "", "optional custom command to launch inside linux-arm64 or muos-rootfs via libSDL2 shim")
 	noSDLShim := flag.Bool("no-sdl-shim", false, "disable LD_PRELOAD libSDL2 shim and fall back to RG_SIM_ADDR")
 	noOpen := flag.Bool("no-open", false, "do not automatically open the browser")
@@ -44,6 +47,9 @@ func run() error {
 	sup, err := sim.NewSupervisor(sim.Config{
 		AppName:        *appName,
 		Mode:           *mode,
+		GamePath:       *gamePath,
+		Seed:           *seed,
+		FlagsJSON:      *flagsJSON,
 		CustomCmd:      *customCmd,
 		DisableSDLShim: *noSDLShim,
 		InitialBackend: sim.BackendID(*backend),

@@ -36,6 +36,9 @@ type Config struct {
 	RepoRoot       string
 	AppName        string
 	Mode           string
+	GamePath       string
+	Seed           int
+	FlagsJSON      string
 	CustomCmd      string
 	DisableSDLShim bool
 	InitialBackend BackendID
@@ -197,16 +200,42 @@ func NewSupervisor(cfg Config) (*Supervisor, error) {
 		}
 		cfg.RepoRoot = wd
 	}
+	if cfg.FlagsJSON != "" {
+		var parsed map[string]any
+		if err := json.Unmarshal([]byte(cfg.FlagsJSON), &parsed); err != nil || parsed == nil {
+			return nil, fmt.Errorf("invalid --flags-json: must be a JSON object: %w", err)
+		}
+	}
+
+	explicitGame := cfg.GamePath != ""
+	resolvedGame := resolveGamePath(cfg.RepoRoot, cfg.GamePath)
+	gameInfo, gameErr := os.Stat(resolvedGame)
+	gameExists := gameErr == nil && !gameInfo.IsDir()
+
+	if explicitGame && cfg.Mode != "smoke" {
+		if gameErr != nil {
+			return nil, fmt.Errorf("game bundle %q not found: %w", resolvedGame, gameErr)
+		}
+		if gameInfo.IsDir() {
+			return nil, fmt.Errorf("game bundle %q is a directory, expected elm.js file", resolvedGame)
+		}
+	}
+
 	if cfg.Mode == "" {
-		if _, err := os.Stat(filepath.Join(cfg.RepoRoot, ".build", "games", "mount-diablo", "elm.js")); err == nil {
+		if gameExists {
 			cfg.Mode = "elm"
 		} else {
 			cfg.Mode = "smoke"
 		}
 	}
+	if cfg.Mode == "elm" {
+		cfg.GamePath = resolvedGame
+	} else {
+		cfg.GamePath = ""
+	}
 	if cfg.AppName == "" {
 		if cfg.Mode == "elm" {
-			cfg.AppName = "Mount Diablo"
+			cfg.AppName = deriveAppName(cfg.RepoRoot, cfg.GamePath)
 		} else {
 			cfg.AppName = "Hello Pixels"
 		}
@@ -377,7 +406,8 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 		}
 		args := []string{"--mode=" + s.cfg.Mode}
 		if s.cfg.Mode == "elm" {
-			args = append(args, "--game=.build/games/mount-diablo/elm.js")
+			args = append(args, "--game="+s.cfg.GamePath)
+			args = append(args, s.elmFlagArgs()...)
 		}
 		cmd = exec.CommandContext(ctx, binPath, args...)
 		cmd.Dir = s.cfg.RepoRoot
@@ -407,7 +437,11 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 		if s.cfg.CustomCmd != "" {
 			containerArgs = append(containerArgs, "sh", "-c", s.cfg.CustomCmd)
 		} else {
-			containerArgs = append(containerArgs, "sh", appDir+"/mux_launch.sh", appDir, "--mode="+s.cfg.Mode)
+			launchArgs := []string{"sh", appDir + "/mux_launch.sh", appDir, "--mode=" + s.cfg.Mode}
+			if s.cfg.Mode == "elm" {
+				launchArgs = append(launchArgs, s.elmFlagArgs()...)
+			}
+			containerArgs = append(containerArgs, launchArgs...)
 		}
 		cmd = s.nerdctlCmd(ctx, containerArgs...)
 		cmd.Dir = s.cfg.RepoRoot
@@ -442,6 +476,9 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 		}
 		containerArgs = append(containerArgs, s.sdlShimContainerArgs()...)
 		containerArgs = append(containerArgs, s.cfg.MuOSImage, "/bin/sh", "/opt/sim-boot.sh", "--mode="+s.cfg.Mode)
+		if s.cfg.Mode == "elm" {
+			containerArgs = append(containerArgs, s.elmFlagArgs()...)
+		}
 		cmd = s.nerdctlCmd(ctx, containerArgs...)
 		cmd.Dir = s.cfg.RepoRoot
 
@@ -517,9 +554,18 @@ func (s *Supervisor) ensureNativeBinary(ctx context.Context) (string, error) {
 	}
 	binPath := filepath.Join(binDir, binName)
 	s.appendLog("build", "Building native runtime (go build ./cmd/runtime)...")
+	buildEnv := append(os.Environ(), "CGO_ENABLED=1")
 	buildCmd := exec.CommandContext(ctx, "go", "build", "-o", binPath, "./cmd/runtime")
 	buildCmd.Dir = s.cfg.RepoRoot
+	buildCmd.Env = buildEnv
 	out, err := buildCmd.CombinedOutput()
+	if err != nil && strings.Contains(string(out), "SDL.h") {
+		s.appendLog("build", "Host SDL2 headers not found; rebuilding native runtime with -tags nosdl2 (simhost mode)...")
+		fallbackCmd := exec.CommandContext(ctx, "go", "build", "-tags", "nosdl2", "-o", binPath, "./cmd/runtime")
+		fallbackCmd.Dir = s.cfg.RepoRoot
+		fallbackCmd.Env = buildEnv
+		out, err = fallbackCmd.CombinedOutput()
+	}
 	if len(out) > 0 {
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 			s.appendLog("build", line)
@@ -584,7 +630,7 @@ func (s *Supervisor) ensureARM64BinaryAndSD(ctx context.Context) error {
 		}
 		args = append(args,
 			s.cfg.BuilderImage,
-			"go", "build", "-trimpath", "-o", ".build/bin/rg-runtime-linux-arm64", "./cmd/runtime",
+			"go", "build", "-buildvcs=false", "-trimpath", "-o", ".build/bin/rg-runtime-linux-arm64", "./cmd/runtime",
 		)
 		buildCmd := s.nerdctlCmd(ctx, args...)
 		buildCmd.Dir = s.cfg.RepoRoot
@@ -598,11 +644,61 @@ func (s *Supervisor) ensureARM64BinaryAndSD(ctx context.Context) error {
 			return fmt.Errorf("linux/arm64 build failed: %w", buildErr)
 		}
 	}
-	if err := DeployToVirtualSD(s.cfg.RepoRoot, s.sdRoot, s.cfg.AppName); err != nil {
+	if err := DeployToVirtualSD(s.cfg.RepoRoot, s.sdRoot, s.cfg.AppName, s.cfg.GamePath); err != nil {
 		return err
 	}
 	s.appendLog("sd", fmt.Sprintf("Synced %s to virtual /mnt/mmc/MUOS/application/%s", s.cfg.AppName, s.cfg.AppName))
 	return nil
+}
+
+func (s *Supervisor) elmFlagArgs() []string {
+	var args []string
+	if s.cfg.Seed > 0 {
+		args = append(args, fmt.Sprintf("--seed=%d", s.cfg.Seed))
+	}
+	if s.cfg.FlagsJSON != "" {
+		args = append(args, "--flags-json="+s.cfg.FlagsJSON)
+	}
+	return args
+}
+
+func deriveAppName(repoRoot, gamePath string) string {
+	if gamePath != "" {
+		manifestPath := filepath.Join(filepath.Dir(gamePath), "manifest.json")
+		if raw, err := os.ReadFile(manifestPath); err == nil {
+			var m struct {
+				Title string `json:"title"`
+			}
+			if json.Unmarshal(raw, &m) == nil {
+				title := sanitizeAppName(m.Title)
+				if title != "" {
+					return title
+				}
+			}
+		}
+	}
+	defaultPath := resolveGamePath(repoRoot, "")
+	if gamePath == "" || filepath.Clean(gamePath) == filepath.Clean(defaultPath) {
+		return "Mount Diablo"
+	}
+	parent := strings.ToLower(filepath.Base(filepath.Dir(gamePath)))
+	switch parent {
+	case "", ".", "/", "dist", "build", "out", "target", "public", "game", "games":
+		return "Elm Game"
+	default:
+		if clean := sanitizeAppName(filepath.Base(filepath.Dir(gamePath))); clean != "" {
+			return clean
+		}
+		return "Elm Game"
+	}
+}
+
+func sanitizeAppName(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.ReplaceAll(s, "/", "-")
+	s = strings.ReplaceAll(s, "\\", "-")
+	s = strings.ReplaceAll(s, "..", "")
+	return strings.TrimSpace(s)
 }
 
 func (s *Supervisor) failSession(sess *guestSession, err error) {
@@ -804,6 +900,8 @@ func (s *Supervisor) Status() Status {
 		Backend:           s.backend,
 		Power:             s.power,
 		AppName:           s.cfg.AppName,
+		Mode:              s.cfg.Mode,
+		GamePath:          s.cfg.GamePath,
 		GuestGOOS:         s.guestHello.GOOS,
 		GuestGOARCH:       s.guestHello.GOARCH,
 		GuestPID:          s.guestHello.PID,

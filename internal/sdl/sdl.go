@@ -1,3 +1,5 @@
+//go:build cgo && !nosdl2
+
 package sdl
 
 /*
@@ -79,18 +81,6 @@ const (
 
 	stickDeadzone = 0.25
 )
-
-// Config configures the SDL2 video, audio, and controller host.
-type Config struct {
-	Title         string
-	WindowWidth   int
-	WindowHeight  int
-	LogicalWidth  int
-	LogicalHeight int
-	Fullscreen    bool
-	SampleRate    int
-	AudioEnabled  bool
-}
 
 // Host owns the active SDL2 window, renderer, streaming texture, audio device, and controllers.
 type Host struct {
@@ -363,28 +353,35 @@ func (h *Host) PollInput() InputState {
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_A) != 0 {
 			st.A = true
+			pad.A = true
 			pad.Up = true // Jump / join (mirrors platform/main.ts b(0))
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_B) != 0 {
 			st.B = true
+			pad.B = true
 			pad.Down = true // Attack / grab weapon (mirrors platform/main.ts b(1))
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_X) != 0 {
 			st.X = true
+			pad.X = true
 			pad.Down = true // Attack (mirrors platform/main.ts b(2))
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_Y) != 0 {
 			st.Y = true
+			pad.Y = true
 			pad.Down = true
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_LEFTSHOULDER) != 0 {
 			st.L1 = true
+			pad.L = true
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0 {
 			st.R1 = true
+			pad.R = true
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_BACK) != 0 {
 			st.Select = true
+			pad.Select = true
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_START) != 0 {
 			st.Start = true
@@ -412,9 +409,11 @@ func (h *Host) PollInput() InputState {
 		}
 		if C.SDL_GameControllerGetAxis(ctrl, C.SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 8000 {
 			st.L2 = true
+			pad.L = true
 		}
 		if C.SDL_GameControllerGetAxis(ctrl, C.SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 8000 {
 			st.R2 = true
+			pad.R = true
 		}
 		if lx < -stickDeadzone {
 			st.Left = true
@@ -443,7 +442,14 @@ func (h *Host) PollInput() InputState {
 	st.Pads[0].Right = st.Pads[0].Right || st.Right
 	st.Pads[0].Up = st.Pads[0].Up || st.Up || st.A
 	st.Pads[0].Down = st.Pads[0].Down || st.Down || st.B || st.X || st.Y
+	st.Pads[0].A = st.Pads[0].A || st.A
+	st.Pads[0].B = st.Pads[0].B || st.B
+	st.Pads[0].X = st.Pads[0].X || st.X
+	st.Pads[0].Y = st.Pads[0].Y || st.Y
+	st.Pads[0].L = st.Pads[0].L || st.L1 || st.L2
+	st.Pads[0].R = st.Pads[0].R || st.R1 || st.R2
 	st.Pads[0].Start = st.Pads[0].Start || st.Start
+	st.Pads[0].Select = st.Pads[0].Select || st.Select
 
 	return st
 }

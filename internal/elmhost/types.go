@@ -6,13 +6,22 @@ const (
 	LogicalHeight = 240
 )
 
-// PadState mirrors Mount Diablo's Ports.gamepads player snapshot.
+// PadState mirrors the elm-canvas-v1 Ports.gamepads player snapshot.
+// Mount Diablo decodes {left, right, up, down, start}; newer games can also read
+// {a, b, x, y, l, r, select}.
 type PadState struct {
-	Left  bool
-	Right bool
-	Up    bool
-	Down  bool
-	Start bool
+	Left   bool `json:"left"`
+	Right  bool `json:"right"`
+	Up     bool `json:"up"`
+	Down   bool `json:"down"`
+	A      bool `json:"a"`
+	B      bool `json:"b"`
+	X      bool `json:"x"`
+	Y      bool `json:"y"`
+	L      bool `json:"l"`
+	R      bool `json:"r"`
+	Start  bool `json:"start"`
+	Select bool `json:"select"`
 }
 
 // SpriteDef mirrors a single entry in Mount Diablo's startup sprites port.

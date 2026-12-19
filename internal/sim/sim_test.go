@@ -39,7 +39,7 @@ func TestVirtualSDAndSysfs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := DeployToVirtualSD(repoRoot, sdRoot, "Hello Pixels"); err != nil {
+	if err := DeployToVirtualSD(repoRoot, sdRoot, "Hello Pixels", ""); err != nil {
 		t.Fatalf("DeployToVirtualSD: %v", err)
 	}
 
@@ -110,5 +110,148 @@ func TestSaveScreenshotPNG(t *testing.T) {
 	}
 	if img.Bounds().Dx() != 4 || img.Bounds().Dy() != 3 {
 		t.Fatalf("unexpected decoded PNG size: %v", img.Bounds())
+	}
+}
+
+func TestDeployToVirtualSDWithCustomGamePath(t *testing.T) {
+	tmp := t.TempDir()
+	repoRoot := filepath.Join(tmp, "repo")
+	sdRoot := filepath.Join(tmp, "sim-sd")
+
+	if err := os.MkdirAll(filepath.Join(repoRoot, ".build", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoRoot, "runtime"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoRoot, ".build", "bin", "rg-runtime-linux-arm64"), []byte("ELF-MOCK"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoRoot, "runtime", "mux_launch.sh"), []byte("#!/bin/sh\necho hi\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// External game bundle with sibling manifest.json.
+	extDir := filepath.Join(tmp, "external-game", "dist")
+	if err := os.MkdirAll(extDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	extBundle := filepath.Join(extDir, "elm.js")
+	if err := os.WriteFile(extBundle, []byte("var Elm = {}; // custom"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{"title":"Freight Highway"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := DeployToVirtualSD(repoRoot, sdRoot, "Freight Highway", extBundle); err != nil {
+		t.Fatalf("DeployToVirtualSD custom game: %v", err)
+	}
+
+	gotElm, err := os.ReadFile(filepath.Join(sdRoot, "MUOS", "application", "Freight Highway", "game", "elm.js"))
+	if err != nil || string(gotElm) != "var Elm = {}; // custom" {
+		t.Fatalf("deployed elm.js mismatch: %q err=%v", string(gotElm), err)
+	}
+	gotManifest, err := os.ReadFile(filepath.Join(sdRoot, "MUOS", "application", "Freight Highway", "game", "manifest.json"))
+	if err != nil || string(gotManifest) != `{"title":"Freight Highway"}` {
+		t.Fatalf("deployed manifest.json mismatch: %q err=%v", string(gotManifest), err)
+	}
+
+	// Re-deploying a bundle without manifest.json removes stale manifest.json.
+	noManifestDir := filepath.Join(tmp, "no-manifest")
+	if err := os.MkdirAll(noManifestDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	noManifestBundle := filepath.Join(noManifestDir, "elm.js")
+	if err := os.WriteFile(noManifestBundle, []byte("var Elm = {}; // second"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := DeployToVirtualSD(repoRoot, sdRoot, "Freight Highway", noManifestBundle); err != nil {
+		t.Fatalf("DeployToVirtualSD second game: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sdRoot, "MUOS", "application", "Freight Highway", "game", "manifest.json")); !os.IsNotExist(err) {
+		t.Fatalf("expected stale manifest.json to be removed, got err=%v", err)
+	}
+
+	// Explicit missing gamePath returns an error.
+	if err := DeployToVirtualSD(repoRoot, sdRoot, "Freight Highway", filepath.Join(tmp, "missing", "elm.js")); err == nil {
+		t.Fatal("expected error for missing explicit gamePath")
+	}
+}
+
+func TestSupervisorConfigGamePathAndModeAutoSelect(t *testing.T) {
+	tmp := t.TempDir()
+	repoRoot := filepath.Join(tmp, "repo")
+	if err := os.MkdirAll(repoRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Without Mount Diablo or --game, defaults to smoke / Hello Pixels.
+	supSmoke, err := NewSupervisor(Config{RepoRoot: repoRoot})
+	if err != nil {
+		t.Fatalf("NewSupervisor smoke default: %v", err)
+	}
+	defer supSmoke.Close()
+	if st := supSmoke.Status(); st.Mode != "smoke" || st.AppName != "Hello Pixels" || st.GamePath != "" {
+		t.Fatalf("unexpected smoke default status: %+v", st)
+	}
+
+	// 2. With external --game (and no Mount Diablo built), auto-selects elm mode.
+	extDir := filepath.Join(tmp, "freight", "dist")
+	if err := os.MkdirAll(extDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	extElm := filepath.Join(extDir, "elm.js")
+	if err := os.WriteFile(extElm, []byte("var Elm = {};"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	supExt, err := NewSupervisor(Config{RepoRoot: repoRoot, GamePath: extElm})
+	if err != nil {
+		t.Fatalf("NewSupervisor external game: %v", err)
+	}
+	defer supExt.Close()
+	if st := supExt.Status(); st.Mode != "elm" || st.GamePath != extElm || st.AppName != "Elm Game" {
+		t.Fatalf("unexpected external game status: %+v", st)
+	}
+
+	// 3. Sibling manifest.json title sets default AppName.
+	if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{"title":"Freight Co Highway"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	supManifest, err := NewSupervisor(Config{RepoRoot: repoRoot, GamePath: extElm})
+	if err != nil {
+		t.Fatalf("NewSupervisor external game with manifest: %v", err)
+	}
+	defer supManifest.Close()
+	if st := supManifest.Status(); st.AppName != "Freight Co Highway" {
+		t.Fatalf("expected AppName from manifest.json, got %q", st.AppName)
+	}
+
+	// 4. Explicit nonexistent --game returns an error.
+	if _, err := NewSupervisor(Config{RepoRoot: repoRoot, GamePath: filepath.Join(tmp, "nope.js")}); err == nil {
+		t.Fatal("expected error when explicit GamePath does not exist")
+	}
+
+	// 5. Invalid FlagsJSON returns an error.
+	if _, err := NewSupervisor(Config{RepoRoot: repoRoot, GamePath: extElm, FlagsJSON: "{bad"}); err == nil {
+		t.Fatal("expected error for invalid FlagsJSON")
+	}
+
+	// 6. Default Mount Diablo path auto-selects elm / Mount Diablo when present.
+	mdDir := filepath.Join(repoRoot, ".build", "games", "mount-diablo")
+	if err := os.MkdirAll(mdDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mdElm := filepath.Join(mdDir, "elm.js")
+	if err := os.WriteFile(mdElm, []byte("var Elm = {};"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	supMD, err := NewSupervisor(Config{RepoRoot: repoRoot})
+	if err != nil {
+		t.Fatalf("NewSupervisor default Mount Diablo: %v", err)
+	}
+	defer supMD.Close()
+	if st := supMD.Status(); st.Mode != "elm" || st.AppName != "Mount Diablo" || st.GamePath != mdElm {
+		t.Fatalf("unexpected Mount Diablo default status: %+v", st)
 	}
 }

@@ -129,6 +129,19 @@ func TestMessageRoundTrip(t *testing.T) {
 	if !sdlIn.A || !sdlIn.Start || !sdlIn.Up || !sdlIn.Left || !sdlIn.Down || sdlIn.ControllersOpen != 2 {
 		t.Fatalf("ToSDLInput unexpected: %+v", sdlIn)
 	}
+	if !sdlIn.Pads[0].A || !sdlIn.Pads[0].Start || !sdlIn.Pads[0].Up || !sdlIn.Pads[0].Left || !sdlIn.Pads[0].Down {
+		t.Fatalf("ToSDLInput Pads[0] unexpected: %+v", sdlIn.Pads[0])
+	}
+
+	// Verify shoulder/trigger/face/select buttons propagate into Pads[0].
+	fullPkt := InputPacket{
+		Buttons: BtnB | BtnX | BtnY | BtnL2 | BtnR1 | BtnSelect,
+	}
+	fullIn := fullPkt.ToSDLInput()
+	p0 := fullIn.Pads[0]
+	if !p0.B || !p0.X || !p0.Y || !p0.L || !p0.R || !p0.Select || !p0.Down || p0.A || p0.Up {
+		t.Fatalf("ToSDLInput full button propagation unexpected: %+v", p0)
+	}
 	hw := gotIn.Hardware()
 	if !hw.HDMIConnected || !hw.Charging || hw.Muted || hw.BatteryPct != 82 || hw.Brightness != 210 || hw.VolumePct != 70 {
 		t.Fatalf("Hardware unexpected: %+v", hw)

@@ -1,12 +1,31 @@
 package sdl
 
-// PadSnapshot captures one player's directional + start state for gameports.
+// Config configures the SDL2 video, audio, and controller host.
+type Config struct {
+	Title         string
+	WindowWidth   int
+	WindowHeight  int
+	LogicalWidth  int
+	LogicalHeight int
+	Fullscreen    bool
+	SampleRate    int
+	AudioEnabled  bool
+}
+
+// PadSnapshot captures one player's full RG35XX Pro / gamepad button state for gameports.
 type PadSnapshot struct {
-	Left  bool
-	Right bool
-	Up    bool
-	Down  bool
-	Start bool
+	Left   bool
+	Right  bool
+	Up     bool
+	Down   bool
+	A      bool
+	B      bool
+	X      bool
+	Y      bool
+	L      bool
+	R      bool
+	Start  bool
+	Select bool
 }
 
 // InputState captures the live handheld/gamepad + keyboard button and stick state.
