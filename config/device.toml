@@ -6,9 +6,10 @@ screen_height = 480
 
 [os]
 name = "muos"
-# Pinned during Stage 1 after verifying the latest official RG35XX Pro release
-image_url = ""
-image_sha256 = ""
+version = "2606.0-andromeda-db2a3bd0"
+image_filename = "MustardOS_RG35XX-PRO_2606.0_ANDROMEDA-db2a3bd0.img.gz"
+image_url = "https://muos.dev/release/current/2606_0#rg35xx-pro"
+image_sha256 = "e0268b5b8bc66cf8950c925384ec888df5186ac2ffbcd6a34b5b6900e86a8540"
 
 [network]
 wifi_enabled = false

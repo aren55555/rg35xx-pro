@@ -48,9 +48,11 @@ type DeviceSpec struct {
 
 // OSSpec pins the base OS image flashed onto spare microSD cards.
 type OSSpec struct {
-	Name        string `toml:"name"`
-	ImageURL    string `toml:"image_url"`
-	ImageSHA256 string `toml:"image_sha256"`
+	Name          string `toml:"name"`
+	Version       string `toml:"version"`
+	ImageFilename string `toml:"image_filename"`
+	ImageURL      string `toml:"image_url"`
+	ImageSHA256   string `toml:"image_sha256"`
 }
 
 // IsPinned reports whether both image_url and image_sha256 are populated.

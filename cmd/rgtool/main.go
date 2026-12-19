@@ -191,6 +191,7 @@ func runSDFlash(ctx context.Context, args []string, d deps, stdout, stderr io.Wr
 	_, err = flasher.Flash(ctx, disk.FlashOptions{
 		TargetDisk:     *targetDisk,
 		ConfirmDisk:    *confirmDisk,
+		ImageFilename:  dev.OS.ImageFilename,
 		ImageURL:       dev.OS.ImageURL,
 		ImagePath:      *imagePath,
 		ExpectedSHA256: expectedSHA,

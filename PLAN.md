@@ -143,7 +143,7 @@ Every stage below has a concrete **Validation Gate** that must pass before movin
 
 ### Stage 1 — Stock-Safe muOS Boot & Device Recon *(Target: Dec 12–13)*
 - [ ] Confirm both stock OEM TF1 microSD cards are labeled and stored safely (never modified).
-- [ ] Pin the official **muOS for RG35XX Pro** (`RG35XXPRO` `.img.gz`) release URL + SHA-256 in `config/device.toml`.
+- [x] Pin the official **muOS for RG35XX Pro** (`RG35XXPRO` `.img.gz`) release URL + SHA-256 in `config/device.toml`.
 - [ ] Flash **Kingston Card #1** via `just flash` (`--dry-run` first, then `--confirm=diskN`).
 - [ ] Boot the **Black** dev RG35XX Pro from Kingston Card #1; verify swapping the stock OEM card back boots stock OS cleanly.
 - [ ] Capture exact hardware/OS facts in `docs/device-facts.md` (Linux kernel, glibc version, `libSDL2.so` path/version, SDL env vars from `mux_launch.sh`, gamepad `evdev` button/stick mappings, Wi-Fi & Bluetooth kernel modules/services, `MUOS/init/` hook behavior, exFAT partition mount path).

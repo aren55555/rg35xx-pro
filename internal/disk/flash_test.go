@@ -340,3 +340,45 @@ func TestFlashDownloadAndCacheVerification(t *testing.T) {
 		t.Errorf("BytesWritten = %d, want %d", res2.BytesWritten, len(payload))
 	}
 }
+
+func TestFlashReleasePageUsesCachedFilenameOrGuidesUser(t *testing.T) {
+	payload := []byte("cached-muos-image")
+	sum := sha256.Sum256(payload)
+	wantSHA := hex.EncodeToString(sum[:])
+
+	cacheDir := t.TempDir()
+	filename := "MustardOS_RG35XX-PRO_2606.0_ANDROMEDA-db2a3bd0.img.gz"
+
+	flasher := &Flasher{
+		Runner: singleKingstonRunner(),
+		Writer: &spyWriter{},
+		Out:    &bytes.Buffer{},
+	}
+
+	opts := FlashOptions{
+		ImageFilename:  filename,
+		ImageURL:       "https://muos.dev/release/current/2606_0#rg35xx-pro",
+		ExpectedSHA256: wantSHA,
+		CacheDir:       cacheDir,
+		Policy:         defaultPolicy(),
+	}
+
+	// Missing cache file with a non-direct release URL gives clear download guidance.
+	_, err := flasher.Flash(context.Background(), opts)
+	if err == nil || !strings.Contains(err.Error(), "release page rather than a direct") {
+		t.Fatalf("expected release page guidance error, got: %v", err)
+	}
+
+	// Once placed into cacheDir/filename, dry-run finds and verifies it automatically.
+	cachedPath := filepath.Join(cacheDir, filename)
+	if err := os.WriteFile(cachedPath, payload, 0o644); err != nil {
+		t.Fatalf("write cached file: %v", err)
+	}
+	res, err := flasher.Flash(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("expected cached file to verify cleanly, got: %v", err)
+	}
+	if !res.DryRun || res.ImagePath != cachedPath {
+		t.Errorf("unexpected result: %+v", res)
+	}
+}

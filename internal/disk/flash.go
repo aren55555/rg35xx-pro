@@ -31,6 +31,7 @@ type ImageWriter interface {
 type FlashOptions struct {
 	TargetDisk     string
 	ConfirmDisk    string
+	ImageFilename  string
 	ImageURL       string
 	ImagePath      string
 	ExpectedSHA256 string
@@ -178,34 +179,62 @@ func (f *Flasher) resolveImage(ctx context.Context, opts FlashOptions, expectedS
 		return opts.ImagePath, nil
 	}
 
-	if strings.TrimSpace(opts.ImageURL) == "" {
-		return "", errors.New("no OS image configured: set os.image_url and os.image_sha256 in config/device.toml or pass --image and --sha256")
-	}
-
 	cacheDir := opts.CacheDir
 	if cacheDir == "" {
 		cacheDir = filepath.Join(".build", "cache")
 	}
+
+	filename := strings.TrimSpace(opts.ImageFilename)
+	if filename == "" && strings.TrimSpace(opts.ImageURL) != "" {
+		var err error
+		filename, err = filenameFromURL(opts.ImageURL)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if filename != "" {
+		dest := filepath.Join(cacheDir, filename)
+		if _, err := os.Stat(dest); err == nil {
+			_, _ = fmt.Fprintf(out, "Using cached image: %s\n", dest)
+			return dest, nil
+		}
+	}
+
+	if strings.TrimSpace(opts.ImageURL) == "" {
+		return "", errors.New("no OS image configured: set os.image_url and os.image_sha256 in config/device.toml or pass --image and --sha256")
+	}
+
+	if !isDirectImageURL(opts.ImageURL) {
+		destHint := filepath.Join(cacheDir, filename)
+		if filename == "" {
+			destHint = cacheDir
+		}
+		return "", fmt.Errorf(
+			"image not found at %s and os.image_url (%s) is a release page rather than a direct .img/.img.gz URL; download %s from %s into %s (or pass --image <path>) and re-run",
+			destHint, opts.ImageURL, filename, opts.ImageURL, destHint,
+		)
+	}
+
 	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		return "", fmt.Errorf("create image cache dir %s: %w", cacheDir, err)
 	}
-
-	filename, err := filenameFromURL(opts.ImageURL)
-	if err != nil {
-		return "", err
-	}
 	dest := filepath.Join(cacheDir, filename)
-
-	if _, err := os.Stat(dest); err == nil {
-		_, _ = fmt.Fprintf(out, "Using cached image: %s\n", dest)
-		return dest, nil
-	}
 
 	_, _ = fmt.Fprintf(out, "Downloading %s -> %s\n", opts.ImageURL, dest)
 	if err := f.downloadFile(ctx, opts.ImageURL, dest, expectedSHA); err != nil {
 		return "", err
 	}
 	return dest, nil
+}
+
+func isDirectImageURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return false
+	}
+	lower := strings.ToLower(u.Path)
+	return strings.HasSuffix(lower, ".img") || strings.HasSuffix(lower, ".img.gz")
 }
 
 func (f *Flasher) downloadFile(ctx context.Context, rawURL, dest, expectedSHA string) error {
