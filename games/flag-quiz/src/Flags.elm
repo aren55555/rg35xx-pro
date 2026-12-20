@@ -294,7 +294,14 @@ drawFlag id x y w h =
                                 List.range 0 5
                                     |> List.map
                                         (\col ->
-                                            rect (x + 5 + col * 10) (y + 5 + row * 10) 3 3 "#FFFFFF"
+                                            let
+                                                sx =
+                                                    x + 4 + (col * (cw - 11)) // 5
+
+                                                sy =
+                                                    y + 4 + (row * (ch - 11)) // 4
+                                            in
+                                            rect sx sy 3 3 "#FFFFFF"
                                         )
                             )
             in

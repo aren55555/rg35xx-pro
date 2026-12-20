@@ -38,9 +38,53 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 		t.Fatalf("expected baked pixel-art flag emblem sprites (>=5), got %d", rend.SpriteCount())
 	}
 
+	// Initial screen must be the Start Screen ("WORLD FLAG QUIZ" + "START QUIZ") before timer starts.
+	titleFrame, err := host.Step(16.666)
+	if err != nil {
+		t.Fatalf("initial title Step: %v", err)
+	}
+	foundStartTitle, foundStartCTA := false, false
+	for _, d := range titleFrame.Draws {
+		if d.Kind == elmhost.CmdText {
+			if d.Str == "WORLD FLAG QUIZ" {
+				foundStartTitle = true
+			}
+			if d.Str == "START QUIZ" {
+				foundStartCTA = true
+			}
+		}
+	}
+	if !foundStartTitle || !foundStartCTA {
+		t.Fatalf("missing expected Flag Quiz start screen text: title=%v cta=%v", foundStartTitle, foundStartCTA)
+	}
+	if previewDir := os.Getenv("RG_FLAGQUIZ_PREVIEW_DIR"); previewDir != "" {
+		if err := os.MkdirAll(previewDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rend.Render(titleFrame.Draws)
+		img := image.NewRGBA(image.Rect(0, 0, rend.Canvas.Width, rend.Canvas.Height))
+		copy(img.Pix, rend.Canvas.Pix)
+		f, err := os.Create(filepath.Join(previewDir, "flagquiz-title.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = png.Encode(f, img)
+		_ = f.Close()
+	}
+
+	// Press A on Start Screen -> begins Level 1!
+	if err := host.SendGamepads([4]elmhost.PadState{{A: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.Step(16.666); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.SendGamepads([4]elmhost.PadState{}); err != nil {
+		t.Fatal(err)
+	}
 	frame, err := host.Step(16.666)
 	if err != nil {
-		t.Fatalf("initial Step: %v", err)
+		t.Fatalf("post-start Step: %v", err)
 	}
 	foundTitle, foundLv1, foundProg := false, false, false
 	for _, d := range frame.Draws {

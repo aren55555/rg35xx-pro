@@ -79,7 +79,8 @@ type alias Palette =
 
 
 type Phase
-    = Question
+    = Title
+    | Question
     | Reveal Bool Int Float -- (wasCorrect, pickedSlot 0..3, timer)
     | LevelComplete
     | GrandVictory
@@ -137,7 +138,7 @@ init flagsVal =
                 |> Result.withDefault "purple"
 
         model =
-            startGame seed theme False
+            initTitle seed theme False
     in
     ( model
     , Cmd.batch
@@ -146,6 +147,15 @@ init flagsVal =
         , emitFrame model []
         ]
     )
+
+
+initTitle : Int -> String -> Bool -> Model
+initTitle seed theme musicOn =
+    let
+        started =
+            startGame seed theme musicOn
+    in
+    { started | phase = Title }
 
 
 startGame : Int -> String -> Bool -> Model
@@ -485,6 +495,20 @@ stepGame dt m0 =
             }
     in
     case m1.phase of
+        Title ->
+            if aEdge || startEdge then
+                let
+                    fresh =
+                        startGame (m1.rng + round (m1.pulseTime * 1000)) m1.theme m1.musicOn
+                in
+                ( { fresh | pad = p, prevPad = p }
+                , sfxMusic ++ [ "ui_launch" ]
+                , musicCmd0
+                )
+
+            else
+                ( m1, sfxMusic, musicCmd0 )
+
         Question ->
             -- Slot mapping matches physical RG35XX Pro ABXY diamond:
             --   0 = Top (X Blue), 1 = Left (Y Green), 2 = Right (A Red), 3 = Bottom (B Yellow)
@@ -729,6 +753,9 @@ emitFrame m sfx =
 
         body =
             case m.phase of
+                Title ->
+                    drawTitleScreen m pal
+
                 LevelComplete ->
                     drawLevelComplete m pal
 
@@ -740,11 +767,108 @@ emitFrame m sfx =
     in
     Ports.frame
         (E.object
-            [ ( "draws", E.list identity ([ rect 0 0 384 240 pal.bg ] ++ drawTopBar m pal ++ body) )
+            [ ( "draws"
+              , E.list identity
+                    (if m.phase == Title then
+                        [ rect 0 0 384 240 pal.bg ] ++ body
+
+                     else
+                        [ rect 0 0 384 240 pal.bg ] ++ drawTopBar m pal ++ body
+                    )
+              )
             , ( "sfx", E.list E.string sfx )
             , ( "muted", E.bool False )
             ]
         )
+
+
+titleShowcaseFlags : List String
+titleShowcaseFlags =
+    [ "usa", "japan", "brazil", "canada", "uk", "moldova", "south-korea", "france", "sweden", "mexico" ]
+
+
+drawTitleScreen : Model -> Palette -> List E.Value
+drawTitleScreen m pal =
+    let
+        flagIdx =
+            modBy (List.length titleShowcaseFlags) (floor (m.pulseTime / 1.25))
+
+        flagId =
+            getAt flagIdx titleShowcaseFlags
+                |> Maybe.withDefault "usa"
+
+        -- Framed showcase flag (120 x 80, exact 3:2) centered in middle of title screen.
+        fw =
+            120
+
+        fh =
+            80
+
+        fx =
+            (384 - fw) // 2
+
+        fy =
+            58
+
+        pulse =
+            0.5 + 0.5 * sin (m.pulseTime * 5.0)
+
+        ctaBdr =
+            if pulse > 0.5 then
+                "#FFE044"
+
+            else
+                pal.frameBorder
+
+        sndLabel =
+            if m.musicOn then
+                "[L] SND ON"
+
+            else
+                "[L] SND OFF"
+    in
+    [ -- Header strip
+      rect 0 0 384 20 pal.headerBg
+    , rect 0 20 384 1 pal.headerRule
+    , text "GAYMBOIII" 8 7 pal.accent 0 1
+    , text sndLabel 376 7 pal.textMuted 2 1
+
+    -- Bold title + subtitle
+    , text "WORLD FLAG QUIZ" 192 27 "#FFE044" 1 2
+    , text (String.fromInt (List.length Flags.allFlags) ++ " FLAGS  -  4 INCREASING LEVELS") 192 46 pal.textMuted 1 1
+
+    -- Framed animated showcase flag
+    , rect (fx - 3) (fy - 3) (fw + 6) (fh + 6) pal.frameBorder
+    , rect (fx - 1) (fy - 1) (fw + 2) (fh + 2) "#0A0B10"
+    ]
+        ++ Flags.drawFlag flagId fx fy fw fh
+        ++ [ rect (fx - 3) (fy - 3) (fw + 6) 2 pal.frameBorder
+           , rect (fx - 3) (fy + fh + 1) (fw + 6) 2 pal.frameBorder
+           , rect (fx - 3) (fy - 3) 2 (fh + 6) pal.frameBorder
+           , rect (fx + fw + 1) (fy - 3) 2 (fh + 6) pal.frameBorder
+
+           -- Level ladder preview bar
+           , text "LV1 ROOKIE > LV2 TRAVELER > LV3 GLOBE > LV4 MASTER" 192 148 pal.accent 1 1
+
+           -- Pulsing Start CTA button pill
+           , rect 118 164 148 28 ctaBdr
+           , rect 120 166 144 24 pal.pillBg
+           ]
+        ++ drawButtonCap 154 173 "A" "#FF5656"
+        ++ [ text "START QUIZ" 170 174 "#FFFFFF" 0 1
+
+           -- Bottom controls legend showing color-coded ABXY answer buttons + M OS Menu
+           , rect 18 202 348 1 pal.cardBorder
+           ]
+        ++ drawButtonCap 42 213 "X" "#60A2FF"
+        ++ drawButtonCap 56 213 "Y" "#54EA74"
+        ++ drawButtonCap 70 213 "A" "#FF5656"
+        ++ drawButtonCap 84 213 "B" "#FFE044"
+        ++ [ text "ANSWER" 100 214 pal.textPrimary 0 1 ]
+        ++ drawButtonCap 188 213 "M" "#EAECEF"
+        ++ [ text "OS MENU" 204 214 pal.textMuted 0 1
+           , text "TIMER STARTS ON A" 366 214 pal.textMuted 2 1
+           ]
 
 
 drawTopBar : Model -> Palette -> List E.Value
