@@ -150,6 +150,19 @@ write_var_file() {
     VAL="$2"
     mkdir -p "$(dirname "$FILE")"
     printf "%%s\n" "$VAL" >"$FILE"
+    if [ -z "$ROOT_PREFIX" ] && [ -x /opt/muos/frontend/tool/muvarctl ]; then
+        case "$FILE" in
+            "$MUOS_DIR/config/"*)
+                /opt/muos/frontend/tool/muvarctl set --durable global "${FILE#"$MUOS_DIR/config/"}" "$VAL" >/dev/null 2>&1 || true
+                ;;
+            "$MUOS_DIR/device/config/"*)
+                /opt/muos/frontend/tool/muvarctl set --durable device "${FILE#"$MUOS_DIR/device/config/"}" "$VAL" >/dev/null 2>&1 || true
+                ;;
+            "$MUOS_DIR/kiosk/"*)
+                /opt/muos/frontend/tool/muvarctl set --durable kiosk "${FILE#"$MUOS_DIR/kiosk/"}" "$VAL" >/dev/null 2>&1 || true
+                ;;
+        esac
+    fi
 }
 
 echo "[rg35xx-overlay] Applying Stage 5 overlay (wifi=$WIFI_ENABLED bt=$BT_ENABLED direct_boot=$DIRECT_BOOT)..."
@@ -225,13 +238,6 @@ write_var_file "$MUOS_DIR/config/settings/overlay/bat_alpha" "0"
 
 # 3c. USB gadget function: 0 = disabled (gift cards), 1 = ADB (dev cards via --dev-adb)
 write_var_file "$MUOS_DIR/config/settings/advanced/usb_function" "$USB_FUNCTION"
-if [ -z "$ROOT_PREFIX" ] && [ -x "$MUOS_DIR/script/system/usb_gadget.sh" ]; then
-    if [ "$USB_FUNCTION" -eq 1 ]; then
-        "$MUOS_DIR/script/system/usb_gadget.sh" start >/dev/null 2>&1 || true
-    else
-        "$MUOS_DIR/script/system/usb_gadget.sh" stop >/dev/null 2>&1 || true
-    fi
-fi
 
 # 4. Enable user_init defense-in-depth hook on every boot
 write_var_file "$MUOS_DIR/config/settings/advanced/user_init" "1"
@@ -298,7 +304,7 @@ if [ -f "$OVERLAY_DIR/bootlogo.bmp" ] && [ -d "$BOOT_MOUNT" ]; then
     cp "$OVERLAY_DIR/bootlogo.bmp" "$BOOT_MOUNT/bootlogo.bmp"
 fi
 
-# 7. Rebuild muOS varstore cache so all config/kiosk changes take effect immediately
+# 7. Sync varstore and apply live USB gadget state (ADB on dev cards, off on gift cards)
 if [ -z "$ROOT_PREFIX" ]; then
     for VBIN in /opt/muos/frontend/tool/muvar /opt/muos/bin/muvar; do
         if [ -x "$VBIN" ]; then
@@ -306,6 +312,14 @@ if [ -z "$ROOT_PREFIX" ]; then
             break
         fi
     done
+    if [ -x "$MUOS_DIR/script/system/usb_gadget.sh" ]; then
+        if [ "$USB_FUNCTION" -eq 1 ]; then
+            "$MUOS_DIR/script/system/usb_gadget.sh" start || true
+        else
+            "$MUOS_DIR/script/system/usb_gadget.sh" stop >/dev/null 2>&1 || true
+        fi
+        "$MUOS_DIR/script/system/usb_gadget.sh" status || true
+    fi
     sync
 fi
 
@@ -441,6 +455,13 @@ printf "0\n" >"$MUOS_DIR/kiosk/enable"
 mkdir -p "$MUOS_DIR/config/settings/overlay" "$MUOS_DIR/config/settings/advanced"
 printf "255\n" >"$MUOS_DIR/config/settings/overlay/bat_alpha"
 printf "0\n" >"$MUOS_DIR/config/settings/advanced/usb_function"
+if [ -z "$ROOT_PREFIX" ] && [ -x /opt/muos/frontend/tool/muvarctl ]; then
+    /opt/muos/frontend/tool/muvarctl set --durable device board/network 1 >/dev/null 2>&1 || true
+    /opt/muos/frontend/tool/muvarctl set --durable device board/bluetooth 1 >/dev/null 2>&1 || true
+    /opt/muos/frontend/tool/muvarctl set --durable kiosk enable 0 >/dev/null 2>&1 || true
+    /opt/muos/frontend/tool/muvarctl set --durable global settings/overlay/bat_alpha 255 >/dev/null 2>&1 || true
+    /opt/muos/frontend/tool/muvarctl set --durable global settings/advanced/usb_function 0 >/dev/null 2>&1 || true
+fi
 rm -f "$MMC_MOUNT/MUOS/init/00-rg35xx-offline.sh"
 
 if [ -f "$BOOT_MOUNT/bootlogo.orig.bmp" ]; then
