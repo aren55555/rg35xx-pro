@@ -92,6 +92,41 @@ func drawLoadingSplash(c *fb.Canvas, title, subtitle string) {
 	}
 }
 
+// drawPowerOffSplash renders a clean dark-purple GAYMBOIII OS shutdown frame
+// while muOS quit.sh/halt.sh takes over, eliminating any flash of the stock app menu.
+func drawPowerOffSplash(c *fb.Canvas) {
+	if c == nil || c.Width <= 0 || c.Height <= 0 {
+		return
+	}
+	w, h := c.Width, c.Height
+	c.Alpha = 255
+
+	// Deep obsidian-violet vertical gradient matching the GAYMBOIII boot & system theme.
+	for y := 0; y < h; y++ {
+		t := float64(y) / float64(max(h-1, 1))
+		glow := 1.0 - math.Abs(t-0.46)*2.0
+		if glow < 0 {
+			glow = 0
+		}
+		r := splashLerpU8(10, 30, glow*glow)
+		g := splashLerpU8(5, 14, glow*glow)
+		b := splashLerpU8(22, 66, glow*glow)
+		c.FillRect(0, y, w, 1, fb.RGB(r, g, b))
+	}
+
+	const title = "GAYMBOIII"
+	titleScale := 3
+	titleW := (len(title)*6 - 1) * titleScale
+	titleX := (w - titleW) / 2
+	titleY := h/2 - 22
+	c.DrawText(titleX+1, titleY+2, title, fb.RGB(42, 18, 86), titleScale)
+	c.DrawText(titleX, titleY, title, fb.RGB(238, 228, 255), titleScale)
+
+	const sub = "POWERING OFF..."
+	subW := len(sub)*6 - 1
+	c.DrawText((w-subW)/2, titleY+34, sub, fb.RGB(184, 152, 244), 1)
+}
+
 func drawSplashMountain(c *fb.Canvas, peakX, baseY, halfW, height int, body, highlight fb.Color) {
 	for dy := 0; dy < height; dy++ {
 		span := (halfW * dy) / max(height, 1)

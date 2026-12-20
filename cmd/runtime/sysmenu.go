@@ -439,7 +439,7 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		c.Clear(fb.RGB(10, 6, 22))
 	}
 	c.Alpha = 255
-	c.FillRect(0, 0, c.Width, c.Height, fb.Color{R: 8, G: 4, B: 20, A: 175})
+	c.FillRect(0, 0, c.Width, c.Height, fb.Color{R: 6, G: 3, B: 16, A: 228})
 
 	const (
 		panelW = 248

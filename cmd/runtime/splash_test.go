@@ -23,3 +23,14 @@ func TestDrawLoadingSplash(t *testing.T) {
 		t.Fatalf("expected amber horizon pixel (240,168,48), got %+v", horizon)
 	}
 }
+
+func TestDrawPowerOffSplash(t *testing.T) {
+	c := fb.New(elmhost.LogicalWidth, elmhost.LogicalHeight)
+	drawPowerOffSplash(c)
+
+	nonBlack := c.NonBlackPixels()
+	total := elmhost.LogicalWidth * elmhost.LogicalHeight
+	if nonBlack < total/2 {
+		t.Fatalf("expected full dark-purple power-off splash (>= %d non-black pixels), got %d", total/2, nonBlack)
+	}
+}
