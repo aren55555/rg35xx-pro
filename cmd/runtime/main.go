@@ -197,18 +197,27 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 			} else if launched := lib.HandleInput(in, uiSynth, frameStart); launched != nil {
 				// Let the rising cartridge-launch chime ring briefly over the loading splash.
 				splashTitle := strings.ToUpper(launched.Title)
-				splashSub := "LOADING..."
 				if strings.Contains(strings.ToLower(launched.ID+" "+launched.Title), "diablo") {
-					splashSub = "CLIMBING THE MOUNTAIN..."
+					drawLoadingSplash(rend.Canvas, splashTitle, "CLIMBING THE MOUNTAIN...")
+				} else {
+					drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", themes.Palette())
 				}
-				drawLoadingSplash(rend.Canvas, splashTitle, splashSub)
 				_ = host.Present(rend.Canvas.Pix)
 				if host.AudioReady() {
 					_ = host.QueueAudio(uiSynth.RenderFrame(host.SampleRate() / 4))
 				}
 
+				// Pass active GAYMBOIII colorway to Elm games via standard ExtraFlags.
+				launchCfg := elmCfg
+				mergedFlags := make(map[string]any, len(elmCfg.ExtraFlags)+1)
+				for k, v := range elmCfg.ExtraFlags {
+					mergedFlags[k] = v
+				}
+				mergedFlags["theme"] = string(themes.Palette().ID)
+				launchCfg.ExtraFlags = mergedFlags
+
 				menu.SetLibraryMode(true, false)
-				returnToLib, sessErr := runElmSession(host, isSim, volHUD, menu, uiSynth, rend, launched.BundlePath, launched.Title, elmCfg, maxFrames, kiosk)
+				returnToLib, sessErr := runElmSession(host, isSim, volHUD, menu, uiSynth, rend, launched.BundlePath, launched.Title, launchCfg, maxFrames, kiosk)
 				if sessErr != nil {
 					return sessErr
 				}
@@ -314,12 +323,12 @@ func runElmSession(
 	if splashTitle == "" {
 		splashTitle = "MT. DIABLO"
 	}
-	splashSub := "LOADING..."
-	if strings.Contains(strings.ToLower(splashTitle+" "+gamePath), "diablo") {
-		splashSub = "CLIMBING THE MOUNTAIN..."
+	isDiablo := strings.Contains(strings.ToLower(splashTitle+" "+gamePath), "diablo")
+	if isDiablo {
+		drawLoadingSplash(rend.Canvas, splashTitle, "CLIMBING THE MOUNTAIN...")
+	} else {
+		drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", menu.palette())
 	}
-
-	drawLoadingSplash(rend.Canvas, splashTitle, splashSub)
 	_ = host.Present(rend.Canvas.Pix)
 	_ = host.PollInput()
 
@@ -402,7 +411,11 @@ func runElmSession(
 		// Handle physical M (Menu) button pause overlay & system controls.
 		switch menu.HandleInput(in, rend.Canvas.Pix, frameStart) {
 		case sysActionRestart:
-			drawLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...")
+			if isDiablo {
+				drawLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...")
+			} else {
+				drawThemedLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...", menu.palette())
+			}
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()
 			if elm != nil {

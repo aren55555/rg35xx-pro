@@ -1,6 +1,7 @@
 # Local build outputs, downloaded images, and caches
 .build/
 bin/
+elm-stuff/
 *.img
 *.img.gz
 *.img.zst

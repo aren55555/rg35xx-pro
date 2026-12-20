@@ -97,31 +97,50 @@ func (b *Builder) BuildAll(ctx context.Context, cfg config.GamesConfig, opts Opt
 }
 
 func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, game config.GameSpec, opts Options) (Manifest, error) {
-	repoDir, err := filepath.Abs(filepath.Join(opts.ReposDir, game.ID))
-	if err != nil {
-		return Manifest{}, err
-	}
 	outGameDir, err := filepath.Abs(filepath.Join(opts.OutDir, game.ID))
 	if err != nil {
 		return Manifest{}, err
-	}
-
-	if err := os.MkdirAll(filepath.Dir(repoDir), 0o755); err != nil {
-		return Manifest{}, fmt.Errorf("create repos dir: %w", err)
 	}
 	if err := os.MkdirAll(outGameDir, 0o755); err != nil {
 		return Manifest{}, fmt.Errorf("create game output dir: %w", err)
 	}
 
-	if err := syncRepo(ctx, runner, out, game, repoDir, opts.Offline); err != nil {
-		return Manifest{}, err
+	var (
+		srcDir    string
+		commitSHA string
+	)
+	if strings.TrimSpace(game.Path) != "" {
+		srcDir, err = filepath.Abs(game.Path)
+		if err != nil {
+			return Manifest{}, err
+		}
+		if info, statErr := os.Stat(srcDir); statErr != nil || !info.IsDir() {
+			return Manifest{}, fmt.Errorf("local game path %s not found", srcDir)
+		}
+		_, _ = fmt.Fprintf(out, "Using local game source %s\n", srcDir)
+		if commitOut, gitErr := runner.RunInDir(ctx, srcDir, "git", "rev-parse", "HEAD"); gitErr == nil {
+			commitSHA = strings.TrimSpace(string(commitOut))
+		}
+		if commitSHA == "" {
+			commitSHA = "local"
+		}
+	} else {
+		srcDir, err = filepath.Abs(filepath.Join(opts.ReposDir, game.ID))
+		if err != nil {
+			return Manifest{}, err
+		}
+		if err := os.MkdirAll(filepath.Dir(srcDir), 0o755); err != nil {
+			return Manifest{}, fmt.Errorf("create repos dir: %w", err)
+		}
+		if err := syncRepo(ctx, runner, out, game, srcDir, opts.Offline); err != nil {
+			return Manifest{}, err
+		}
+		commitOut, err := runner.RunInDir(ctx, srcDir, "git", "rev-parse", "HEAD")
+		if err != nil {
+			return Manifest{}, fmt.Errorf("read HEAD commit: %w", err)
+		}
+		commitSHA = strings.TrimSpace(string(commitOut))
 	}
-
-	commitOut, err := runner.RunInDir(ctx, repoDir, "git", "rev-parse", "HEAD")
-	if err != nil {
-		return Manifest{}, fmt.Errorf("read HEAD commit: %w", err)
-	}
-	commitSHA := strings.TrimSpace(string(commitOut))
 
 	entryOut := filepath.Join(outGameDir, game.Entrypoint)
 	if err := os.MkdirAll(filepath.Dir(entryOut), 0o755); err != nil {
@@ -131,7 +150,7 @@ func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, ga
 	switch game.Runtime {
 	case "elm-canvas-v1":
 		_, _ = fmt.Fprintf(out, "Compiling %s (Elm --optimize) -> %s\n", game.ID, entryOut)
-		if _, err := runner.RunInDir(ctx, repoDir, "elm", "make", "src/Main.elm", "--optimize", "--output="+entryOut); err != nil {
+		if _, err := runner.RunInDir(ctx, srcDir, "elm", "make", "src/Main.elm", "--optimize", "--output="+entryOut); err != nil {
 			return Manifest{}, err
 		}
 	default:
@@ -143,10 +162,14 @@ func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, ga
 		return Manifest{}, err
 	}
 
+	repoLabel := game.Repo
+	if repoLabel == "" {
+		repoLabel = game.Path
+	}
 	m := Manifest{
 		ID:         game.ID,
 		Title:      game.Title,
-		Repo:       game.Repo,
+		Repo:       repoLabel,
 		Ref:        game.Ref,
 		Commit:     commitSHA,
 		Runtime:    game.Runtime,

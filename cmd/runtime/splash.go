@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 
+	"github.com/aren55555/rg35xx-pro/internal/artwork"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 )
 
@@ -89,6 +90,34 @@ func drawLoadingSplash(c *fb.Canvas, title, subtitle string) {
 		subX := (w - subW) / 2
 		subY := (208 * h) / 240
 		c.DrawText(subX, subY, subtitle, fb.RGB(184, 198, 224), 1)
+	}
+}
+
+// drawThemedLoadingSplash renders a clean colorway-matched loading frame for non-Diablo games
+// while Node/V8 initializes the Elm bundle.
+func drawThemedLoadingSplash(c *fb.Canvas, title, subtitle string, pal artwork.ThemePalette) {
+	if c == nil || c.Width <= 0 || c.Height <= 0 {
+		return
+	}
+	drawLibraryBackdrop(c, pal)
+	w, h := c.Width, c.Height
+	c.Alpha = 255
+
+	if title != "" {
+		scale := 3
+		tw := (len(title)*6 - 1) * scale
+		if tw > w-24 {
+			scale = 2
+			tw = (len(title)*6 - 1) * scale
+		}
+		tx := (w - tw) / 2
+		ty := h/2 - 20
+		c.DrawText(tx+1, ty+2, title, pal.ShadowTint, scale)
+		c.DrawText(tx, ty, title, pal.TextPrimary, scale)
+	}
+	if subtitle != "" {
+		sw := len(subtitle)*6 - 1
+		c.DrawText((w-sw)/2, h/2+18, subtitle, pal.PillText, 1)
 	}
 }
 

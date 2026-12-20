@@ -45,12 +45,14 @@ func BuildFlags(cfg Config) map[string]any {
 	if titleBoss < 1 || titleBoss > 11 {
 		titleBoss = 1 + rand.IntN(11)
 	}
+	seed := cfg.Seed
+	if seed <= 0 {
+		seed = 1 + rand.IntN(2147483646)
+	}
 	flags := map[string]any{
 		"debug":     cfg.Debug,
 		"titleBoss": titleBoss,
-	}
-	if cfg.Seed > 0 {
-		flags["seed"] = cfg.Seed
+		"seed":      seed,
 	}
 	for k, v := range cfg.ExtraFlags {
 		flags[k] = v

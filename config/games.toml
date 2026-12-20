@@ -6,3 +6,11 @@ ref = "main"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "times-table"
+title = "Times Table"
+path = "games/times-table"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true

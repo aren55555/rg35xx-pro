@@ -83,10 +83,11 @@ type GamesConfig struct {
 	Games []GameSpec `toml:"games"`
 }
 
-// GameSpec declares a single game repository and runtime entrypoint.
+// GameSpec declares a single game source (remote git repo or local in-repo path) and runtime entrypoint.
 type GameSpec struct {
 	ID         string `toml:"id"`
 	Title      string `toml:"title"`
+	Path       string `toml:"path"`
 	Repo       string `toml:"repo"`
 	Ref        string `toml:"ref"`
 	Runtime    string `toml:"runtime"`
@@ -247,11 +248,22 @@ func (g GamesConfig) Validate() error {
 		if strings.TrimSpace(game.Title) == "" {
 			errs = append(errs, fmt.Errorf("%s.title is required", prefix))
 		}
-		if err := validateGitRepo(game.Repo); err != nil {
-			errs = append(errs, fmt.Errorf("%s.repo: %w", prefix, err))
-		}
-		if strings.TrimSpace(game.Ref) == "" || strings.ContainsAny(game.Ref, " \t\r\n") {
-			errs = append(errs, fmt.Errorf("%s.ref %q must be a non-empty Git ref without whitespace", prefix, game.Ref))
+		hasPath := strings.TrimSpace(game.Path) != ""
+		hasRepo := strings.TrimSpace(game.Repo) != ""
+		switch {
+		case hasPath && hasRepo:
+			errs = append(errs, fmt.Errorf("%s: set either path or repo, not both", prefix))
+		case hasPath:
+			if err := validateRelativeEntrypoint(game.Path); err != nil {
+				errs = append(errs, fmt.Errorf("%s.path: %w", prefix, err))
+			}
+		default:
+			if err := validateGitRepo(game.Repo); err != nil {
+				errs = append(errs, fmt.Errorf("%s.repo: %w", prefix, err))
+			}
+			if strings.TrimSpace(game.Ref) == "" || strings.ContainsAny(game.Ref, " \t\r\n") {
+				errs = append(errs, fmt.Errorf("%s.ref %q must be a non-empty Git ref without whitespace", prefix, game.Ref))
+			}
 		}
 		if _, ok := supportedRuntimes[game.Runtime]; !ok {
 			errs = append(errs, fmt.Errorf("%s.runtime %q is unsupported", prefix, game.Runtime))

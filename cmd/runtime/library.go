@@ -547,8 +547,13 @@ func loadOrRenderCover(gameDir, id, title string) *fb.Canvas {
 	}
 
 	c := fb.New(cw, ch)
-	if strings.Contains(strings.ToLower(id+" "+title), "diablo") {
+	lower := strings.ToLower(id + " " + title)
+	if strings.Contains(lower, "diablo") {
 		renderMtDiabloCover(c)
+		return c
+	}
+	if strings.Contains(lower, "times") || strings.Contains(lower, "table") {
+		renderTimesTableCover(c)
 		return c
 	}
 
@@ -618,4 +623,61 @@ func renderMtDiabloCover(c *fb.Canvas) {
 	// Ground bar + amber horizon line.
 	c.FillRect(0, 59, w, h-59, fb.RGB(14, 10, 26))
 	c.FillRect(0, 59, w, 2, fb.RGB(246, 176, 52))
+}
+
+// renderTimesTableCover paints a crisp 96x72 miniature pixel-art cover for Times Table
+// (chalkboard-indigo multiplication matrix, glowing golden crosshair, emerald solved tiles, bold X).
+func renderTimesTableCover(c *fb.Canvas) {
+	w, h := c.Width, c.Height
+	c.Alpha = 255
+
+	// Deep arcade chalkboard gradient.
+	for y := 0; y < h; y++ {
+		t := float64(y) / float64(max(h-1, 1))
+		c.FillRect(0, y, w, 1, fb.RGB(
+			splashLerpU8(16, 10, t),
+			splashLerpU8(26, 16, t),
+			splashLerpU8(58, 36, t),
+		))
+	}
+
+	// Crisp 5x4 miniature multiplication grid centered on the left/upper cover.
+	const (
+		cols, rows = 5, 4
+		cellW      = 14
+		cellH      = 11
+		gx         = 11
+		gy         = 9
+	)
+	for r := 0; r < rows; r++ {
+		for col := 0; col < cols; col++ {
+			x := gx + col*(cellW+1)
+			y := gy + r*(cellH+1)
+			bg := fb.RGB(24, 34, 74)
+			switch {
+			case r == 0 || col == 0:
+				bg = fb.RGB(52, 74, 146)
+				if (r == 0 && col == 3) || (col == 0 && r == 2) {
+					bg = fb.RGB(214, 154, 34)
+				}
+			case r == 2 && col == 3:
+				bg = fb.RGB(246, 186, 48)
+			case r == 2 || col == 3:
+				bg = fb.RGB(38, 52, 104)
+			case (r == 1 && col <= 2) || (r == 3 && col == 1):
+				bg = fb.RGB(26, 118, 86)
+			}
+			c.FillRect(x, y, cellW, cellH, bg)
+		}
+	}
+	// Crisp glyphs inside key mini cells.
+	c.DrawText(gx+5, gy+2, "X", fb.RGB(238, 244, 255), 1)
+	c.DrawText(gx+3*(cellW+1)+5, gy+2*(cellH+1)+2, "?", fb.RGB(22, 14, 36), 1)
+
+	// Bottom badge bar with bright "10X10" math label.
+	c.FillRect(0, 57, w, h-57, fb.RGB(14, 18, 38))
+	c.FillRect(0, 57, w, 1, fb.RGB(84, 224, 168))
+	badge := "10 X 10"
+	bw := len(badge)*6 - 1
+	c.DrawText((w-bw)/2, 62, badge, fb.RGB(255, 224, 84), 1)
 }

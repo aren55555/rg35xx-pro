@@ -132,19 +132,25 @@ sim-linux: build-runtime-arm64 build-node-arm64
         rg35xx-pro-arm64-builder:local \
         sh -eu -c 'mkdir -p /tmp/app/bin /tmp/app/games/mount-diablo && cp /src/.build/bin/rg-runtime-linux-arm64 /tmp/app/rg-runtime && cp /src/.build/bin/node-linux-arm64 /tmp/app/bin/node && cp /src/runtime/mux_launch.sh /tmp/app/mux_launch.sh && cp /src/.build/games/mount-diablo/elm.js /tmp/app/games/mount-diablo/elm.js && chmod +x /tmp/app/rg-runtime /tmp/app/bin/node /tmp/app/mux_launch.sh && ldd /tmp/app/rg-runtime && sh /tmp/app/mux_launch.sh /tmp/app --frames=120'
 
-# Deploy Mount Diablo + linux/arm64 runtime + Node V8 JIT to a mounted muOS MustardOS card (never deletes saves/)
+# Deploy all built Elm games + linux/arm64 runtime + Node V8 JIT to a mounted muOS MustardOS card (never deletes saves/)
 deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64 build-node-arm64
-    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+    just build-games --offline
     test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — finish muOS first-boot Install and mount Kingston card first" >&2 && exit 1)
-    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/bin" "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"
+    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/bin" "{{volume}}/MUOS/application/{{app_name}}/games"
     COPYFILE_DISABLE=1 cp .build/bin/rg-runtime-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/rg-runtime"
     COPYFILE_DISABLE=1 cp .build/bin/node-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/bin/node"
     COPYFILE_DISABLE=1 cp runtime/mux_launch.sh "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
-    COPYFILE_DISABLE=1 cp .build/games/mount-diablo/elm.js "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo/elm.js"
-    COPYFILE_DISABLE=1 cp .build/games/mount-diablo/manifest.json "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo/manifest.json"
+    for gdir in .build/games/*; do \
+        [ -d "$gdir" ] || continue; \
+        gid="$(basename "$gdir")"; \
+        mkdir -p "{{volume}}/MUOS/application/{{app_name}}/games/$gid"; \
+        COPYFILE_DISABLE=1 cp "$gdir/elm.js" "{{volume}}/MUOS/application/{{app_name}}/games/$gid/elm.js"; \
+        COPYFILE_DISABLE=1 cp "$gdir/manifest.json" "{{volume}}/MUOS/application/{{app_name}}/games/$gid/manifest.json"; \
+        rm -f "{{volume}}/MUOS/application/{{app_name}}/games/$gid"/._*; \
+    done
     chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/bin/node" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
-    rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/bin"/._* "{{volume}}/MUOS/application/{{app_name}}/games/mount-diablo"/._*
-    ls -la "{{volume}}/MUOS/application/{{app_name}}/" "{{volume}}/MUOS/application/{{app_name}}/bin/"
+    rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/bin"/._*
+    ls -la "{{volume}}/MUOS/application/{{app_name}}/" "{{volume}}/MUOS/application/{{app_name}}/games/"
 
 # Generate 640x480 Silkscreen boot screen artwork (BMP + PNG preview) via cmd/artwork
 artwork *ARGS:
@@ -226,15 +232,20 @@ adb-status:
     adb devices -l
     adb shell "/opt/muos/script/system/usb_gadget.sh status"
 
-# Push updated linux/arm64 runtime + game library directly to dev RG35XX Pro over USB ADB and restart it
+# Push updated linux/arm64 runtime + all built Elm games directly to dev RG35XX Pro over USB ADB and restart it
 deploy-adb app_name="Mount Diablo": build-runtime-arm64
-    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+    just build-games --offline
     adb get-state >/dev/null
-    adb shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games/mount-diablo'"
+    adb shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games'"
     adb push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
     adb push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
-    adb push .build/games/mount-diablo/elm.js "/mnt/mmc/MUOS/application/{{app_name}}/games/mount-diablo/elm.js"
-    adb push .build/games/mount-diablo/manifest.json "/mnt/mmc/MUOS/application/{{app_name}}/games/mount-diablo/manifest.json"
+    for gdir in .build/games/*; do \
+        [ -d "$gdir" ] || continue; \
+        gid="$(basename "$gdir")"; \
+        adb shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games/$gid'"; \
+        adb push "$gdir/elm.js" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/elm.js"; \
+        adb push "$gdir/manifest.json" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/manifest.json"; \
+    done
     adb shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && sync && (pkill -9 rg-runtime || true)"
     echo "Deployed over ADB and restarted GAYMBOIII Library!"
 
