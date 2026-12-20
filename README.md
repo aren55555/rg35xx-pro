@@ -1,45 +1,103 @@
-# rg35xx-pro
+# rg35xx-pro (`GAYMBOIII`)
 
-An ongoing, self-contained project to build, test, and deploy custom games and an evolving offline handheld OS experience for Niko's **Anbernic RG35XX Pro**—starting with [Mount Diablo](https://github.com/aren55555/diablo-game) and growing into a custom game picker, future games (e.g., times tables, square roots, basic trig, arcade co-op), and custom OS features.
+A self-contained, 100% offline, reproducible custom handheld platform for the **Anbernic RG35XX Pro**—built on pinned **MustardOS (muOS) 2606.0 Andromeda (`db2a3bd0`)** with a native Go + SDL2 runtime, embedded V8 JIT Elm game host, custom dark-purple Silkscreen boot artwork, native Volume HUD, `M` System Menu, and an interactive cross-platform hardware simulator.
+
+Currently ships [Mount Diablo](https://github.com/aren55555/diablo-game) booting directly on power-on, designed to expand into a multi-game library (`config/games.toml`) and native-compiled games ([docs/plans/native-elm-games.md](docs/plans/native-elm-games.md)).
+
+---
+
+## What We Built & Verified
+
+| Stage | Milestone | Verification Status |
+| --- | --- | --- |
+| **Stage 0** | Repo scaffold (`mise.toml`, `justfile`, `config/*.toml`) & safe `rgtool sd detect` / `sd flash` | **Verified** — unit-tested against real OEM card `diskutil -plist` fixtures; hard-refuses APFS, internal, oversized, and stock OEM cards |
+| **Stage 1** | Stock-safe muOS 2606.0 flash & live RG35XX Pro recon ([docs/device-facts.md](docs/device-facts.md)) | **Verified on Black + Teal units** — exact `8,769,240,576`-byte flash, first-boot exFAT install, live `glibc 2.44` + SDL 2.28.5 + PipeWire + `muOS-Keys` capture |
+| **Stage 2** | Native Go + SDL2 "Hello Pixels" smoke test (`cmd/runtime --mode=smoke`) | **Verified on Black unit** — `61.6 FPS` over 1,906 frames, live audio + `muOS-Keys` controller |
+| **Stage 3** | Native Elm runtime (`internal/elmhost`, `internal/renderer`, `internal/audio`) + interactive RG35XX Pro Simulator (`cmd/rgsim`, `LD_PRELOAD` `libSDL2` bridge) | **Verified on macOS, Colima `containerd` (`nerdctl`), & real muOS rootfs** — 169 sprites, 4 chiptune tracks, 28 SFX, 12 character voices, extensible `elm-canvas-v1` flags/audio banks/12-button pads |
+| **Stage 4** | Mount Diablo live on RG35XX Pro (Node.js 22.22.1 V8 JIT worker + Frame-0 loading splash + adaptive 80ms zero-underrun audio + native Volume HUD + `M` System Menu) | **Verified on Black + Teal units** — upgraded from QuickJS (`36.1s` boot, `13.2 FPS`) to V8 JIT (`2.3s` warm boot, `50–57 FPS`), adaptive 80ms PipeWire buffer, instant Frame-0 splash |
+| **Stage 5** | 100% offline lockdown (Wi-Fi + Bluetooth disabled at OS/driver/kiosk/wake level), direct boot into Mount Diablo, `bat_alpha=0` HUD hide, and standalone Silkscreen `GAYMBOIII` artwork generator (`cmd/artwork`) | **Verified on Black + Teal units** — live `MUOS/log/offline-verify.log` confirms `board/network=0`, `board/bluetooth=0`, `kiosk/enable=1`, zero `wlan0`, `sunxi-bt` soft-blocked, zero wireless/BT kernel modules or daemons; sleep/wake verified |
+| **Stage 6** | Clean gift-card reproduction from scratch on **Kingston Card #2** in the **Transparent Teal** unit | **Verified on Transparent Teal unit** — fresh `just flash` → muOS Install → `just deploy` + `just deploy-overlay` → `Apply Lockdown` → purple `GAYMBOIII` boot splash straight into Mount Diablo |
+
+---
+
+## Handheld Controls & Chords
+
+| Control | Action |
+| --- | --- |
+| **D-Pad / Left Stick / A / B / X / Y / START** | In-game controls |
+| **Tap `M` (Menu)** | Pause game & open native dark-purple **`GAYMBOIII` System Menu** (live Battery `%`, Resume, Restart, Volume, Brightness, Sleep, Power Off). Holding `M` with another button (e.g., `M + Vol+/-`) is ignored so muOS hotkeys keep working. |
+| **Volume `+` / `-` rocker** | Adjusts PipeWire volume and pops up the native dark-purple Volume HUD (`MUTE` / `XX%` / `MAX`) |
+| **Brief `Power` tap** | Sleep / wake cleanly back into the game (radios remain off on wake) |
+| **`L1 + R1 + SELECT + START`** | Adult Kiosk exit chord back to muOS menu (`SELECT + START` is locked during Kiosk direct-boot) |
+
+---
+
+## Quick Command Reference (`justfile`)
+
+All tool versions are pinned in [`mise.toml`](mise.toml) (`go`, `golangci-lint`, `just`, `colima`, `lima`, `node`, `@lydell/elm` — zero Docker dependency; builds use Colima `--runtime containerd` + `nerdctl`).
+
+```bash
+# Verify toolchain, lint all packages, validate TOML configs, and run all tests with -race
+just doctor
+just check
+just test
+
+# Build games from config/games.toml and generate 640x480 Silkscreen GAYMBOIII artwork
+just build-games --offline
+just artwork
+
+# Local development & simulation on macOS
+just run-local                     # Native 640x480 SDL2 window (Esc or SELECT+START to exit)
+just sim                           # Interactive RG35XX Pro web simulator (Native Go backend)
+just sim-game path/to/elm.js       # Simulate any elm-canvas-v1 bundle
+just sim-linux                     # 120-frame linux/arm64 simulation in 1GB RAM-capped container
+
+# Safe microSD flashing & deployment (defaults to --dry-run; requires --confirm=diskN)
+just sd-detect                     # 100% read-only eligible microSD detection
+just flash                         # Dry-run SHA-256 verification of pinned muOS .img.gz
+just flash --confirm=diskN         # Stream-flash verified .img.gz to spare Kingston card
+just deploy                        # Deploy linux/arm64 runtime + pinned Node V8 + Mount Diablo
+just deploy-overlay                # Deploy Stage 5 offline lockdown + direct-boot + GAYMBOIII bootlogo
+```
+
+---
 
 ## Core Principles
 
-- **Nothing is permanent:** The RG35XX Pro has **no internal OS storage**—everything boots from the removable **TF1 microSD card**. Keeping the stock microSD untouched guarantees a 100% factory fallback at any time. Everything we build is declarative and reproducible from this repo.
-- **100% offline always:** Wi-Fi is disabled at the OS level (driver/network services disabled, no network/settings UI exposed). Bluetooth can be toggled independently in config if we later want wireless controllers for 4-player TV co-op over Mini-HDMI.
+- **Nothing is permanent:** The RG35XX Pro has **no internal OS storage**—everything boots from the removable **TF1 microSD card**. Both stock OEM cards stay untouched in safe storage as a 100% factory fallback.
+- **100% offline by default:** Wi-Fi (`8821cs.ko`, `S02network.sh`) and Bluetooth (`rtl_btlpm.ko`, `S75bluetooth.sh`, `bluetoothd`) are disabled at OS, init, suspend/wake, and Kiosk levels (`config/device.toml`). Reversible anytime via `MUOS/overlay/revert.sh`.
 - **Safety first (never brick the handheld, never touch the wrong Mac disk):**
-  - Keep the stock microSD card untouched in a safe place; only ever write to a **separate name-brand spare microSD card**.
-  - **Hardware charging note:** Only charge the RG35XX Pro with a standard **5V / 1.5A–2A USB-A to USB-C** cable/adapter (avoid high-wattage USB-C PD laptop chargers).
-  - All disk operations default to `--dry-run`, verify SHA-256 checksums, hard-refuse internal/APFS/non-removable/oversized disks, and require explicit disk-ID confirmation.
-- **Self-contained & explicit:**
-  - `mise` manages all toolchain dependencies (`mise.toml`).
-  - `just` provides the entry point for every command (`justfile`).
-  - **Go** is preferred for custom scripts and tooling, with strong typing and unit tests.
-  - Device settings and the game library live in declarative TOML files under `config/`.
+  - Keep both stock OEM TF1 cards untouched; only write to **spare Kingston 64GB microSD cards**.
+  - **Charging safety:** Only charge with a standard **5V / 1.5A–2A USB-A to USB-C** cable/adapter (avoid high-wattage USB-C PD chargers).
+  - `rgtool sd flash` defaults to `--dry-run`, verifies SHA-256 checksums, hard-refuses APFS/internal/oversized/stock OEM disks, and requires `--confirm=diskN`.
+- **Self-contained & explicit:** Pinned tools in `mise.toml`, commands in `justfile`, declarative TOML under `config/`, strongly typed & race-tested Go across `cmd/` and `internal/`.
 
-## Target Hardware
+---
+
+## Target Hardware & Inventory
 
 **Anbernic RG35XX Pro**
-- **SoC / RAM:** Allwinner H700 (Quad-core ARM Cortex-A53, 64-bit `aarch64`), Mali-G31 MP2 GPU, 1GB LPDDR4 RAM
+- **SoC / RAM:** Allwinner H700 (Quad-core ARM Cortex-A53, `aarch64`), Mali-G31 MP2 GPU, 1 GB LPDDR4 RAM
 - **Display:** 3.5" IPS, 640×480 (4:3)
-- **Storage:** Dual microSD slots (`TF1` for OS, `TF2` optional for games/cartridge swaps), no internal eMMC
-- **I/O:** Mini-HDMI (TV output), Bluetooth 4.2, Wi-Fi (disabled in our build), USB-C (power/charging only on stock firmware—macOS connects via microSD card reader, not direct USB)
-
-## Hardware Inventory
+- **Storage:** Dual microSD slots (`TF1` OS, `TF2` optional), no internal eMMC
+- **I/O:** Mini-HDMI (720p TV output), Wi-Fi & Bluetooth 4.2 (disabled in V1), USB-C (5V charging; optional muOS ADB gadget mode for dev cards)
 
 | Item | Variant / Model | Qty | Ordered | Status | Subtotal | Receipt | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Anbernic RG35XX Pro | Transparent Teal (w/ stock 64GB card in TF1) | 1 | 2026-12-03 | Delivered (2026-12-06) | $74.97 | [Receipt](docs/receipts/2026-12-03-rg35xx-pro-teal.pdf) | Keep stock TF1 card untouched |
-| Anbernic RG35XX Pro | Black (w/ stock 64GB card in TF1) | 1 | 2026-12-06 | Delivered (2026-12-11) | $74.97 | [Receipt](docs/receipts/2026-12-06-rg35xx-pro-black.pdf) | Second unit (dev / gift pair); keep stock TF1 card untouched |
-| Kingston 64GB Canvas Select Plus microSDXC | `SDCS2/64GB` (A1, Class 10, UHS-I, 100MB/s, w/ SD adapter) | 2 | 2026-12-06 | Delivered (2026-12-11) | $53.98 | [Receipt](docs/receipts/2026-12-06-kingston-64gb-microsd-x2.pdf) | Spare OS/game cards (1 per unit) |
+| Anbernic RG35XX Pro | Transparent Teal (w/ stock 64GB card in TF1) | 1 | 2026-12-03 | Delivered (2026-12-06) | $74.97 | [Receipt](docs/receipts/2026-12-03-rg35xx-pro-teal.pdf) | Gift unit (`KC#2`); stock TF1 card untouched |
+| Anbernic RG35XX Pro | Black (w/ stock 64GB card in TF1) | 1 | 2026-12-06 | Delivered (2026-12-11) | $74.97 | [Receipt](docs/receipts/2026-12-06-rg35xx-pro-black.pdf) | Dev unit (`KC#1`, dotted); stock TF1 card untouched |
+| Kingston 64GB Canvas Select Plus microSDXC | `SDCS2/64GB` (A1, Class 10, UHS-I) | 2 | 2026-12-06 | Delivered (2026-12-11) | $53.98 | [Receipt](docs/receipts/2026-12-06-kingston-64gb-microsd-x2.pdf) | `KC#1` (dev) & `KC#2` (gift) |
 
-*Total: $203.92 before tax ($222.78 with tax).*
+*Total: $203.92 before tax ($222.78 with tax). Card reader on macOS: **SanDisk MobileMate Micro** (USB 2.0 via USB-C-to-USB-A adapter).*
 
-*Card reader on macOS:* **SanDisk MobileMate Micro** (USB 2.0 via USB-C-to-USB-A adapter) — verified working with 64GB microSDXC cards.
+---
 
 ## Documentation
 
-- [Implementation Plan](PLAN.md) — Staged validation rollout (Dec 11 → Dec 25), architecture, config schemas, and safety guardrails
-- [Architecture & Planning Decisions](docs/decisions.md) — Locked-in rollout order, Full Level 3 Go strategy, strict V1 offline scope, and runtime spike plan
-- [Custom OS Options Explorer](docs/custom-os-options.html) — Self-contained interactive HTML comparison of Tier A/B/C custom OS architectures and roadmaps
-- [macOS Hardware & MicroSD Card Workflow](docs/sd-card-workflow.md) — Verified USB/reader notes, distinguishing stock OEM vs. Kingston cards, and `rgtool` safety rules
-- [Stock OEM TF1 Card Snapshot](docs/oem-card-snapshot/README.md) — Read-only partition layout, `diskutil -plist` fixtures, and local raw backup procedure
+- [Implementation Plan](PLAN.md) — Staged rollout (Stages 0–6 complete) & Post-Christmas V2 roadmap
+- [RG35XX Pro Device & muOS Environment Facts](docs/device-facts.md) — Live hardware recon (`glibc 2.44`, SDL 2.28.5, `muOS-Keys`, PipeWire, PMIC `axp2202`, radio drivers)
+- [Post-Christmas Native Elm/ARM64 Plan](docs/plans/native-elm-games.md) — Measured Cortex-A53 JS benchmarks + V2 paths (`shermes`, Elm→Go/C transpiler, Roc, dual-core render pipelining)
+- [Architecture & Planning Decisions](docs/decisions.md) — Locked-in rollout order, Full Level 3 Go strategy, and offline scope
+- [Custom OS Options Explorer](docs/custom-os-options.html) — Self-contained interactive HTML comparison of Tier A/B/C custom OS architectures
+- [macOS Hardware & MicroSD Card Workflow](docs/sd-card-workflow.md) — Verified USB/reader notes, stock OEM vs. Kingston card checks, and `rgtool` safety rules
+- [Stock OEM TF1 Card Snapshot](docs/oem-card-snapshot/README.md) — Read-only partition layout & `diskutil -plist` safety test fixtures
