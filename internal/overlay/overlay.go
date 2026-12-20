@@ -68,6 +68,22 @@ func Generate(dev config.DeviceConfig, games config.GamesConfig, opts Options) (
 		return Artifact{}, fmt.Errorf("write bootlogo.bmp: %w", err)
 	}
 
+	// Matching dark-purple 640x480 PNG splashes for muOS musplash (bootlogo, shutdown, reboot).
+	splashPNGs := []struct {
+		name string
+		sub  string
+	}{
+		{"bootlogo.png", strings.ToUpper(subtitle)},
+		{"shutdown.png", "SHUTTING DOWN..."},
+		{"reboot.png", "REBOOTING..."},
+	}
+	for _, sp := range splashPNGs {
+		pngBytes := GenerateSplashPNG(splashTitle, sp.sub)
+		if err := os.WriteFile(filepath.Join(outDir, sp.name), pngBytes, 0o644); err != nil {
+			return Artifact{}, fmt.Errorf("write %s: %w", sp.name, err)
+		}
+	}
+
 	applyPath := filepath.Join(outDir, "apply.sh")
 	verifyPath := filepath.Join(outDir, "verify.sh")
 	revertPath := filepath.Join(outDir, "revert.sh")
@@ -304,6 +320,25 @@ if [ -f "$OVERLAY_DIR/bootlogo.bmp" ] && [ -d "$BOOT_MOUNT" ]; then
     cp "$OVERLAY_DIR/bootlogo.bmp" "$BOOT_MOUNT/bootlogo.bmp"
 fi
 
+# 6b. Install matching dark-purple 640x480 PNG splashes for muOS shutdown/reboot/boot musplash
+ACTIVE_THEME="MustardOS"
+if [ -r "$MUOS_DIR/config/theme/active" ]; then
+    READ_THEME="$(tr -d '\r\n' < "$MUOS_DIR/config/theme/active" 2>/dev/null || true)"
+    [ -n "$READ_THEME" ] && ACTIVE_THEME="$READ_THEME"
+fi
+THEME_IMG_DIR="$MMC_MOUNT/MUOS/theme/$ACTIVE_THEME/640x480/image"
+if [ -d "$MMC_MOUNT/MUOS" ]; then
+    mkdir -p "$THEME_IMG_DIR"
+    for ROLE in bootlogo shutdown reboot; do
+        if [ -f "$OVERLAY_DIR/${ROLE}.png" ]; then
+            if [ -f "$THEME_IMG_DIR/${ROLE}.png" ] && [ ! -f "$THEME_IMG_DIR/${ROLE}.orig.png" ]; then
+                cp "$THEME_IMG_DIR/${ROLE}.png" "$THEME_IMG_DIR/${ROLE}.orig.png"
+            fi
+            cp "$OVERLAY_DIR/${ROLE}.png" "$THEME_IMG_DIR/${ROLE}.png"
+        fi
+    done
+fi
+
 # 7. Sync varstore and apply live USB gadget state (ADB on dev cards, off on gift cards)
 if [ -z "$ROOT_PREFIX" ]; then
     for VBIN in /opt/muos/frontend/tool/muvar /opt/muos/bin/muvar; do
@@ -467,6 +502,20 @@ rm -f "$MMC_MOUNT/MUOS/init/00-rg35xx-offline.sh"
 if [ -f "$BOOT_MOUNT/bootlogo.orig.bmp" ]; then
     cp "$BOOT_MOUNT/bootlogo.orig.bmp" "$BOOT_MOUNT/bootlogo.bmp"
 fi
+
+ACTIVE_THEME="MustardOS"
+if [ -r "$MUOS_DIR/config/theme/active" ]; then
+    READ_THEME="$(tr -d '\r\n' < "$MUOS_DIR/config/theme/active" 2>/dev/null || true)"
+    [ -n "$READ_THEME" ] && ACTIVE_THEME="$READ_THEME"
+fi
+THEME_IMG_DIR="$MMC_MOUNT/MUOS/theme/$ACTIVE_THEME/640x480/image"
+for ROLE in bootlogo shutdown reboot; do
+    if [ -f "$THEME_IMG_DIR/${ROLE}.orig.png" ]; then
+        cp "$THEME_IMG_DIR/${ROLE}.orig.png" "$THEME_IMG_DIR/${ROLE}.png"
+    elif [ "$ROLE" != "bootlogo" ]; then
+        rm -f "$THEME_IMG_DIR/${ROLE}.png"
+    fi
+done
 
 if [ -z "$ROOT_PREFIX" ]; then
     for VBIN in /opt/muos/frontend/tool/muvar /opt/muos/bin/muvar; do

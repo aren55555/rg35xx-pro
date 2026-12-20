@@ -133,6 +133,15 @@ func TestGenerateApplyVerifyAndRevertScripts(t *testing.T) {
 		t.Errorf("expected installed 640x480 bootlogo.bmp, got %d bytes (err=%v)", len(newLogo), err)
 	}
 
+	// Check matching dark-purple PNG splashes were installed into MustardOS theme dir.
+	for _, role := range []string{"bootlogo", "shutdown", "reboot"} {
+		p := filepath.Join(fakeMMC, "MUOS/theme/MustardOS/640x480/image", role+".png")
+		data, readErr := os.ReadFile(p)
+		if readErr != nil || len(data) < 8 || string(data[1:4]) != "PNG" {
+			t.Errorf("expected installed %s.png in theme dir, got %d bytes (err=%v)", role, len(data), readErr)
+		}
+	}
+
 	// Revert restores stock state cleanly.
 	runSh(art.RevertScript)
 	restoredLogo, err := os.ReadFile(filepath.Join(fakeBoot, "bootlogo.bmp"))

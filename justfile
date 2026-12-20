@@ -165,29 +165,61 @@ test-overlay-muos: build-overlay sim-build-muos
 # Deploy Stage 5 offline lockdown + direct-boot + bootlogo.bmp installer to a mounted MustardOS card (gift card: ADB off)
 deploy-overlay volume="/Volumes/MustardOS": build-overlay
     test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — mount Kingston card first" >&2 && exit 1)
-    mkdir -p "{{volume}}/MUOS/overlay" "{{volume}}/MUOS/init" "{{volume}}/MUOS/application/Apply Lockdown"
+    mkdir -p "{{volume}}/MUOS/overlay" "{{volume}}/MUOS/init" "{{volume}}/MUOS/application/Apply Lockdown" "{{volume}}/MUOS/theme/MustardOS/640x480/image"
     COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.bmp "{{volume}}/MUOS/overlay/bootlogo.bmp"
+    COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.png "{{volume}}/MUOS/overlay/bootlogo.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/shutdown.png "{{volume}}/MUOS/overlay/shutdown.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/reboot.png "{{volume}}/MUOS/overlay/reboot.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/bootlogo.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/shutdown.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/shutdown.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/reboot.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/reboot.png"
     COPYFILE_DISABLE=1 cp .build/overlay/apply.sh "{{volume}}/MUOS/overlay/apply.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/verify.sh "{{volume}}/MUOS/overlay/verify.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/revert.sh "{{volume}}/MUOS/overlay/revert.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/00-rg35xx-offline.sh "{{volume}}/MUOS/overlay/00-rg35xx-offline.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/apply_mux_launch.sh "{{volume}}/MUOS/application/Apply Lockdown/mux_launch.sh"
-    rm -f "{{volume}}/MUOS/overlay"/._* "{{volume}}/MUOS/application/Apply Lockdown"/._*
+    rm -f "{{volume}}/MUOS/overlay"/._* "{{volume}}/MUOS/application/Apply Lockdown"/._* "{{volume}}/MUOS/theme/MustardOS/640x480/image"/._*
     ls -la "{{volume}}/MUOS/overlay/"
 
 # Deploy Stage 5 overlay WITH USB ADB enabled (for Black dev card KC#1 only!)
 deploy-overlay-dev volume="/Volumes/MustardOS":
     just build-overlay --dev-adb
     test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — mount Kingston dev card first" >&2 && exit 1)
-    mkdir -p "{{volume}}/MUOS/overlay" "{{volume}}/MUOS/init" "{{volume}}/MUOS/application/Apply Lockdown"
+    mkdir -p "{{volume}}/MUOS/overlay" "{{volume}}/MUOS/init" "{{volume}}/MUOS/application/Apply Lockdown" "{{volume}}/MUOS/theme/MustardOS/640x480/image"
     COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.bmp "{{volume}}/MUOS/overlay/bootlogo.bmp"
+    COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.png "{{volume}}/MUOS/overlay/bootlogo.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/shutdown.png "{{volume}}/MUOS/overlay/shutdown.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/reboot.png "{{volume}}/MUOS/overlay/reboot.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/bootlogo.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/shutdown.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/shutdown.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/reboot.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/reboot.png"
     COPYFILE_DISABLE=1 cp .build/overlay/apply.sh "{{volume}}/MUOS/overlay/apply.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/verify.sh "{{volume}}/MUOS/overlay/verify.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/revert.sh "{{volume}}/MUOS/overlay/revert.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/00-rg35xx-offline.sh "{{volume}}/MUOS/overlay/00-rg35xx-offline.sh"
     COPYFILE_DISABLE=1 cp .build/overlay/apply_mux_launch.sh "{{volume}}/MUOS/application/Apply Lockdown/mux_launch.sh"
-    rm -f "{{volume}}/MUOS/overlay"/._* "{{volume}}/MUOS/application/Apply Lockdown"/._*
+    rm -f "{{volume}}/MUOS/overlay"/._* "{{volume}}/MUOS/application/Apply Lockdown"/._* "{{volume}}/MUOS/theme/MustardOS/640x480/image"/._*
     ls -la "{{volume}}/MUOS/overlay/"
+
+# Install dark-purple GAYMBOIII shutdown/reboot/boot PNG splashes onto a mounted MustardOS SD card
+deploy-splashes volume="/Volumes/MustardOS": build-overlay
+    test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — mount Kingston card first" >&2 && exit 1)
+    mkdir -p "{{volume}}/MUOS/theme/MustardOS/640x480/image"
+    COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/bootlogo.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/shutdown.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/shutdown.png"
+    COPYFILE_DISABLE=1 cp .build/overlay/reboot.png "{{volume}}/MUOS/theme/MustardOS/640x480/image/reboot.png"
+    rm -f "{{volume}}/MUOS/theme/MustardOS/640x480/image"/._*
+    ls -la "{{volume}}/MUOS/theme/MustardOS/640x480/image/"
+
+# Push dark-purple GAYMBOIII shutdown/reboot/boot PNG splashes directly to Black dev RG35XX Pro over USB ADB
+deploy-splashes-adb: build-overlay
+    adb get-state >/dev/null
+    adb shell "mkdir -p /mnt/mmc/MUOS/theme/MustardOS/640x480/image"
+    adb push .build/overlay/bootlogo.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/bootlogo.png
+    adb push .build/overlay/shutdown.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/shutdown.png
+    adb push .build/overlay/reboot.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/reboot.png
+    adb shell "sync"
+    echo "Deployed dark-purple GAYMBOIII shutdown/reboot/boot splashes over ADB!"
 
 # Check ADB USB connection and muOS USB gadget status on dev RG35XX Pro
 adb-status:

@@ -122,7 +122,7 @@ func drawPowerOffSplash(c *fb.Canvas) {
 	c.DrawText(titleX+1, titleY+2, title, fb.RGB(42, 18, 86), titleScale)
 	c.DrawText(titleX, titleY, title, fb.RGB(238, 228, 255), titleScale)
 
-	const sub = "POWERING OFF..."
+	const sub = "SHUTTING DOWN..."
 	subW := len(sub)*6 - 1
 	c.DrawText((w-subW)/2, titleY+34, sub, fb.RGB(184, 152, 244), 1)
 }
