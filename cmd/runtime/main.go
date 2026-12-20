@@ -126,12 +126,16 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 	}
 	defer host.Close()
 
+	themes := newThemeStore()
+	defer themes.Close()
 	volHUD := newVolumeHUD(host)
 	defer volHUD.Close()
+	volHUD.SetThemeStore(themes)
 	uiSynth := audio.New(host.SampleRate())
 	menu := newSysMenu(host, volHUD)
 	defer menu.Close()
 	menu.SetUISynth(uiSynth)
+	menu.SetThemeStore(themes)
 	menu.SetLibraryMode(true, true)
 	menu.refreshHardwareStatus()
 
@@ -177,6 +181,7 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 			menu.DrawPoweringOff(rend.Canvas)
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()
+			themes.flushPending()
 			menu.ExecutePowerOff()
 			if runtime.GOOS == "linux" && !isSim {
 				time.Sleep(15 * time.Second)
@@ -276,12 +281,16 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	}
 	defer host.Close()
 
+	themes := newThemeStore()
+	defer themes.Close()
 	volHUD := newVolumeHUD(host)
 	defer volHUD.Close()
+	volHUD.SetThemeStore(themes)
 	uiSynth := audio.New(host.SampleRate())
 	menu := newSysMenu(host, volHUD)
 	defer menu.Close()
 	menu.SetUISynth(uiSynth)
+	menu.SetThemeStore(themes)
 
 	_, err = runElmSession(host, isSim, volHUD, menu, uiSynth, rend, gamePath, "MT. DIABLO", elmCfg, maxFrames, kiosk)
 	return err
@@ -417,6 +426,9 @@ func runElmSession(
 			menu.DrawPoweringOff(rend.Canvas)
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()
+			if menu.themes != nil {
+				menu.themes.flushPending()
+			}
 			menu.ExecutePowerOff()
 			// Hold the GAYMBOIII OS menu frame on Linux until muOS musplash takes over
 			// with our native 640x480 dark-purple shutdown.png (zero app-list flash).

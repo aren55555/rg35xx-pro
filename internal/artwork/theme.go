@@ -1,0 +1,400 @@
+package artwork
+
+import (
+	"strings"
+
+	"github.com/aren55555/rg35xx-pro/internal/fb"
+)
+
+// ThemeID identifies one of the 4 official GAYMBOIII system colorways.
+type ThemeID string
+
+const (
+	ThemePurple  ThemeID = "purple"
+	ThemeRuby    ThemeID = "ruby"
+	ThemeTeal    ThemeID = "teal"
+	ThemeStealth ThemeID = "stealth"
+)
+
+// ThemePalette defines every color token shared across the 640x480 Silkscreen boot/shutdown/reboot
+// artwork, the GAYMBOIII Game Library Browser, the GAYMBOIII OS (M) System Menu, and the Volume HUD.
+type ThemePalette struct {
+	ID    ThemeID
+	Label string
+
+	// Boot/Shutdown/Reboot 640x480 artwork tokens.
+	BgBase         [3]float64 // base RGB of radial studio backdrop
+	BgGlow         [3]float64 // additive glow RGB at center spotlight
+	BgTopTint      [3]float64 // subtle vertical sky tint
+	MonoTop        fb.Color   // 3D isometric 'G' main faces
+	MonoLeft       fb.Color
+	MonoRight      fb.Color
+	MonoDeepTop    fb.Color // 3D isometric 'G' accent faces
+	MonoDeepLeft   fb.Color
+	MonoDeepRight  fb.Color
+	MonoSteelTop   fb.Color // 3D isometric 'G' brushed chrome faces
+	MonoSteelLeft  fb.Color
+	MonoSteelRight fb.Color
+	WordOuter      fb.Color // 2px Silkscreen wordmark outline
+	WordRim        fb.Color // top rim highlight on outline
+	WordMid        fb.Color // chrome gradient midpoint (50%)
+	WordBot        fb.Color // chrome gradient bottom (100%)
+	WordTM         fb.Color
+	SubText        fb.Color
+	TagText        fb.Color
+	ShadowTint     fb.Color
+
+	// Runtime UI tokens (Game Library Browser, GAYMBOIII OS Menu, Volume HUD).
+	DimBase         fb.Color // 5% desaturated OS backdrop base
+	DimTint         [3]int   // per-channel % luminance multiplier (e.g. 5, 3, 8)
+	HeaderBg        fb.Color
+	HeaderRule      fb.Color
+	PanelBg         fb.Color
+	PanelBorder     fb.Color
+	PanelSheen      fb.Color
+	PanelDivider    fb.Color
+	PillBg          fb.Color
+	PillBorder      fb.Color
+	PillText        fb.Color
+	RowSelBg        fb.Color
+	RowSelBorder    fb.Color
+	TextPrimary     fb.Color
+	TextSecondary   fb.Color
+	TextMuted       fb.Color
+	CardBg          fb.Color
+	CardBorder      fb.Color
+	CardRidge       fb.Color
+	CardSelBg       fb.Color
+	CardSelHalo     fb.Color
+	CardPulseLo     fb.Color
+	CardPulseHi     fb.Color
+	EmptyCardBg     fb.Color
+	EmptyCardBorder fb.Color
+	EmptyCardRidge  fb.Color
+	EmptyCardSelBg  fb.Color
+	EmptyCardSelBdr fb.Color
+	EmptyWellBg     fb.Color
+	EmptyWellBorder fb.Color
+	EmptyGlyph      fb.Color
+	EmptyGlyphSel   fb.Color
+	DockBg          fb.Color
+	DockBorder      fb.Color
+	CTABg           fb.Color
+	CTABorder       fb.Color
+	SliderLo        fb.Color
+	SliderHi        fb.Color
+	SliderEmpty     fb.Color
+	ConfirmBg       fb.Color
+	StatusBg        fb.Color
+	Swatch          fb.Color // bright swatch dot shown next to COLOR label in OS menu
+}
+
+var allThemes = []ThemePalette{
+	{
+		ID:    ThemePurple,
+		Label: "PURPLE",
+
+		BgBase:         [3]float64{12, 6, 26},
+		BgGlow:         [3]float64{36, 14, 72},
+		BgTopTint:      [3]float64{4, 0, 10},
+		MonoTop:        fb.RGB(172, 118, 255),
+		MonoLeft:       fb.RGB(104, 46, 214),
+		MonoRight:      fb.RGB(54, 18, 126),
+		MonoDeepTop:    fb.RGB(196, 146, 255),
+		MonoDeepLeft:   fb.RGB(126, 66, 232),
+		MonoDeepRight:  fb.RGB(68, 26, 150),
+		MonoSteelTop:   fb.RGB(244, 238, 255),
+		MonoSteelLeft:  fb.RGB(174, 160, 212),
+		MonoSteelRight: fb.RGB(86, 72, 130),
+		WordOuter:      fb.RGB(108, 44, 218),
+		WordRim:        fb.RGB(176, 122, 255),
+		WordMid:        fb.RGB(236, 224, 255),
+		WordBot:        fb.RGB(174, 146, 255),
+		WordTM:         fb.RGB(168, 134, 236),
+		SubText:        fb.RGB(232, 224, 252),
+		TagText:        fb.RGB(148, 122, 206),
+		ShadowTint:     fb.RGB(6, 3, 18),
+
+		DimBase:         fb.RGB(4, 2, 10),
+		DimTint:         [3]int{5, 3, 8},
+		HeaderBg:        fb.RGB(24, 13, 52),
+		HeaderRule:      fb.RGB(116, 66, 224),
+		PanelBg:         fb.RGB(16, 9, 34),
+		PanelBorder:     fb.RGB(146, 88, 248),
+		PanelSheen:      fb.Color{R: 206, G: 174, B: 255, A: 110},
+		PanelDivider:    fb.RGB(72, 42, 136),
+		PillBg:          fb.RGB(44, 22, 92),
+		PillBorder:      fb.RGB(116, 72, 206),
+		PillText:        fb.RGB(198, 174, 248),
+		RowSelBg:        fb.RGB(88, 42, 178),
+		RowSelBorder:    fb.RGB(186, 140, 255),
+		TextPrimary:     fb.RGB(248, 244, 255),
+		TextSecondary:   fb.RGB(196, 184, 228),
+		TextMuted:       fb.RGB(142, 120, 198),
+		CardBg:          fb.RGB(24, 13, 52),
+		CardBorder:      fb.RGB(72, 42, 136),
+		CardRidge:       fb.RGB(42, 24, 86),
+		CardSelBg:       fb.RGB(38, 20, 82),
+		CardSelHalo:     fb.Color{R: 152, G: 94, B: 255, A: 190},
+		CardPulseLo:     fb.RGB(178, 134, 255),
+		CardPulseHi:     fb.RGB(234, 210, 255),
+		EmptyCardBg:     fb.RGB(17, 10, 36),
+		EmptyCardBorder: fb.RGB(50, 30, 94),
+		EmptyCardRidge:  fb.RGB(30, 17, 62),
+		EmptyCardSelBg:  fb.RGB(26, 15, 56),
+		EmptyCardSelBdr: fb.RGB(124, 84, 210),
+		EmptyWellBg:     fb.RGB(12, 7, 26),
+		EmptyWellBorder: fb.RGB(44, 26, 84),
+		EmptyGlyph:      fb.RGB(76, 52, 134),
+		EmptyGlyphSel:   fb.RGB(142, 104, 224),
+		DockBg:          fb.RGB(20, 11, 44),
+		DockBorder:      fb.RGB(76, 44, 146),
+		CTABg:           fb.RGB(106, 52, 214),
+		CTABorder:       fb.RGB(218, 190, 255),
+		SliderLo:        fb.RGB(126, 66, 255),
+		SliderHi:        fb.RGB(222, 204, 255),
+		SliderEmpty:     fb.RGB(40, 24, 72),
+		ConfirmBg:       fb.RGB(78, 24, 68),
+		StatusBg:        fb.RGB(48, 22, 98),
+		Swatch:          fb.RGB(168, 108, 255),
+	},
+	{
+		ID:    ThemeRuby,
+		Label: "RUBY RED",
+
+		BgBase:         [3]float64{22, 5, 9},
+		BgGlow:         [3]float64{74, 14, 26},
+		BgTopTint:      [3]float64{8, 1, 3},
+		MonoTop:        fb.RGB(255, 116, 140),
+		MonoLeft:       fb.RGB(204, 28, 60),
+		MonoRight:      fb.RGB(116, 12, 32),
+		MonoDeepTop:    fb.RGB(255, 144, 164),
+		MonoDeepLeft:   fb.RGB(228, 46, 80),
+		MonoDeepRight:  fb.RGB(142, 18, 44),
+		MonoSteelTop:   fb.RGB(255, 242, 245),
+		MonoSteelLeft:  fb.RGB(216, 174, 184),
+		MonoSteelRight: fb.RGB(128, 78, 90),
+		WordOuter:      fb.RGB(196, 24, 58),
+		WordRim:        fb.RGB(255, 126, 150),
+		WordMid:        fb.RGB(255, 228, 234),
+		WordBot:        fb.RGB(255, 152, 174),
+		WordTM:         fb.RGB(236, 134, 156),
+		SubText:        fb.RGB(252, 230, 236),
+		TagText:        fb.RGB(206, 126, 146),
+		ShadowTint:     fb.RGB(18, 3, 7),
+
+		DimBase:         fb.RGB(10, 2, 4),
+		DimTint:         [3]int{8, 3, 4},
+		HeaderBg:        fb.RGB(46, 10, 18),
+		HeaderRule:      fb.RGB(218, 46, 80),
+		PanelBg:         fb.RGB(30, 7, 13),
+		PanelBorder:     fb.RGB(236, 66, 98),
+		PanelSheen:      fb.Color{R: 255, G: 176, B: 192, A: 110},
+		PanelDivider:    fb.RGB(128, 28, 48),
+		PillBg:          fb.RGB(84, 16, 32),
+		PillBorder:      fb.RGB(198, 52, 82),
+		PillText:        fb.RGB(255, 186, 200),
+		RowSelBg:        fb.RGB(164, 24, 52),
+		RowSelBorder:    fb.RGB(255, 138, 162),
+		TextPrimary:     fb.RGB(255, 244, 246),
+		TextSecondary:   fb.RGB(234, 194, 202),
+		TextMuted:       fb.RGB(190, 120, 136),
+		CardBg:          fb.RGB(44, 10, 18),
+		CardBorder:      fb.RGB(126, 28, 48),
+		CardRidge:       fb.RGB(78, 18, 32),
+		CardSelBg:       fb.RGB(74, 16, 30),
+		CardSelHalo:     fb.Color{R: 248, G: 68, B: 102, A: 190},
+		CardPulseLo:     fb.RGB(246, 118, 144),
+		CardPulseHi:     fb.RGB(255, 208, 218),
+		EmptyCardBg:     fb.RGB(30, 8, 14),
+		EmptyCardBorder: fb.RGB(86, 22, 36),
+		EmptyCardRidge:  fb.RGB(54, 14, 24),
+		EmptyCardSelBg:  fb.RGB(48, 12, 22),
+		EmptyCardSelBdr: fb.RGB(196, 64, 92),
+		EmptyWellBg:     fb.RGB(20, 5, 9),
+		EmptyWellBorder: fb.RGB(74, 18, 30),
+		EmptyGlyph:      fb.RGB(126, 46, 64),
+		EmptyGlyphSel:   fb.RGB(218, 92, 118),
+		DockBg:          fb.RGB(36, 8, 15),
+		DockBorder:      fb.RGB(134, 32, 54),
+		CTABg:           fb.RGB(198, 30, 62),
+		CTABorder:       fb.RGB(255, 188, 202),
+		SliderLo:        fb.RGB(224, 42, 76),
+		SliderHi:        fb.RGB(255, 198, 210),
+		SliderEmpty:     fb.RGB(64, 18, 28),
+		ConfirmBg:       fb.RGB(112, 18, 42),
+		StatusBg:        fb.RGB(88, 18, 34),
+		Swatch:          fb.RGB(248, 66, 98),
+	},
+	{
+		ID:    ThemeTeal,
+		Label: "TEAL",
+
+		BgBase:         [3]float64{4, 20, 24},
+		BgGlow:         [3]float64{10, 68, 76},
+		BgTopTint:      [3]float64{1, 8, 10},
+		MonoTop:        fb.RGB(112, 236, 238),
+		MonoLeft:       fb.RGB(20, 162, 172),
+		MonoRight:      fb.RGB(8, 86, 96),
+		MonoDeepTop:    fb.RGB(146, 246, 244),
+		MonoDeepLeft:   fb.RGB(38, 188, 196),
+		MonoDeepRight:  fb.RGB(14, 108, 118),
+		MonoSteelTop:   fb.RGB(238, 255, 254),
+		MonoSteelLeft:  fb.RGB(164, 216, 216),
+		MonoSteelRight: fb.RGB(72, 124, 128),
+		WordOuter:      fb.RGB(16, 148, 158),
+		WordRim:        fb.RGB(118, 238, 240),
+		WordMid:        fb.RGB(224, 252, 252),
+		WordBot:        fb.RGB(142, 234, 238),
+		WordTM:         fb.RGB(122, 218, 222),
+		SubText:        fb.RGB(226, 250, 250),
+		TagText:        fb.RGB(116, 192, 198),
+		ShadowTint:     fb.RGB(2, 14, 16),
+
+		DimBase:         fb.RGB(2, 9, 11),
+		DimTint:         [3]int{3, 7, 8},
+		HeaderBg:        fb.RGB(8, 38, 44),
+		HeaderRule:      fb.RGB(36, 192, 202),
+		PanelBg:         fb.RGB(6, 26, 30),
+		PanelBorder:     fb.RGB(52, 212, 220),
+		PanelSheen:      fb.Color{R: 168, G: 248, B: 248, A: 110},
+		PanelDivider:    fb.RGB(22, 106, 114),
+		PillBg:          fb.RGB(14, 68, 76),
+		PillBorder:      fb.RGB(44, 178, 188),
+		PillText:        fb.RGB(172, 246, 246),
+		RowSelBg:        fb.RGB(18, 128, 138),
+		RowSelBorder:    fb.RGB(128, 244, 244),
+		TextPrimary:     fb.RGB(240, 255, 255),
+		TextSecondary:   fb.RGB(184, 226, 228),
+		TextMuted:       fb.RGB(110, 174, 180),
+		CardBg:          fb.RGB(9, 36, 42),
+		CardBorder:      fb.RGB(26, 108, 116),
+		CardRidge:       fb.RGB(16, 66, 74),
+		CardSelBg:       fb.RGB(14, 62, 70),
+		CardSelHalo:     fb.Color{R: 58, G: 224, B: 230, A: 190},
+		CardPulseLo:     fb.RGB(106, 228, 232),
+		CardPulseHi:     fb.RGB(204, 255, 255),
+		EmptyCardBg:     fb.RGB(7, 25, 30),
+		EmptyCardBorder: fb.RGB(20, 74, 82),
+		EmptyCardRidge:  fb.RGB(12, 46, 52),
+		EmptyCardSelBg:  fb.RGB(12, 42, 48),
+		EmptyCardSelBdr: fb.RGB(54, 178, 188),
+		EmptyWellBg:     fb.RGB(4, 17, 20),
+		EmptyWellBorder: fb.RGB(18, 64, 72),
+		EmptyGlyph:      fb.RGB(38, 108, 116),
+		EmptyGlyphSel:   fb.RGB(84, 204, 212),
+		DockBg:          fb.RGB(7, 30, 36),
+		DockBorder:      fb.RGB(28, 114, 124),
+		CTABg:           fb.RGB(18, 152, 162),
+		CTABorder:       fb.RGB(174, 250, 250),
+		SliderLo:        fb.RGB(24, 184, 194),
+		SliderHi:        fb.RGB(186, 252, 252),
+		SliderEmpty:     fb.RGB(16, 54, 60),
+		ConfirmBg:       fb.RGB(62, 28, 56),
+		StatusBg:        fb.RGB(14, 74, 82),
+		Swatch:          fb.RGB(44, 214, 222),
+	},
+	{
+		ID:    ThemeStealth,
+		Label: "STEALTH BLACK",
+
+		BgBase:         [3]float64{7, 7, 9},
+		BgGlow:         [3]float64{28, 30, 36},
+		BgTopTint:      [3]float64{4, 4, 5},
+		MonoTop:        fb.RGB(198, 202, 212),
+		MonoLeft:       fb.RGB(94, 98, 108),
+		MonoRight:      fb.RGB(40, 42, 48),
+		MonoDeepTop:    fb.RGB(220, 224, 232),
+		MonoDeepLeft:   fb.RGB(120, 124, 134),
+		MonoDeepRight:  fb.RGB(56, 58, 66),
+		MonoSteelTop:   fb.RGB(250, 250, 254),
+		MonoSteelLeft:  fb.RGB(182, 186, 196),
+		MonoSteelRight: fb.RGB(84, 88, 96),
+		WordOuter:      fb.RGB(82, 86, 96),
+		WordRim:        fb.RGB(188, 192, 202),
+		WordMid:        fb.RGB(236, 238, 244),
+		WordBot:        fb.RGB(170, 174, 186),
+		WordTM:         fb.RGB(164, 168, 180),
+		SubText:        fb.RGB(232, 234, 240),
+		TagText:        fb.RGB(138, 142, 154),
+		ShadowTint:     fb.RGB(3, 3, 4),
+
+		DimBase:         fb.RGB(4, 4, 5),
+		DimTint:         [3]int{5, 5, 5},
+		HeaderBg:        fb.RGB(16, 17, 20),
+		HeaderRule:      fb.RGB(118, 122, 134),
+		PanelBg:         fb.RGB(12, 13, 16),
+		PanelBorder:     fb.RGB(152, 156, 168),
+		PanelSheen:      fb.Color{R: 224, G: 228, B: 236, A: 100},
+		PanelDivider:    fb.RGB(62, 65, 74),
+		PillBg:          fb.RGB(30, 32, 38),
+		PillBorder:      fb.RGB(110, 114, 126),
+		PillText:        fb.RGB(210, 214, 224),
+		RowSelBg:        fb.RGB(66, 70, 80),
+		RowSelBorder:    fb.RGB(214, 218, 228),
+		TextPrimary:     fb.RGB(248, 249, 252),
+		TextSecondary:   fb.RGB(196, 200, 210),
+		TextMuted:       fb.RGB(128, 132, 144),
+		CardBg:          fb.RGB(18, 19, 23),
+		CardBorder:      fb.RGB(64, 67, 76),
+		CardRidge:       fb.RGB(36, 38, 44),
+		CardSelBg:       fb.RGB(32, 34, 40),
+		CardSelHalo:     fb.Color{R: 186, G: 192, B: 206, A: 180},
+		CardPulseLo:     fb.RGB(174, 178, 190),
+		CardPulseHi:     fb.RGB(244, 246, 252),
+		EmptyCardBg:     fb.RGB(13, 14, 17),
+		EmptyCardBorder: fb.RGB(44, 46, 54),
+		EmptyCardRidge:  fb.RGB(26, 28, 33),
+		EmptyCardSelBg:  fb.RGB(24, 26, 31),
+		EmptyCardSelBdr: fb.RGB(124, 128, 140),
+		EmptyWellBg:     fb.RGB(9, 10, 12),
+		EmptyWellBorder: fb.RGB(38, 40, 46),
+		EmptyGlyph:      fb.RGB(68, 71, 80),
+		EmptyGlyphSel:   fb.RGB(154, 158, 170),
+		DockBg:          fb.RGB(15, 16, 19),
+		DockBorder:      fb.RGB(66, 70, 80),
+		CTABg:           fb.RGB(78, 82, 94),
+		CTABorder:       fb.RGB(228, 232, 240),
+		SliderLo:        fb.RGB(122, 126, 138),
+		SliderHi:        fb.RGB(238, 240, 246),
+		SliderEmpty:     fb.RGB(34, 36, 42),
+		ConfirmBg:       fb.RGB(72, 24, 34),
+		StatusBg:        fb.RGB(38, 40, 48),
+		Swatch:          fb.RGB(184, 188, 198),
+	},
+}
+
+// AllThemes returns the 4 official GAYMBOIII system colorways in menu order.
+func AllThemes() []ThemePalette {
+	out := make([]ThemePalette, len(allThemes))
+	copy(out, allThemes)
+	return out
+}
+
+// ThemeByID returns the matching ThemePalette, defaulting to ThemePurple.
+func ThemeByID(id ThemeID) ThemePalette {
+	norm := ThemeID(strings.ToLower(strings.TrimSpace(string(id))))
+	for _, t := range allThemes {
+		if t.ID == norm {
+			return t
+		}
+	}
+	return allThemes[0]
+}
+
+// StepTheme cycles forward (+1) or backward (-1) through the 4 official themes.
+func StepTheme(cur ThemeID, delta int) ThemePalette {
+	idx := 0
+	for i, t := range allThemes {
+		if t.ID == cur {
+			idx = i
+			break
+		}
+	}
+	n := len(allThemes)
+	next := (idx + delta) % n
+	if next < 0 {
+		next += n
+	}
+	return allThemes[next]
+}

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aren55555/rg35xx-pro/internal/artwork"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
 	"github.com/aren55555/rg35xx-pro/internal/simproto"
@@ -36,6 +37,7 @@ type volumeSample struct {
 // dark-purple & brushed-chrome volume pill whenever the user adjusts volume.
 type volumeHUD struct {
 	hwProv    hwStateProvider
+	themes    *themeStore
 	volPath   string
 	alsaPath  string
 	maxPath   string
@@ -55,6 +57,17 @@ type volumeHUD struct {
 	stopCh chan struct{}
 	doneCh chan struct{}
 	once   sync.Once
+}
+
+func (h *volumeHUD) SetThemeStore(ts *themeStore) {
+	h.themes = ts
+}
+
+func (h *volumeHUD) palette() artwork.ThemePalette {
+	if h != nil && h.themes != nil {
+		return h.themes.Palette()
+	}
+	return artwork.ThemeByID(artwork.ThemePurple)
 }
 
 func newVolumeHUD(host runtimeHost) *volumeHUD {
@@ -368,15 +381,17 @@ func (h *volumeHUD) Draw(c *fb.Canvas, now time.Time) {
 	)
 	pillX := (c.Width - pillW) / 2
 
-	// Translucent dark-purple pill backdrop + royal-purple border + subtle top sheen.
-	c.FillRect(pillX+1, pillY+1, pillW-2, pillH-2, fb.Color{R: 15, G: 8, B: 32, A: 220})
-	c.DrawRect(pillX, pillY, pillW, pillH, fb.RGB(142, 86, 246))
-	c.FillRect(pillX+2, pillY+1, pillW-4, 1, fb.Color{R: 186, G: 146, B: 255, A: 90})
+	pal := h.palette()
+
+	// Translucent themed pill backdrop + border + subtle top sheen.
+	c.FillRect(pillX+1, pillY+1, pillW-2, pillH-2, fb.Color{R: pal.PanelBg.R, G: pal.PanelBg.G, B: pal.PanelBg.B, A: 224})
+	c.DrawRect(pillX, pillY, pillW, pillH, pal.PanelBorder)
+	c.FillRect(pillX+2, pillY+1, pillW-4, 1, pal.PanelSheen)
 
 	// Speaker icon (left side).
-	drawSpeakerIcon(c, pillX+6, pillY+5, muted || pct == 0, pct)
+	drawSpeakerIcon(c, pillX+6, pillY+5, muted || pct == 0, pct, pal)
 
-	// 10-segment glowing royal-purple -> lavender-chrome volume meter.
+	// 10-segment glowing themed volume meter.
 	const (
 		segs    = 10
 		segW    = 7
@@ -397,26 +412,26 @@ func (h *volumeHUD) Draw(c *fb.Canvas, now time.Time) {
 		sy := pillY + barTopY
 		if i < litSegs {
 			t := float64(i) / float64(segs-1)
-			r := uint8(math.Round(126 + t*96))
-			g := uint8(math.Round(66 + t*138))
-			b := uint8(255)
+			r := splashLerpU8(pal.SliderLo.R, pal.SliderHi.R, t)
+			g := splashLerpU8(pal.SliderLo.G, pal.SliderHi.G, t)
+			b := splashLerpU8(pal.SliderLo.B, pal.SliderHi.B, t)
 			c.FillRect(sx, sy, segW, segH, fb.RGB(r, g, b))
-			c.FillRect(sx, sy, segW, 2, fb.RGB(uint8(min(255, int(r)+35)), uint8(min(255, int(g)+35)), 255))
+			c.FillRect(sx, sy, segW, 2, fb.RGB(uint8(min(255, int(r)+35)), uint8(min(255, int(g)+35)), uint8(min(255, int(b)+35))))
 		} else {
-			c.FillRect(sx, sy, segW, segH, fb.RGB(38, 24, 66))
+			c.FillRect(sx, sy, segW, segH, pal.SliderEmpty)
 		}
 	}
 
 	// Crisp right-side status text: MUTE, MAX, or XX%.
 	var label string
-	labelCol := fb.RGB(234, 224, 252)
+	labelCol := pal.TextPrimary
 	switch {
 	case muted || pct == 0:
 		label = "MUTE"
 		labelCol = fb.RGB(255, 132, 172)
 	case pct >= 100:
 		label = "MAX"
-		labelCol = fb.RGB(246, 238, 255)
+		labelCol = pal.TextPrimary
 	default:
 		label = fmt.Sprintf("%d%%", pct)
 	}
@@ -425,8 +440,8 @@ func (h *volumeHUD) Draw(c *fb.Canvas, now time.Time) {
 	c.DrawText(labelX, pillY+7, label, labelCol, 1)
 }
 
-func drawSpeakerIcon(c *fb.Canvas, x, y int, muted bool, pct int) {
-	bodyCol := fb.RGB(232, 222, 252)
+func drawSpeakerIcon(c *fb.Canvas, x, y int, muted bool, pct int, pal artwork.ThemePalette) {
+	bodyCol := pal.TextPrimary
 	// Speaker box + flared cone.
 	c.FillRect(x, y+3, 2, 4, bodyCol)
 	c.FillRect(x+2, y+2, 1, 6, bodyCol)
@@ -440,7 +455,7 @@ func drawSpeakerIcon(c *fb.Canvas, x, y int, muted bool, pct int) {
 		return
 	}
 
-	waveCol := fb.RGB(178, 132, 255)
+	waveCol := pal.Swatch
 	if pct >= 1 {
 		c.FillRect(x+7, y+3, 1, 4, waveCol)
 	}
@@ -448,6 +463,6 @@ func drawSpeakerIcon(c *fb.Canvas, x, y int, muted bool, pct int) {
 		c.FillRect(x+9, y+2, 1, 6, waveCol)
 	}
 	if pct >= 85 {
-		c.FillRect(x+11, y+1, 1, 8, fb.RGB(232, 218, 255))
+		c.FillRect(x+11, y+1, 1, 8, pal.TextPrimary)
 	}
 }

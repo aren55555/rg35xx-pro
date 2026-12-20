@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aren55555/rg35xx-pro/internal/artwork"
 	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
@@ -254,25 +255,26 @@ func (l *libraryUI) keepVisible() {
 	}
 }
 
-// Draw renders the dark-purple GAYMBOIII Game Library Browser onto the 384x240 framebuffer.
+// Draw renders the GAYMBOIII Game Library Browser in the active colorway onto the 384x240 framebuffer.
 func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 	if c == nil {
 		return
 	}
 	l.tick++
 	c.Alpha = 255
+	pal := menu.palette()
 
-	// 1. Deep obsidian-violet studio backdrop matching bootlogo.bmp & shutdown.png.
-	drawLibraryBackdrop(c)
+	// 1. Deep studio backdrop matching bootlogo.bmp & shutdown.png in the active colorway.
+	drawLibraryBackdrop(c, pal)
 
-	// 2. Top console header band with mini 3D purple G emblem + GAYMBOIII + live Battery badge.
-	c.FillRect(0, 0, c.Width, 25, fb.RGB(22, 12, 48))
-	c.FillRect(0, 25, c.Width, 1, fb.RGB(116, 66, 224))
-	drawMiniEmblemG(c, 10, 6)
-	c.DrawText(27, 9, "GAYMBOIII", fb.RGB(242, 234, 255), 1)
-	c.FillRect(87, 7, 49, 11, fb.RGB(44, 22, 92))
-	c.DrawRect(87, 7, 49, 11, fb.RGB(116, 72, 206))
-	c.DrawText(91, 9, "LIBRARY", fb.RGB(198, 174, 248), 1)
+	// 2. Top console header band with mini 3D G emblem + GAYMBOIII + live Battery badge.
+	c.FillRect(0, 0, c.Width, 25, pal.HeaderBg)
+	c.FillRect(0, 25, c.Width, 1, pal.HeaderRule)
+	drawMiniEmblemG(c, 10, 6, pal)
+	c.DrawText(27, 9, "GAYMBOIII", pal.TextPrimary, 1)
+	c.FillRect(87, 7, 49, 11, pal.PillBg)
+	c.DrawRect(87, 7, 49, 11, pal.PillBorder)
+	c.DrawText(91, 9, "LIBRARY", pal.PillText, 1)
 
 	if menu != nil && menu.batteryPct >= 0 {
 		menu.drawBatteryBadge(c, c.Width-10, 8)
@@ -288,14 +290,14 @@ func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 	)
 
 	// Subtle shelf rail behind the cartridges.
-	c.FillRect(12, baseY+cardH-12, c.Width-24, 2, fb.RGB(42, 22, 84))
+	c.FillRect(12, baseY+cardH-12, c.Width-24, 2, pal.CardRidge)
 
 	// Scroll chevron hints if > 3 slots exist.
 	if l.scrollOffset > 0 {
-		c.DrawText(5, baseY+cardH/2-4, "<", fb.RGB(186, 148, 255), 1)
+		c.DrawText(5, baseY+cardH/2-4, "<", pal.PillText, 1)
 	}
 	if l.scrollOffset+minLibraryShelfSlots < len(l.entries) {
-		c.DrawText(c.Width-11, baseY+cardH/2-4, ">", fb.RGB(186, 148, 255), 1)
+		c.DrawText(c.Width-11, baseY+cardH/2-4, ">", pal.PillText, 1)
 	}
 
 	pulse := 0.5 + 0.5*math.Sin(float64(l.tick)*0.11)
@@ -312,48 +314,48 @@ func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 		if selected {
 			cy -= 5
 		}
-		drawCartridgeCard(c, cx, cy, cardW, cardH, ent, selected, pulse)
+		drawCartridgeCard(c, cx, cy, cardW, cardH, ent, selected, pulse, pal)
 	}
 
-	// 4. Selected-slot action dock (y=178..208).
+	// 4. Selected-slot action dock (y=177..207).
 	const dockX, dockY, dockW, dockH = 18, 177, 348, 30
-	c.FillRect(dockX, dockY, dockW, dockH, fb.RGB(20, 11, 44))
-	c.DrawRect(dockX, dockY, dockW, dockH, fb.RGB(76, 44, 146))
+	c.FillRect(dockX, dockY, dockW, dockH, pal.DockBg)
+	c.DrawRect(dockX, dockY, dockW, dockH, pal.DockBorder)
 
 	if len(l.entries) > 0 {
 		sel := l.entries[l.selected]
 		if now.Before(l.toastUntil) && l.toastText != "" {
 			tw := len(l.toastText)*6 - 1
-			c.DrawText(dockX+(dockW-tw)/2, dockY+11, l.toastText, fb.RGB(236, 184, 255), 1)
+			c.DrawText(dockX+(dockW-tw)/2, dockY+11, l.toastText, pal.PillText, 1)
 		} else if sel.ComingSoon {
-			c.DrawText(dockX+12, dockY+11, "EMPTY CARTRIDGE SLOT", fb.RGB(144, 124, 192), 1)
+			c.DrawText(dockX+12, dockY+11, "EMPTY CARTRIDGE SLOT", pal.TextMuted, 1)
 			badge := "COMING SOON"
 			bw := len(badge)*6 - 1
-			c.DrawText(dockX+dockW-12-bw, dockY+11, badge, fb.RGB(116, 94, 168), 1)
+			c.DrawText(dockX+dockW-12-bw, dockY+11, badge, pal.EmptyGlyphSel, 1)
 		} else {
 			titleUp := strings.ToUpper(sel.Title)
-			c.DrawText(dockX+12, dockY+11, titleUp, fb.RGB(248, 244, 255), 1)
+			c.DrawText(dockX+12, dockY+11, titleUp, pal.TextPrimary, 1)
 
 			// Glowing [A] PLAY CTA button pill.
 			const pillW, pillH = 74, 18
 			px := dockX + dockW - pillW - 8
 			py := dockY + (dockH-pillH)/2
-			c.FillRect(px, py, pillW, pillH, fb.RGB(106, 52, 214))
-			c.DrawRect(px, py, pillW, pillH, fb.RGB(218, 190, 255))
+			c.FillRect(px, py, pillW, pillH, pal.CTABg)
+			c.DrawRect(px, py, pillW, pillH, pal.CTABorder)
 			cta := "[A] PLAY"
 			cw := len(cta)*6 - 1
-			c.DrawText(px+(pillW-cw)/2, py+5, cta, fb.RGB(255, 252, 255), 1)
+			c.DrawText(px+(pillW-cw)/2, py+5, cta, pal.TextPrimary, 1)
 		}
 	}
 
-	// 5. Footer controls hint bar (y=215..240).
-	c.FillRect(0, 216, c.Width, 1, fb.RGB(44, 24, 88))
+	// 5. Footer controls hint bar (y=216..240).
+	c.FillRect(0, 216, c.Width, 1, pal.CardRidge)
 	hint := "[< >] BROWSE   [A] PLAY   [M] OS MENU"
 	hw := len(hint)*6 - 1
-	c.DrawText((c.Width-hw)/2, 224, hint, fb.RGB(142, 120, 198), 1)
+	c.DrawText((c.Width-hw)/2, 224, hint, pal.TextMuted, 1)
 }
 
-func drawLibraryBackdrop(c *fb.Canvas) {
+func drawLibraryBackdrop(c *fb.Canvas, pal artwork.ThemePalette) {
 	const cx, cy = 192.0, 112.0
 	for y := 0; y < c.Height; y++ {
 		vy := float64(y) / float64(max(c.Height-1, 1))
@@ -369,9 +371,9 @@ func drawLibraryBackdrop(c *fb.Canvas) {
 			}
 			glow *= glow
 
-			r := splashLerpU8(10, 34, glow) + uint8((1.0-vy)*2.0)
-			g := splashLerpU8(5, 16, glow)
-			b := splashLerpU8(22, 74, glow) + uint8((1.0-vy)*6.0)
+			r := splashLerpU8(uint8(pal.BgBase[0]), uint8(min(255, int(pal.BgBase[0]+pal.BgGlow[0]*0.72))), glow) + uint8((1.0-vy)*pal.BgTopTint[0]*0.5)
+			g := splashLerpU8(uint8(pal.BgBase[1]), uint8(min(255, int(pal.BgBase[1]+pal.BgGlow[1]*0.72))), glow) + uint8((1.0-vy)*pal.BgTopTint[1]*0.5)
+			b := splashLerpU8(uint8(pal.BgBase[2]), uint8(min(255, int(pal.BgBase[2]+pal.BgGlow[2]*0.72))), glow) + uint8((1.0-vy)*pal.BgTopTint[2]*0.5)
 			idx := rowOff + x*4
 			c.Pix[idx] = r
 			c.Pix[idx+1] = g
@@ -381,47 +383,47 @@ func drawLibraryBackdrop(c *fb.Canvas) {
 	}
 }
 
-func drawMiniEmblemG(c *fb.Canvas, x, y int) {
-	// Crisp 12x12 mini dark-purple & chrome 'G' icon matching the 3D boot monolith.
-	c.FillRect(x, y, 12, 12, fb.RGB(44, 20, 96))
-	c.DrawRect(x, y, 12, 12, fb.RGB(162, 112, 255))
-	c.FillRect(x+2, y+2, 8, 2, fb.RGB(218, 186, 255)) // top bar
-	c.FillRect(x+2, y+2, 2, 8, fb.RGB(168, 118, 255)) // left spine
-	c.FillRect(x+2, y+8, 8, 2, fb.RGB(142, 84, 240))  // bottom bar
-	c.FillRect(x+8, y+5, 2, 5, fb.RGB(238, 232, 255)) // chrome right hook
-	c.FillRect(x+6, y+5, 4, 2, fb.RGB(238, 232, 255)) // chrome crossbar
+func drawMiniEmblemG(c *fb.Canvas, x, y int, pal artwork.ThemePalette) {
+	// Crisp 12x12 mini colorway & chrome 'G' icon matching the 3D boot monolith.
+	c.FillRect(x, y, 12, 12, pal.PillBg)
+	c.DrawRect(x, y, 12, 12, pal.MonoTop)
+	c.FillRect(x+2, y+2, 8, 2, pal.WordRim)      // top bar
+	c.FillRect(x+2, y+2, 2, 8, pal.MonoTop)      // left spine
+	c.FillRect(x+2, y+8, 8, 2, pal.MonoDeepLeft) // bottom bar
+	c.FillRect(x+8, y+5, 2, 5, pal.MonoSteelTop) // chrome right hook
+	c.FillRect(x+6, y+5, 4, 2, pal.MonoSteelTop) // chrome crossbar
 }
 
-func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected bool, pulse float64) {
+func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected bool, pulse float64, pal artwork.ThemePalette) {
 	// Drop shadow underneath the cartridge.
 	shadowOff := 3
 	if selected {
 		shadowOff = 6
 	}
-	c.FillRect(x+4, y+shadowOff, w, h, fb.Color{R: 4, G: 2, B: 10, A: 175})
+	c.FillRect(x+4, y+shadowOff, w, h, fb.Color{R: 3, G: 2, B: 6, A: 175})
 
 	// Cartridge shell colors.
-	shellBg := fb.RGB(24, 13, 52)
-	shellBorder := fb.RGB(72, 42, 136)
-	ridgeCol := fb.RGB(42, 24, 86)
+	shellBg := pal.CardBg
+	shellBorder := pal.CardBorder
+	ridgeCol := pal.CardRidge
 	if ent.ComingSoon {
-		shellBg = fb.RGB(17, 10, 36)
-		shellBorder = fb.RGB(50, 30, 94)
-		ridgeCol = fb.RGB(30, 17, 62)
+		shellBg = pal.EmptyCardBg
+		shellBorder = pal.EmptyCardBorder
+		ridgeCol = pal.EmptyCardRidge
 	}
 	if selected {
 		if ent.ComingSoon {
-			shellBg = fb.RGB(26, 15, 56)
-			shellBorder = fb.RGB(124, 84, 210)
+			shellBg = pal.EmptyCardSelBg
+			shellBorder = pal.EmptyCardSelBdr
 		} else {
-			shellBg = fb.RGB(38, 20, 82)
+			shellBg = pal.CardSelBg
 			shellBorder = fb.RGB(
-				splashLerpU8(178, 234, pulse),
-				splashLerpU8(134, 210, pulse),
-				255,
+				splashLerpU8(pal.CardPulseLo.R, pal.CardPulseHi.R, pulse),
+				splashLerpU8(pal.CardPulseLo.G, pal.CardPulseHi.G, pulse),
+				splashLerpU8(pal.CardPulseLo.B, pal.CardPulseHi.B, pulse),
 			)
-			// Outer royal-purple glow halo around selected playable cartridge.
-			c.DrawRect(x-1, y-1, w+2, h+2, fb.Color{R: 152, G: 94, B: 255, A: 190})
+			// Outer colorway glow halo around selected playable cartridge.
+			c.DrawRect(x-1, y-1, w+2, h+2, pal.CardSelHalo)
 		}
 	}
 
@@ -439,20 +441,20 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 	artX := x + (w-artW)/2
 	artY := y + 16
 	if ent.ComingSoon {
-		c.FillRect(artX, artY, artW, artH, fb.RGB(12, 7, 26))
-		c.DrawRect(artX, artY, artW, artH, fb.RGB(44, 26, 84))
+		c.FillRect(artX, artY, artW, artH, pal.EmptyWellBg)
+		c.DrawRect(artX, artY, artW, artH, pal.EmptyWellBorder)
 		// Subtle centered mystery cartridge emblem.
-		qCol := fb.RGB(76, 52, 134)
+		qCol := pal.EmptyGlyph
 		if selected {
-			qCol = fb.RGB(142, 104, 224)
+			qCol = pal.EmptyGlyphSel
 		}
 		qW := (1*6 - 1) * 3
 		c.DrawText(artX+(artW-qW)/2, artY+22, "?", qCol, 3)
 	} else if ent.Cover != nil {
 		blitCanvas(c, ent.Cover, artX, artY)
-		border := fb.RGB(92, 58, 168)
+		border := pal.CardBorder
 		if selected {
-			border = fb.RGB(214, 186, 255)
+			border = pal.CTABorder
 		}
 		c.DrawRect(artX-1, artY-1, artW+2, artH+2, border)
 	}
@@ -463,23 +465,23 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 		label = label[:15]
 	}
 	lw := len(label)*6 - 1
-	labelCol := fb.RGB(178, 162, 218)
+	labelCol := pal.TextSecondary
 	if ent.ComingSoon {
-		labelCol = fb.RGB(96, 78, 146)
+		labelCol = pal.EmptyGlyph
 		if selected {
-			labelCol = fb.RGB(154, 128, 218)
+			labelCol = pal.TextMuted
 		}
 	} else if selected {
-		labelCol = fb.RGB(255, 252, 255)
+		labelCol = pal.TextPrimary
 	}
 	c.DrawText(x+(w-lw)/2, y+96, label, labelCol, 1)
 
 	// Sub-tag pill at the bottom of the cartridge.
 	sub := "CARTRIDGE"
-	subCol := fb.RGB(118, 94, 178)
+	subCol := pal.TextMuted
 	if ent.ComingSoon {
 		sub = "LOCKED SLOT"
-		subCol = fb.RGB(74, 58, 118)
+		subCol = pal.EmptyGlyph
 	} else if selected {
 		sub = "READY"
 		subCol = fb.RGB(156, 236, 188)
@@ -491,9 +493,9 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 	if selected {
 		midX := x + w/2
 		py := y + h + 4
-		col := fb.RGB(186, 144, 255)
+		col := pal.RowSelBorder
 		if ent.ComingSoon {
-			col = fb.RGB(112, 80, 184)
+			col = pal.EmptyCardSelBdr
 		}
 		c.FillRect(midX-1, py, 3, 1, col)
 		c.FillRect(midX-3, py+1, 7, 1, col)

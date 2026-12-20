@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aren55555/rg35xx-pro/internal/artwork"
 	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
@@ -34,6 +35,7 @@ const (
 	menuResume sysMenuItem = iota
 	menuRestart
 	menuLibrary
+	menuColor
 	menuVolume
 	menuBrightness
 	menuSleep
@@ -44,6 +46,7 @@ type sysMenu struct {
 	hwProv  hwStateProvider
 	volHUD  *volumeHUD
 	uiSynth *audio.Synth
+	themes  *themeStore
 
 	hasLibrary bool // true when launched from GAYMBOIII Library (shows BACK TO LIBRARY in-game)
 	inLibrary  bool // true when opened directly on the Game Library Browser screen
@@ -62,8 +65,9 @@ type sysMenu struct {
 
 	open           bool
 	selected       sysMenuItem
-	confirming     sysMenuItem // 0 = not confirming; otherwise menuRestart or menuPowerOff
+	confirming     sysMenuItem // 0 = not confirming; otherwise menuRestart, menuLibrary, or menuPowerOff
 	statusFooter   string      // optional one-shot footer banner (e.g. "SHUTTING DOWN...")
+	rawBackdrop    []byte
 	pausedBackdrop []byte
 
 	// Cached hardware state refreshed when menu opens or adjusted.
@@ -179,6 +183,17 @@ func (m *sysMenu) SetUISynth(s *audio.Synth) {
 	m.uiSynth = s
 }
 
+func (m *sysMenu) SetThemeStore(ts *themeStore) {
+	m.themes = ts
+}
+
+func (m *sysMenu) palette() artwork.ThemePalette {
+	if m != nil && m.themes != nil {
+		return m.themes.Palette()
+	}
+	return artwork.ThemeByID(artwork.ThemePurple)
+}
+
 func (m *sysMenu) SetLibraryMode(hasLibrary, inLibrary bool) {
 	m.hasLibrary = hasLibrary
 	m.inLibrary = inLibrary
@@ -192,7 +207,7 @@ func (m *sysMenu) playUI(cue string) {
 
 func (m *sysMenu) visibleItems() []sysMenuItem {
 	if m.inLibrary {
-		return []sysMenuItem{menuResume, menuVolume, menuBrightness, menuSleep, menuPowerOff}
+		return []sysMenuItem{menuResume, menuColor, menuVolume, menuBrightness, menuSleep, menuPowerOff}
 	}
 	if m.hasLibrary {
 		return []sysMenuItem{menuResume, menuRestart, menuLibrary, menuVolume, menuBrightness, menuSleep, menuPowerOff}
@@ -302,6 +317,13 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 			delta = -1
 		}
 		switch m.selected {
+		case menuColor:
+			if m.themes != nil {
+				m.themes.Step(delta)
+				m.rebakeBackdrop()
+			}
+			m.lastNavAt = now
+			m.playUI("ui_tick")
 		case menuVolume:
 			m.adjustVolume(delta * 5)
 			m.lastNavAt = now
@@ -318,6 +340,12 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 		case menuResume:
 			m.close()
 			m.playUI("ui_back")
+		case menuColor:
+			if m.themes != nil {
+				m.themes.Step(1)
+				m.rebakeBackdrop()
+			}
+			m.playUI("ui_tick")
 		case menuRestart:
 			m.confirming = menuRestart
 			m.playUI("ui_move")
@@ -380,20 +408,34 @@ func (m *sysMenu) openWithBackdrop(framePix []byte) {
 	m.selected = menuResume
 	m.confirming = 0
 	if len(framePix) > 0 {
-		if len(m.pausedBackdrop) != len(framePix) {
-			m.pausedBackdrop = make([]byte, len(framePix))
+		if len(m.rawBackdrop) != len(framePix) {
+			m.rawBackdrop = make([]byte, len(framePix))
 		}
-		// Pre-bake a desaturated, near-black obsidian-violet dim (~5% monochrome ghost)
-		// so the paused game recedes deeply and the GAYMBOIII OS menu commands the screen.
-		for i := 0; i+3 < len(framePix); i += 4 {
-			lum := (uint32(framePix[i])*77 + uint32(framePix[i+1])*150 + uint32(framePix[i+2])*29) >> 8
-			m.pausedBackdrop[i] = uint8(4 + (lum*5)/100)
-			m.pausedBackdrop[i+1] = uint8(2 + (lum*3)/100)
-			m.pausedBackdrop[i+2] = uint8(10 + (lum*8)/100)
-			m.pausedBackdrop[i+3] = 255
-		}
+		copy(m.rawBackdrop, framePix)
+		m.rebakeBackdrop()
 	}
 	m.refreshHardwareStatus()
+}
+
+func (m *sysMenu) rebakeBackdrop() {
+	if len(m.rawBackdrop) == 0 {
+		return
+	}
+	if len(m.pausedBackdrop) != len(m.rawBackdrop) {
+		m.pausedBackdrop = make([]byte, len(m.rawBackdrop))
+	}
+	pal := m.palette()
+	// Pre-bake a desaturated, near-black ~5% monochrome ghost tinted by the active colorway
+	// so the paused game/library recedes deeply and the GAYMBOIII OS menu commands the screen.
+	baseR, baseG, baseB := uint32(pal.DimBase.R), uint32(pal.DimBase.G), uint32(pal.DimBase.B)
+	tR, tG, tB := uint32(pal.DimTint[0]), uint32(pal.DimTint[1]), uint32(pal.DimTint[2])
+	for i := 0; i+3 < len(m.rawBackdrop); i += 4 {
+		lum := (uint32(m.rawBackdrop[i])*77 + uint32(m.rawBackdrop[i+1])*150 + uint32(m.rawBackdrop[i+2])*29) >> 8
+		m.pausedBackdrop[i] = uint8(min(255, int(baseR+(lum*tR)/100)))
+		m.pausedBackdrop[i+1] = uint8(min(255, int(baseG+(lum*tG)/100)))
+		m.pausedBackdrop[i+2] = uint8(min(255, int(baseB+(lum*tB)/100)))
+		m.pausedBackdrop[i+3] = 255
+	}
 }
 
 func (m *sysMenu) close() {
@@ -512,17 +554,18 @@ func (m *sysMenu) DrawPoweringOff(c *fb.Canvas) {
 	m.statusFooter = prevFooter
 }
 
-// Draw renders the dimmed paused game backdrop plus the dark-purple GAYMBOIII System Menu modal.
+// Draw renders the dimmed paused backdrop plus the GAYMBOIII OS System Menu modal in the active colorway.
 func (m *sysMenu) Draw(c *fb.Canvas) {
 	if !m.open || c == nil {
 		return
 	}
+	pal := m.palette()
 
-	// Restore pre-dimmed desaturated paused game backdrop.
+	// Restore pre-dimmed desaturated paused backdrop.
 	if len(m.pausedBackdrop) == len(c.Pix) {
 		copy(c.Pix, m.pausedBackdrop)
 	} else {
-		c.Clear(fb.RGB(4, 2, 10))
+		c.Clear(pal.DimBase)
 	}
 	c.Alpha = 255
 
@@ -548,6 +591,8 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 			rows = append(rows, menuRow{menuRestart, "RESTART GAME", false, 0, ""})
 		case menuLibrary:
 			rows = append(rows, menuRow{menuLibrary, "BACK TO LIBRARY", false, 0, ""})
+		case menuColor:
+			rows = append(rows, menuRow{menuColor, "COLOR", false, 0, pal.Label})
 		case menuVolume:
 			rows = append(rows, menuRow{menuVolume, "VOLUME", true, volPct, formatVolLabel(volPct, volMuted)})
 		case menuBrightness:
@@ -568,20 +613,20 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	px := (c.Width - panelW) / 2
 	py := (c.Height - panelH) / 2
 
-	// Drop shadow + dark-purple obsidian panel + royal-purple border + subtle lavender top sheen.
+	// Drop shadow + obsidian panel + themed border + subtle top sheen.
 	c.FillRect(px+4, py+4, panelW, panelH, fb.Color{R: 1, G: 0, B: 4, A: 210})
-	c.FillRect(px, py, panelW, panelH, fb.RGB(16, 9, 34))
-	c.DrawRect(px, py, panelW, panelH, fb.RGB(146, 88, 248))
-	c.FillRect(px+2, py+1, panelW-4, 1, fb.Color{R: 206, G: 174, B: 255, A: 110})
+	c.FillRect(px, py, panelW, panelH, pal.PanelBg)
+	c.DrawRect(px, py, panelW, panelH, pal.PanelBorder)
+	c.FillRect(px+2, py+1, panelW-4, 1, pal.PanelSheen)
 
 	// Header band: GAYMBOIII OS title on left, live battery readout on right.
-	c.FillRect(px+1, py+1, panelW-2, 23, fb.RGB(28, 16, 58))
-	c.FillRect(px+1, py+24, panelW-2, 1, fb.RGB(84, 48, 152))
-	c.DrawText(px+10, py+9, "GAYMBOIII OS", fb.RGB(238, 228, 255), 1)
+	c.FillRect(px+1, py+1, panelW-2, 23, pal.HeaderBg)
+	c.FillRect(px+1, py+24, panelW-2, 1, pal.PanelDivider)
+	c.DrawText(px+10, py+9, "GAYMBOIII OS", pal.TextPrimary, 1)
 	if m.batteryPct >= 0 {
 		m.drawBatteryBadge(c, px+panelW-10, py+8)
 	} else {
-		c.DrawText(px+panelW-46, py+9, "PAUSED", fb.RGB(166, 134, 232), 1)
+		c.DrawText(px+panelW-46, py+9, "PAUSED", pal.TextMuted, 1)
 	}
 
 	for i, r := range rows {
@@ -589,15 +634,15 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		selected := r.item == m.selected && m.confirming == 0
 
 		if selected {
-			c.FillRect(px+7, ry, panelW-14, rowH-2, fb.RGB(88, 42, 178))
-			c.DrawRect(px+7, ry, panelW-14, rowH-2, fb.RGB(186, 140, 255))
+			c.FillRect(px+7, ry, panelW-14, rowH-2, pal.RowSelBg)
+			c.DrawRect(px+7, ry, panelW-14, rowH-2, pal.RowSelBorder)
 		}
 
-		textCol := fb.RGB(196, 184, 228)
+		textCol := pal.TextSecondary
 		if selected {
-			textCol = fb.RGB(252, 248, 255)
+			textCol = pal.TextPrimary
 		} else if r.item == menuPowerOff {
-			textCol = fb.RGB(236, 156, 188)
+			textCol = fb.RGB(238, 152, 174)
 		}
 
 		prefix := "  "
@@ -606,22 +651,24 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		}
 		c.DrawText(px+12, ry+5, prefix+r.label, textCol, 1)
 
-		if r.bar {
+		if r.item == menuColor {
+			m.drawColorPicker(c, px+panelW-14, ry+4, pal, selected)
+		} else if r.bar {
 			m.drawInlineSlider(c, px+114, ry+4, r.pct, r.val, r.item == menuVolume && (volMuted || volPct == 0), selected)
 		}
 	}
 
 	// Footer bar, status banner, or inline confirmation overlay.
 	footerY := py + panelH - 18
-	c.FillRect(px+1, footerY-1, panelW-2, 1, fb.RGB(62, 36, 114))
+	c.FillRect(px+1, footerY-1, panelW-2, 1, pal.PanelDivider)
 	if m.statusFooter != "" {
-		c.FillRect(px+1, footerY, panelW-2, 17, fb.RGB(48, 22, 98))
+		c.FillRect(px+1, footerY, panelW-2, 17, pal.StatusBg)
 		sw := len(m.statusFooter)*6 - 1
-		c.DrawText(px+(panelW-sw)/2, footerY+5, m.statusFooter, fb.RGB(238, 228, 255), 1)
+		c.DrawText(px+(panelW-sw)/2, footerY+5, m.statusFooter, pal.TextPrimary, 1)
 		return
 	}
 	if m.confirming != 0 {
-		c.FillRect(px+1, footerY, panelW-2, 17, fb.RGB(78, 24, 68))
+		c.FillRect(px+1, footerY, panelW-2, 17, pal.ConfirmBg)
 		prompt := "RESTART? [A] YES  [B] NO"
 		switch m.confirming {
 		case menuLibrary:
@@ -639,14 +686,31 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		closeVerb = "CLOSE"
 	}
 	hint := fmt.Sprintf("[A] SELECT   [B/M] %s", closeVerb)
-	if m.selected == menuVolume || m.selected == menuBrightness {
-		hint = fmt.Sprintf("[< >] ADJUST   [B/M] %s", closeVerb)
+	if m.selected == menuVolume || m.selected == menuBrightness || m.selected == menuColor {
+		hint = fmt.Sprintf("[< >] CHANGE   [B/M] %s", closeVerb)
 	}
 	hw := len(hint)*6 - 1
-	c.DrawText(px+(panelW-hw)/2, footerY+5, hint, fb.RGB(146, 122, 202), 1)
+	c.DrawText(px+(panelW-hw)/2, footerY+5, hint, pal.TextMuted, 1)
+}
+
+func (m *sysMenu) drawColorPicker(c *fb.Canvas, rightX, y int, pal artwork.ThemePalette, selected bool) {
+	label := fmt.Sprintf("< %s >", pal.Label)
+	lw := len(label)*6 - 1
+	tx := rightX - lw
+	txtCol := pal.TextSecondary
+	if selected {
+		txtCol = pal.TextPrimary
+	}
+	c.DrawText(tx, y+1, label, txtCol, 1)
+
+	// Bright colorway swatch box just left of "< LABEL >".
+	sx := tx - 14
+	c.FillRect(sx, y, 9, 9, pal.Swatch)
+	c.DrawRect(sx, y, 9, 9, pal.TextPrimary)
 }
 
 func (m *sysMenu) drawInlineSlider(c *fb.Canvas, x, y, pct int, label string, muted, selected bool) {
+	pal := m.palette()
 	const (
 		segs   = 10
 		segW   = 6
@@ -663,36 +727,37 @@ func (m *sysMenu) drawInlineSlider(c *fb.Canvas, x, y, pct int, label string, mu
 	for i := 0; i < segs; i++ {
 		sx := x + i*(segW+segGap)
 		if i < lit {
-			col := fb.RGB(156, 102, 250)
+			col := pal.SliderLo
 			if selected {
-				col = fb.RGB(232, 218, 255)
+				col = pal.SliderHi
 			}
 			c.FillRect(sx, y, segW, segH, col)
 		} else {
-			unlit := fb.RGB(42, 26, 74)
+			unlit := pal.SliderEmpty
 			if selected {
-				unlit = fb.RGB(56, 28, 116)
+				unlit = pal.PillBg
 			}
 			c.FillRect(sx, y, segW, segH, unlit)
 		}
 	}
-	valCol := fb.RGB(214, 202, 244)
+	valCol := pal.TextSecondary
 	if muted {
 		valCol = fb.RGB(255, 138, 178)
 	} else if selected {
-		valCol = fb.RGB(255, 252, 255)
+		valCol = pal.TextPrimary
 	}
 	c.DrawText(x+segs*(segW+segGap)+6, y+1, label, valCol, 1)
 }
 
 func (m *sysMenu) drawBatteryBadge(c *fb.Canvas, rightX, y int) {
+	pal := m.palette()
 	txt := fmt.Sprintf("%d%%", m.batteryPct)
 	if m.charging {
 		txt = "+" + txt
 	}
 	tw := len(txt)*6 - 1
 	textX := rightX - tw
-	col := fb.RGB(198, 186, 232)
+	col := pal.TextSecondary
 	if m.charging {
 		col = fb.RGB(148, 240, 178)
 	} else if m.batteryPct <= 15 {
@@ -703,13 +768,13 @@ func (m *sysMenu) drawBatteryBadge(c *fb.Canvas, rightX, y int) {
 	// Mini pixel battery outline left of percentage.
 	bx := textX - 20
 	by := y
-	c.DrawRect(bx, by, 15, 9, fb.RGB(178, 156, 228))
-	c.FillRect(bx+15, by+2, 2, 5, fb.RGB(178, 156, 228))
+	c.DrawRect(bx, by, 15, 9, pal.PillText)
+	c.FillRect(bx+15, by+2, 2, 5, pal.PillText)
 	fillW := (m.batteryPct * 11) / 100
 	if fillW < 1 && m.batteryPct > 0 {
 		fillW = 1
 	}
-	fillCol := fb.RGB(146, 98, 246)
+	fillCol := pal.Swatch
 	if m.charging {
 		fillCol = fb.RGB(92, 224, 136)
 	} else if m.batteryPct <= 15 {

@@ -26,14 +26,15 @@ const (
 //go:embed fonts/Silkscreen-Regular.ttf
 var silkscreenRegularTTF []byte
 
-// BootLogoOptions configures text rendered onto the 640x480 boot screen.
+// BootLogoOptions configures text and colorway rendered onto the 640x480 boot/shutdown screen.
 type BootLogoOptions struct {
 	Title    string
 	Subtitle string
 	Tagline  string
+	Theme    ThemeID // defaults to ThemePurple
 }
 
-// RenderBootLogo renders the 640x480 vintage Dark Purple & Brushed Chrome Silver boot screen
+// RenderBootLogo renders the 640x480 vintage GAYMBOIII splash screen in the selected colorway
 // using the embedded Google Fonts Silkscreen TrueType typeface.
 func RenderBootLogo(opts BootLogoOptions) (*image.RGBA, error) {
 	if opts.Title == "" {
@@ -45,6 +46,7 @@ func RenderBootLogo(opts BootLogoOptions) (*image.RGBA, error) {
 	if opts.Tagline == "" {
 		opts.Tagline = "Created by arenpatel.com"
 	}
+	pal := ThemeByID(opts.Theme)
 
 	regFont, err := opentype.Parse(silkscreenRegularTTF)
 	if err != nil {
@@ -53,19 +55,19 @@ func RenderBootLogo(opts BootLogoOptions) (*image.RGBA, error) {
 
 	c := fb.New(BootLogoWidth, BootLogoHeight)
 
-	// 1. Deep SEGA-studio midnight cobalt backdrop with soft radial spotlight and subtle CRT scanlines.
-	drawHeritageBackdrop(c)
+	// 1. Deep studio backdrop with soft radial spotlight in the active colorway.
+	drawHeritageBackdrop(c, pal)
 
-	// 2. Vintage 3D isometric Cobalt & Brushed Chrome Silver 'G' monolith.
-	drawCobaltIsometricG(c, BootLogoWidth/2, 158)
+	// 2. Vintage 3D isometric monolith 'G' in colorway + Brushed Chrome Silver.
+	drawCobaltIsometricG(c, BootLogoWidth/2, 158, pal)
 
 	// 3. SEGA-style metallic chrome wordmark rendered in Silkscreen Regular for crisp, open letterforms.
-	if err := drawSilkscreenWordmark(c, regFont, opts.Title, 276); err != nil {
+	if err := drawSilkscreenWordmark(c, regFont, opts.Title, 276, pal); err != nil {
 		return nil, err
 	}
 
 	// 4. Crisp Silkscreen Regular subtitle & hardware tagline.
-	if err := drawSilkscreenFooter(c, regFont, opts.Subtitle, opts.Tagline); err != nil {
+	if err := drawSilkscreenFooter(c, regFont, opts.Subtitle, opts.Tagline, pal); err != nil {
 		return nil, err
 	}
 
@@ -93,7 +95,7 @@ func EncodePNG(img image.Image) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func drawHeritageBackdrop(c *fb.Canvas) {
+func drawHeritageBackdrop(c *fb.Canvas, pal ThemePalette) {
 	const cx, cy = 320.0, 210.0
 	for y := 0; y < c.Height; y++ {
 		vy := float64(y) / float64(c.Height-1)
@@ -104,9 +106,9 @@ func drawHeritageBackdrop(c *fb.Canvas) {
 			glow := math.Max(0, 1.0-dist*0.92)
 			glow = glow * glow
 
-			r := 12.0 + glow*36.0 + (1.0-vy)*4.0
-			g := 6.0 + glow*14.0
-			b := 26.0 + glow*72.0 + (1.0-vy)*10.0
+			r := pal.BgBase[0] + glow*pal.BgGlow[0] + (1.0-vy)*pal.BgTopTint[0]
+			g := pal.BgBase[1] + glow*pal.BgGlow[1] + (1.0-vy)*pal.BgTopTint[1]
+			b := pal.BgBase[2] + glow*pal.BgGlow[2] + (1.0-vy)*pal.BgTopTint[2]
 			c.SetPixel(x, y, fb.RGB(clampU8(r), clampU8(g), clampU8(b)))
 		}
 	}
@@ -124,11 +126,10 @@ type pt2 struct {
 	x, y float64
 }
 
-func drawCobaltIsometricG(c *fb.Canvas, centerX, centerY int) {
-	// Vintage Dark Purple (GameCube Indigo / Atomic Purple) + Brushed Chrome Silver palette.
-	purpleTop, purpleLeft, purpleRight := fb.RGB(172, 118, 255), fb.RGB(104, 46, 214), fb.RGB(54, 18, 126)
-	steelTop, steelLeft, steelRight := fb.RGB(244, 238, 255), fb.RGB(174, 160, 212), fb.RGB(86, 72, 130)
-	deepTop, deepLeft, deepRight := fb.RGB(196, 146, 255), fb.RGB(126, 66, 232), fb.RGB(68, 26, 150)
+func drawCobaltIsometricG(c *fb.Canvas, centerX, centerY int, pal ThemePalette) {
+	purpleTop, purpleLeft, purpleRight := pal.MonoTop, pal.MonoLeft, pal.MonoRight
+	steelTop, steelLeft, steelRight := pal.MonoSteelTop, pal.MonoSteelLeft, pal.MonoSteelRight
+	deepTop, deepLeft, deepRight := pal.MonoDeepTop, pal.MonoDeepLeft, pal.MonoDeepRight
 
 	// Soft elliptical floor shadow beneath the 3D monolith.
 	for dy := -16; dy <= 16; dy++ {
@@ -138,7 +139,7 @@ func drawCobaltIsometricG(c *fb.Canvas, centerX, centerY int) {
 			d := nx*nx + ny*ny
 			if d <= 1.0 {
 				alpha := uint8(math.Round((1.0 - d) * 130.0))
-				c.SetPixel(centerX+dx, centerY+76+dy, fb.Color{R: 5, G: 2, B: 14, A: alpha})
+				c.SetPixel(centerX+dx, centerY+76+dy, fb.Color{R: pal.ShadowTint.R, G: pal.ShadowTint.G, B: pal.ShadowTint.B, A: alpha})
 			}
 		}
 	}
@@ -270,7 +271,7 @@ func rasterizeCrispMask(fnt *opentype.Font, text string, sizePt float64) (*image
 	return tight, tightW, tightH, nil
 }
 
-func drawSilkscreenWordmark(c *fb.Canvas, regFont *opentype.Font, title string, topY int) error {
+func drawSilkscreenWordmark(c *fb.Canvas, regFont *opentype.Font, title string, topY int, pal ThemePalette) error {
 	// Pick largest crisp pixel-grid Silkscreen Regular size (multiples of 8pt) that fits 640px.
 	sizePt := 64.0
 	var mask *image.Alpha
@@ -297,7 +298,7 @@ func drawSilkscreenWordmark(c *fb.Canvas, regFont *opentype.Font, title string, 
 	}
 
 	// 1. Deep drop shadow (+4, +4).
-	shadowCol := fb.Color{R: 6, G: 3, B: 16, A: 220}
+	shadowCol := fb.Color{R: pal.ShadowTint.R, G: pal.ShadowTint.G, B: pal.ShadowTint.B, A: 220}
 	for y := 0; y < wordH; y++ {
 		for x := 0; x < wordW; x++ {
 			if isLit(x, y) {
@@ -306,9 +307,9 @@ func drawSilkscreenWordmark(c *fb.Canvas, regFont *opentype.Font, title string, 
 		}
 	}
 
-	// 2. Crisp 2px Royal Purple outer outline (keeps counters like M, B, O wide open).
-	purpleOuter := fb.RGB(108, 44, 218)
-	purpleRim := fb.RGB(176, 122, 255)
+	// 2. Crisp 2px outer outline (keeps counters like M, B, O wide open).
+	purpleOuter := pal.WordOuter
+	purpleRim := pal.WordRim
 	for y := -pad; y < wordH+pad; y++ {
 		for x := -pad; x < wordW+pad; x++ {
 			if isLit(x, y) {
@@ -337,16 +338,16 @@ func drawSilkscreenWordmark(c *fb.Canvas, regFont *opentype.Font, title string, 
 		}
 	}
 
-	// 3. Smooth metallic lavender-chrome gradient (pure white top -> soft lilac -> royal silver-violet bottom).
+	// 3. Smooth metallic chrome gradient (pure white top -> tinted midpoint -> colorway chrome bottom).
 	for y := 0; y < wordH; y++ {
 		t := float64(y) / float64(max(wordH-1, 1))
 		var core fb.Color
 		if t < 0.50 {
 			k := t / 0.50
-			core = fb.RGB(lerpU8(255, 236, k), lerpU8(255, 224, k), 255)
+			core = fb.RGB(lerpU8(255, pal.WordMid.R, k), lerpU8(255, pal.WordMid.G, k), lerpU8(255, pal.WordMid.B, k))
 		} else {
 			k := (t - 0.50) / 0.50
-			core = fb.RGB(lerpU8(228, 174, k), lerpU8(214, 146, k), 255)
+			core = fb.RGB(lerpU8(pal.WordMid.R, pal.WordBot.R, k), lerpU8(pal.WordMid.G, pal.WordBot.G, k), lerpU8(pal.WordMid.B, pal.WordBot.B, k))
 		}
 		for x := 0; x < wordW; x++ {
 			if isLit(x, y) {
@@ -356,21 +357,21 @@ func drawSilkscreenWordmark(c *fb.Canvas, regFont *opentype.Font, title string, 
 	}
 
 	// Crisp Silkscreen 'TM' superscript right of the wordmark.
-	if err := drawSilkscreenText(c, regFont, "TM", 10.0, startX+wordW+8, topY+2, fb.RGB(168, 134, 236), false); err != nil {
+	if err := drawSilkscreenText(c, regFont, "TM", 10.0, startX+wordW+8, topY+2, pal.WordTM, false); err != nil {
 		return err
 	}
 	return nil
 }
 
-func drawSilkscreenFooter(c *fb.Canvas, regFont *opentype.Font, subtitle, tagline string) error {
+func drawSilkscreenFooter(c *fb.Canvas, regFont *opentype.Font, subtitle, tagline string, pal ThemePalette) error {
 	if subtitle != "" {
 		mask, w, _, err := rasterizeCrispMask(regFont, subtitle, 18.0)
 		if err != nil {
 			return err
 		}
 		sx := (c.Width - w) / 2
-		blitMask(c, mask, sx+2, 378+2, fb.RGB(6, 3, 18))
-		blitMask(c, mask, sx, 378, fb.RGB(232, 224, 252))
+		blitMask(c, mask, sx+2, 378+2, pal.ShadowTint)
+		blitMask(c, mask, sx, 378, pal.SubText)
 	}
 	if tagline != "" {
 		mask, w, _, err := rasterizeCrispMask(regFont, tagline, 12.0)
@@ -378,7 +379,7 @@ func drawSilkscreenFooter(c *fb.Canvas, regFont *opentype.Font, subtitle, taglin
 			return err
 		}
 		sx := (c.Width - w) / 2
-		blitMask(c, mask, sx, 430, fb.RGB(148, 122, 206))
+		blitMask(c, mask, sx, 430, pal.TagText)
 	}
 	return nil
 }
