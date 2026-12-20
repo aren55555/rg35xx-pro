@@ -1,6 +1,6 @@
 [[games]]
 id = "mount-diablo"
-title = "Mount Diablo"
+title = "Mt. Diablo"
 repo = "https://github.com/aren55555/diablo-game.git"
 ref = "main"
 runtime = "elm-canvas-v1"

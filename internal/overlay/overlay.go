@@ -43,9 +43,6 @@ func Generate(dev config.DeviceConfig, games config.GamesConfig, opts Options) (
 	appName := opts.AppName
 	if appName == "" {
 		appName = "Mount Diablo"
-		if enabled := games.EnabledGames(); len(enabled) > 0 && enabled[0].Title != "" {
-			appName = enabled[0].Title
-		}
 	}
 	splashTitle := opts.SplashTitle
 	if splashTitle == "" {

@@ -63,8 +63,9 @@ func main() {
 }
 
 func run() error {
-	mode := flag.String("mode", "elm", "runtime mode: elm | smoke | audio-ab")
-	gamePath := flag.String("game", ".build/games/mount-diablo/elm.js", "path to compiled Elm JS bundle (for --mode=elm)")
+	mode := flag.String("mode", "elm", "runtime mode: launcher | elm | smoke | audio-ab")
+	gamesDir := flag.String("games-dir", ".build/games", "directory containing installed game subfolders (for --mode=launcher)")
+	gamePath := flag.String("game", ".build/games/mount-diablo/elm.js", "path to compiled Elm JS bundle (for --mode=elm or fallback)")
 	titleBoss := flag.Int("title-boss", 0, "optional title boss override 1..11 (0 = random)")
 	seed := flag.Int("seed", 0, "optional positive integer seed flag passed to Elm init")
 	flagsJSON := flag.String("flags-json", "", "optional JSON object of extra Elm init flags (merged with {debug, titleBoss})")
@@ -81,6 +82,17 @@ func run() error {
 		return runSmoke(*maxFrames, *windowed, *mute, *simAddr)
 	case "audio-ab":
 		return runAudioAB(*maxFrames, *windowed, *mute, *simAddr)
+	case "launcher":
+		extraFlags, err := elmhost.ParseFlagsJSON(*flagsJSON)
+		if err != nil {
+			return err
+		}
+		return runLauncher(*gamesDir, *gamePath, elmhost.Config{
+			Debug:      *debugMode,
+			TitleBoss:  *titleBoss,
+			Seed:       *seed,
+			ExtraFlags: extraFlags,
+		}, *maxFrames, *windowed, *mute, *kiosk, *simAddr)
 	case "elm":
 		extraFlags, err := elmhost.ParseFlagsJSON(*flagsJSON)
 		if err != nil {
@@ -93,15 +105,161 @@ func run() error {
 			ExtraFlags: extraFlags,
 		}, *maxFrames, *windowed, *mute, *kiosk, *simAddr)
 	default:
-		return fmt.Errorf("unsupported --mode %q (expected: elm, smoke, audio-ab)", *mode)
+		return fmt.Errorf("unsupported --mode %q (expected: launcher, elm, smoke, audio-ab)", *mode)
+	}
+}
+
+func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames int, windowed, mute, kiosk bool, simAddr string) error {
+	rend := renderer.New()
+	host, isSim, err := openHost(simAddr, sdl.Config{
+		Title:         "GAYMBOIII — Game Library",
+		WindowWidth:   640,
+		WindowHeight:  480,
+		LogicalWidth:  elmhost.LogicalWidth,
+		LogicalHeight: elmhost.LogicalHeight,
+		Fullscreen:    !windowed,
+		SampleRate:    44100,
+		AudioEnabled:  !mute,
+	})
+	if err != nil {
+		return err
+	}
+	defer host.Close()
+
+	volHUD := newVolumeHUD(host)
+	defer volHUD.Close()
+	uiSynth := audio.New(host.SampleRate())
+	menu := newSysMenu(host, volHUD)
+	defer menu.Close()
+	menu.SetUISynth(uiSynth)
+	menu.SetLibraryMode(true, true)
+	menu.refreshHardwareStatus()
+
+	entries := discoverLibraryEntries(gamesDir, fallbackGame)
+	lib := newLibraryUI(entries)
+	lib.SyncButtons(host.PollInput())
+
+	const targetFrameDuration = time.Second / 60
+	samplesPerFrame := host.SampleRate() / 60
+	targetQueuedBytes := uint32(host.SampleRate() * 2 * 80 / 1000)
+
+	if host.AudioReady() && !isSim {
+		_ = host.QueueAudio(uiSynth.RenderFrame(int(targetQueuedBytes / 2)))
+	}
+
+	totalFrames := 0
+	lastStatusRefresh := time.Now()
+
+	for {
+		frameStart := time.Now()
+		if frameStart.Sub(lastStatusRefresh) >= 15*time.Second {
+			menu.refreshHardwareStatus()
+			lastStatusRefresh = frameStart
+		}
+
+		in := host.PollInput()
+		volHUD.Update(in, frameStart)
+		if kiosk {
+			if in.KioskQuitRequested() {
+				return nil
+			}
+		} else if in.QuitRequested() {
+			return nil
+		}
+
+		wasOpen := menu.Open()
+		switch menu.HandleInput(in, rend.Canvas.Pix, frameStart) {
+		case sysActionSleep:
+			menu.ExecuteSleep()
+			lib.SyncButtons(host.PollInput())
+			continue
+		case sysActionPowerOff:
+			menu.DrawPoweringOff(rend.Canvas)
+			_ = host.Present(rend.Canvas.Pix)
+			_ = host.PollInput()
+			menu.ExecutePowerOff()
+			if runtime.GOOS == "linux" && !isSim {
+				time.Sleep(15 * time.Second)
+			}
+			return nil
+		}
+
+		if menu.Open() {
+			menu.Draw(rend.Canvas)
+		} else {
+			if wasOpen {
+				lib.SyncButtons(in)
+			} else if launched := lib.HandleInput(in, uiSynth, frameStart); launched != nil {
+				// Let the rising cartridge-launch chime ring briefly over the loading splash.
+				splashTitle := strings.ToUpper(launched.Title)
+				splashSub := "LOADING..."
+				if strings.Contains(strings.ToLower(launched.ID+" "+launched.Title), "diablo") {
+					splashSub = "CLIMBING THE MOUNTAIN..."
+				}
+				drawLoadingSplash(rend.Canvas, splashTitle, splashSub)
+				_ = host.Present(rend.Canvas.Pix)
+				if host.AudioReady() {
+					_ = host.QueueAudio(uiSynth.RenderFrame(host.SampleRate() / 4))
+				}
+
+				menu.SetLibraryMode(true, false)
+				returnToLib, sessErr := runElmSession(host, isSim, volHUD, menu, uiSynth, rend, launched.BundlePath, launched.Title, elmCfg, maxFrames, kiosk)
+				if sessErr != nil {
+					return sessErr
+				}
+				if !returnToLib {
+					return nil
+				}
+				// Returned from game via M -> BACK TO LIBRARY.
+				menu.SetLibraryMode(true, true)
+				menu.refreshHardwareStatus()
+				lastStatusRefresh = time.Now()
+				lib.SyncButtons(host.PollInput())
+				continue
+			}
+			lib.Draw(rend.Canvas, menu, frameStart)
+		}
+
+		volHUD.Draw(rend.Canvas, frameStart)
+		if err := host.Present(rend.Canvas.Pix); err != nil {
+			return err
+		}
+
+		queueUIFrame(host, uiSynth, samplesPerFrame, targetQueuedBytes, isSim)
+
+		totalFrames++
+		if maxFrames > 0 && totalFrames >= maxFrames {
+			return nil
+		}
+		paceFrame(frameStart, targetFrameDuration, isSim)
+	}
+}
+
+func queueUIFrame(host runtimeHost, uiSynth *audio.Synth, samplesPerFrame int, targetQueuedBytes uint32, isSim bool) {
+	if !host.AudioReady() {
+		_ = uiSynth.RenderFrame(samplesPerFrame)
+		return
+	}
+	if isSim {
+		_ = host.QueueAudio(uiSynth.RenderFrame(samplesPerFrame))
+		return
+	}
+	if queued := host.QueuedAudioBytes(); queued < targetQueuedBytes {
+		needSamples := int((targetQueuedBytes - queued) / 2)
+		if needSamples < samplesPerFrame/2 {
+			needSamples = samplesPerFrame / 2
+		}
+		if needSamples > samplesPerFrame*4 {
+			needSamples = samplesPerFrame * 4
+		}
+		_ = host.QueueAudio(uiSynth.RenderFrame(needSamples))
 	}
 }
 
 func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mute, kiosk bool, simAddr string) error {
-	bootStart := time.Now()
 	rend := renderer.New()
 
-	// Initialize display first and immediately present a Mount Diablo loading screen
+	// Initialize display first and immediately present a loading screen
 	// so the handheld never shows a blank black screen during engine startup.
 	host, isSim, err := openHost(simAddr, sdl.Config{
 		Title:         windowTitleForGame(gamePath),
@@ -118,14 +276,43 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	}
 	defer host.Close()
 
-	drawLoadingSplash(rend.Canvas, "MOUNT DIABLO", "CLIMBING THE MOUNTAIN...")
-	_ = host.Present(rend.Canvas.Pix)
-	_ = host.PollInput()
-
 	volHUD := newVolumeHUD(host)
 	defer volHUD.Close()
+	uiSynth := audio.New(host.SampleRate())
 	menu := newSysMenu(host, volHUD)
 	defer menu.Close()
+	menu.SetUISynth(uiSynth)
+
+	_, err = runElmSession(host, isSim, volHUD, menu, uiSynth, rend, gamePath, "MT. DIABLO", elmCfg, maxFrames, kiosk)
+	return err
+}
+
+func runElmSession(
+	host runtimeHost,
+	isSim bool,
+	volHUD *volumeHUD,
+	menu *sysMenu,
+	uiSynth *audio.Synth,
+	rend *renderer.Renderer,
+	gamePath string,
+	gameTitle string,
+	elmCfg elmhost.Config,
+	maxFrames int,
+	kiosk bool,
+) (bool, error) {
+	bootStart := time.Now()
+	splashTitle := strings.ToUpper(strings.TrimSpace(gameTitle))
+	if splashTitle == "" {
+		splashTitle = "MT. DIABLO"
+	}
+	splashSub := "LOADING..."
+	if strings.Contains(strings.ToLower(splashTitle+" "+gamePath), "diablo") {
+		splashSub = "CLIMBING THE MOUNTAIN..."
+	}
+
+	drawLoadingSplash(rend.Canvas, splashTitle, splashSub)
+	_ = host.Present(rend.Canvas.Pix)
+	_ = host.PollInput()
 
 	bootElm := func() (*elmhost.Host, *audio.Synth, error) {
 		e, err := elmhost.NewFromFile(gamePath, elmCfg)
@@ -147,7 +334,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 
 	elm, synth, err := bootElm()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() {
 		if elm != nil {
@@ -168,12 +355,13 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 		totalElmDur       time.Duration
 		totalRenderDur    time.Duration
 		maxControllers    int
+		returnToLibrary   bool
 	)
 
 	if host.AudioReady() && !isSim {
 		prefill := synth.RenderFrame(int(targetQueuedBytes / 2))
 		if err := host.QueueAudio(prefill); err != nil {
-			return err
+			return false, err
 		}
 		totalAudioSamples += int64(len(prefill))
 	}
@@ -205,7 +393,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 		// Handle physical M (Menu) button pause overlay & system controls.
 		switch menu.HandleInput(in, rend.Canvas.Pix, frameStart) {
 		case sysActionRestart:
-			drawLoadingSplash(rend.Canvas, "MOUNT DIABLO", "RESTARTING...")
+			drawLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...")
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()
 			if elm != nil {
@@ -215,10 +403,12 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 			var restartErr error
 			elm, synth, restartErr = bootElm()
 			if restartErr != nil {
-				return restartErr
+				return false, restartErr
 			}
 			prevTick = time.Now()
 			continue
+		case sysActionLibrary:
+			returnToLibrary = true
 		case sysActionSleep:
 			menu.ExecuteSleep()
 			prevTick = time.Now()
@@ -233,21 +423,19 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 			if runtime.GOOS == "linux" && !isSim {
 				time.Sleep(15 * time.Second)
 			}
-			return nil
+			return false, nil
+		}
+		if returnToLibrary {
+			break
 		}
 
 		if menu.Open() {
 			menu.Draw(rend.Canvas)
 			volHUD.Draw(rend.Canvas, frameStart)
 			if err := host.Present(rend.Canvas.Pix); err != nil {
-				return err
+				return false, err
 			}
-			if host.AudioReady() {
-				silence := make([]int16, samplesPerFrame)
-				if isSim || host.QueuedAudioBytes() < targetQueuedBytes {
-					_ = host.QueueAudio(silence)
-				}
-			}
+			queueUIFrame(host, uiSynth, samplesPerFrame, targetQueuedBytes, isSim)
 			paceFrame(frameStart, targetFrameDuration, isSim)
 			continue
 		}
@@ -270,13 +458,13 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 			}
 		}
 		if err := elm.SendGamepads(pads); err != nil {
-			return err
+			return false, err
 		}
 
 		t0 := time.Now()
 		frame, err := elm.Step(dtMs)
 		if err != nil {
-			return err
+			return false, err
 		}
 		totalElmDur += time.Since(t0)
 
@@ -284,7 +472,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 		rend.Render(frame.Draws)
 		volHUD.Draw(rend.Canvas, frameStart)
 		if err := host.Present(rend.Canvas.Pix); err != nil {
-			return err
+			return false, err
 		}
 		totalRenderDur += time.Since(t1)
 
@@ -303,7 +491,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 			if isSim {
 				pcm := synth.RenderFrame(samplesPerFrame)
 				if err := host.QueueAudio(pcm); err != nil {
-					return err
+					return false, err
 				}
 				totalAudioSamples += int64(len(pcm))
 			} else if queued := host.QueuedAudioBytes(); queued < targetQueuedBytes {
@@ -316,7 +504,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 				}
 				pcm := synth.RenderFrame(needSamples)
 				if err := host.QueueAudio(pcm); err != nil {
-					return err
+					return false, err
 				}
 				totalAudioSamples += int64(len(pcm))
 			}
@@ -340,7 +528,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	fmt.Printf("rg-runtime (elm): boot=%s sprites=%d frames=%d elapsed=%s avg_fps=%.1f avg_elm_ms=%.2f avg_render_ms=%.2f audio_ready=%t audio_samples=%d controllers=%d\n",
 		bootDur.Round(time.Millisecond), rend.SpriteCount(), totalFrames, elapsed.Round(time.Millisecond),
 		avgFPS, avgElmMs, avgRenderMs, host.AudioReady(), totalAudioSamples, maxControllers)
-	return nil
+	return returnToLibrary, nil
 }
 
 func windowTitleForGame(gamePath string) string {

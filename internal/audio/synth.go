@@ -342,6 +342,22 @@ func (s *Synth) Play(name string) {
 	case "select":
 		s.addTone(660, 0.08, waveSquare, 0.07, 0, 0)
 		s.addTone(990, 0.10, waveSquare, 0.07, 0, 0.08)
+	case "ui_move":
+		s.addTone(740, 0.035, waveTriangle, 0.09, 880, 0)
+	case "ui_tick":
+		s.addTone(640, 0.028, waveTriangle, 0.07, 700, 0)
+	case "ui_open":
+		s.addTone(523, 0.05, waveTriangle, 0.10, 0, 0)
+		s.addTone(784, 0.075, waveTriangle, 0.10, 0, 0.045)
+	case "ui_back":
+		s.addTone(659, 0.045, waveTriangle, 0.09, 0, 0)
+		s.addTone(440, 0.065, waveTriangle, 0.09, 0, 0.04)
+	case "ui_locked":
+		s.addTone(220, 0.055, waveTriangle, 0.11, 180, 0)
+		s.addTone(170, 0.07, waveTriangle, 0.10, 140, 0.06)
+	case "ui_launch":
+		s.addSeq([]int{72, 76, 79, 84}, 0.085, waveTriangle, 0.13, 0.055)
+		s.addTone(1046.5, 0.16, waveSquare, 0.04, 0, 0.165)
 	case "shoot":
 		s.addTone(600, 0.12, waveSquare, 0.05, 300, 0)
 	case "crumble":

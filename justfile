@@ -226,7 +226,7 @@ adb-status:
     adb devices -l
     adb shell "/opt/muos/script/system/usb_gadget.sh status"
 
-# Push updated linux/arm64 runtime + Mount Diablo directly to dev RG35XX Pro over USB ADB and restart it
+# Push updated linux/arm64 runtime + game library directly to dev RG35XX Pro over USB ADB and restart it
 deploy-adb app_name="Mount Diablo": build-runtime-arm64
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
     adb get-state >/dev/null
@@ -234,8 +234,14 @@ deploy-adb app_name="Mount Diablo": build-runtime-arm64
     adb push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
     adb push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
     adb push .build/games/mount-diablo/elm.js "/mnt/mmc/MUOS/application/{{app_name}}/games/mount-diablo/elm.js"
+    adb push .build/games/mount-diablo/manifest.json "/mnt/mmc/MUOS/application/{{app_name}}/games/mount-diablo/manifest.json"
     adb shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && sync && (pkill -9 rg-runtime || true)"
-    echo "Deployed over ADB and restarted {{app_name}}!"
+    echo "Deployed over ADB and restarted GAYMBOIII Library!"
+
+# Run the GAYMBOIII Game Library Browser locally on macOS in a 640x480 window
+library-local *ARGS:
+    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+    {{mise}} go run ./cmd/runtime --mode=launcher --games-dir=.build/games --windowed {{ARGS}}
 
 # Run the on-device Blind A/B Audio Test live on the Black dev RG35XX Pro over USB ADB
 audio-ab-adb app_name="Mount Diablo": build-runtime-arm64

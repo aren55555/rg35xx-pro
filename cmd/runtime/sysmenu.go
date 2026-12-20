@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
 )
@@ -22,6 +23,7 @@ type sysMenuAction uint8
 const (
 	sysActionNone sysMenuAction = iota
 	sysActionRestart
+	sysActionLibrary
 	sysActionSleep
 	sysActionPowerOff
 )
@@ -31,16 +33,20 @@ type sysMenuItem uint8
 const (
 	menuResume sysMenuItem = iota
 	menuRestart
+	menuLibrary
 	menuVolume
 	menuBrightness
 	menuSleep
 	menuPowerOff
-	menuItemCount
 )
 
 type sysMenu struct {
-	hwProv hwStateProvider
-	volHUD *volumeHUD
+	hwProv  hwStateProvider
+	volHUD  *volumeHUD
+	uiSynth *audio.Synth
+
+	hasLibrary bool // true when launched from GAYMBOIII Library (shows BACK TO LIBRARY in-game)
+	inLibrary  bool // true when opened directly on the Game Library Browser screen
 
 	// Paths overridable in unit tests.
 	brightPath    string
@@ -169,6 +175,31 @@ func (m *sysMenu) applyWorker() {
 	}
 }
 
+func (m *sysMenu) SetUISynth(s *audio.Synth) {
+	m.uiSynth = s
+}
+
+func (m *sysMenu) SetLibraryMode(hasLibrary, inLibrary bool) {
+	m.hasLibrary = hasLibrary
+	m.inLibrary = inLibrary
+}
+
+func (m *sysMenu) playUI(cue string) {
+	if m.uiSynth != nil {
+		m.uiSynth.Play(cue)
+	}
+}
+
+func (m *sysMenu) visibleItems() []sysMenuItem {
+	if m.inLibrary {
+		return []sysMenuItem{menuResume, menuVolume, menuBrightness, menuSleep, menuPowerOff}
+	}
+	if m.hasLibrary {
+		return []sysMenuItem{menuResume, menuRestart, menuLibrary, menuVolume, menuBrightness, menuSleep, menuPowerOff}
+	}
+	return []sysMenuItem{menuResume, menuRestart, menuVolume, menuBrightness, menuSleep, menuPowerOff}
+}
+
 func (m *sysMenu) Open() bool {
 	return m.open
 }
@@ -179,8 +210,10 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 	if m.checkMenuTap(in, now) {
 		if m.open {
 			m.close()
+			m.playUI("ui_back")
 		} else {
 			m.openWithBackdrop(currentFramePix)
+			m.playUI("ui_open")
 		}
 		m.syncPrevButtons(in)
 		return sysActionNone
@@ -210,10 +243,11 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 
 	defer m.syncPrevButtons(in)
 
-	// Inline confirmation dialog for destructive actions (Restart / Power Off).
+	// Inline confirmation dialog for destructive actions (Restart / Back to Library / Power Off).
 	if m.confirming != 0 {
 		if bEdge {
 			m.confirming = 0
+			m.playUI("ui_back")
 			return sysActionNone
 		}
 		if aEdge {
@@ -221,9 +255,12 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 			switch m.confirming {
 			case menuRestart:
 				act = sysActionRestart
+			case menuLibrary:
+				act = sysActionLibrary
 			case menuPowerOff:
 				act = sysActionPowerOff
 			}
+			m.playUI("select")
 			m.close()
 			return act
 		}
@@ -232,19 +269,31 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 
 	if bEdge {
 		m.close()
+		m.playUI("ui_back")
 		return sysActionNone
 	}
 
+	items := m.visibleItems()
+	curIdx := 0
+	for i, it := range items {
+		if it == m.selected {
+			curIdx = i
+			break
+		}
+	}
+
 	if upEdge {
-		if m.selected == 0 {
-			m.selected = menuItemCount - 1
+		if curIdx == 0 {
+			m.selected = items[len(items)-1]
 		} else {
-			m.selected--
+			m.selected = items[curIdx-1]
 		}
 		m.lastNavAt = now
+		m.playUI("ui_move")
 	} else if downEdge {
-		m.selected = (m.selected + 1) % menuItemCount
+		m.selected = items[(curIdx+1)%len(items)]
 		m.lastNavAt = now
+		m.playUI("ui_move")
 	}
 
 	if leftEdge || rightEdge {
@@ -256,9 +305,11 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 		case menuVolume:
 			m.adjustVolume(delta * 5)
 			m.lastNavAt = now
+			m.playUI("ui_tick")
 		case menuBrightness:
 			m.adjustBrightness(delta * 10)
 			m.lastNavAt = now
+			m.playUI("ui_tick")
 		}
 	}
 
@@ -266,13 +317,20 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 		switch m.selected {
 		case menuResume:
 			m.close()
+			m.playUI("ui_back")
 		case menuRestart:
 			m.confirming = menuRestart
+			m.playUI("ui_move")
+		case menuLibrary:
+			m.confirming = menuLibrary
+			m.playUI("ui_move")
 		case menuSleep:
 			m.close()
+			m.playUI("ui_back")
 			return sysActionSleep
 		case menuPowerOff:
 			m.confirming = menuPowerOff
+			m.playUI("ui_move")
 		}
 	}
 
@@ -468,10 +526,45 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	}
 	c.Alpha = 255
 
+	// Build visible menu rows dynamically based on Library vs In-Game mode.
+	volPct, volMuted := m.currentVolume()
+	type menuRow struct {
+		item  sysMenuItem
+		label string
+		bar   bool
+		pct   int
+		val   string
+	}
+	var rows []menuRow
+	for _, it := range m.visibleItems() {
+		switch it {
+		case menuResume:
+			lbl := "RESUME GAME"
+			if m.inLibrary {
+				lbl = "CLOSE MENU"
+			}
+			rows = append(rows, menuRow{menuResume, lbl, false, 0, ""})
+		case menuRestart:
+			rows = append(rows, menuRow{menuRestart, "RESTART GAME", false, 0, ""})
+		case menuLibrary:
+			rows = append(rows, menuRow{menuLibrary, "BACK TO LIBRARY", false, 0, ""})
+		case menuVolume:
+			rows = append(rows, menuRow{menuVolume, "VOLUME", true, volPct, formatVolLabel(volPct, volMuted)})
+		case menuBrightness:
+			rows = append(rows, menuRow{menuBrightness, "BRIGHTNESS", true, m.brightnessPct, fmt.Sprintf("%d%%", m.brightnessPct)})
+		case menuSleep:
+			rows = append(rows, menuRow{menuSleep, "SLEEP", false, 0, ""})
+		case menuPowerOff:
+			rows = append(rows, menuRow{menuPowerOff, "POWER OFF", false, 0, ""})
+		}
+	}
+
 	const (
-		panelW = 248
-		panelH = 166
+		panelW    = 248
+		rowStartY = 31
+		rowH      = 19
 	)
+	panelH := rowStartY + len(rows)*rowH + 22
 	px := (c.Width - panelW) / 2
 	py := (c.Height - panelH) / 2
 
@@ -491,25 +584,6 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		c.DrawText(px+panelW-46, py+9, "PAUSED", fb.RGB(166, 134, 232), 1)
 	}
 
-	// Menu rows.
-	volPct, volMuted := m.currentVolume()
-	rows := []struct {
-		item  sysMenuItem
-		label string
-		bar   bool
-		pct   int
-		val   string
-	}{
-		{menuResume, "RESUME GAME", false, 0, ""},
-		{menuRestart, "RESTART GAME", false, 0, ""},
-		{menuVolume, "VOLUME", true, volPct, formatVolLabel(volPct, volMuted)},
-		{menuBrightness, "BRIGHTNESS", true, m.brightnessPct, fmt.Sprintf("%d%%", m.brightnessPct)},
-		{menuSleep, "SLEEP", false, 0, ""},
-		{menuPowerOff, "POWER OFF", false, 0, ""},
-	}
-
-	const rowStartY = 31
-	const rowH = 19
 	for i, r := range rows {
 		ry := py + rowStartY + i*rowH
 		selected := r.item == m.selected && m.confirming == 0
@@ -549,7 +623,10 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	if m.confirming != 0 {
 		c.FillRect(px+1, footerY, panelW-2, 17, fb.RGB(78, 24, 68))
 		prompt := "RESTART? [A] YES  [B] NO"
-		if m.confirming == menuPowerOff {
+		switch m.confirming {
+		case menuLibrary:
+			prompt = "BACK TO LIBRARY? [A] YES  [B] NO"
+		case menuPowerOff:
 			prompt = "POWER OFF? [A] YES  [B] NO"
 		}
 		pw := len(prompt)*6 - 1
@@ -557,9 +634,13 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		return
 	}
 
-	hint := "[A] SELECT   [B/M] RESUME"
+	closeVerb := "RESUME"
+	if m.inLibrary {
+		closeVerb = "CLOSE"
+	}
+	hint := fmt.Sprintf("[A] SELECT   [B/M] %s", closeVerb)
 	if m.selected == menuVolume || m.selected == menuBrightness {
-		hint = "[< >] ADJUST   [B/M] RESUME"
+		hint = fmt.Sprintf("[< >] ADJUST   [B/M] %s", closeVerb)
 	}
 	hw := len(hint)*6 - 1
 	c.DrawText(px+(panelW-hw)/2, footerY+5, hint, fb.RGB(146, 122, 202), 1)
