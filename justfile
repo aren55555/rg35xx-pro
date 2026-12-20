@@ -205,6 +205,23 @@ deploy-adb app_name="Mount Diablo": build-runtime-arm64
     adb shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && sync && (pkill -9 rg-runtime || true)"
     echo "Deployed over ADB and restarted {{app_name}}!"
 
+# Run the on-device Blind A/B Audio Test live on the Black dev RG35XX Pro over USB ADB
+audio-ab-adb app_name="Mount Diablo": build-runtime-arm64
+    adb get-state >/dev/null
+    adb push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
+    adb push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
+    adb shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && rm -f /mnt/mmc/MUOS/log/audio-ab-results.txt && printf 'audio-ab' > /tmp/rg-runtime-next-mode && sync && (pkill -9 rg-runtime || true)"
+    echo "Blind A/B Audio Test launched on handheld! Run 'just audio-ab-results' after finishing."
+
+# Fetch the saved Blind A/B Audio Test results from the Black dev RG35XX Pro over USB ADB
+audio-ab-results:
+    adb get-state >/dev/null
+    adb shell "cat /mnt/mmc/MUOS/log/audio-ab-results.txt"
+
+# Run the Blind A/B Audio Test locally on macOS in a 640x480 window
+audio-ab-local *ARGS:
+    {{mise}} go run ./cmd/runtime --mode=audio-ab --windowed {{ARGS}}
+
 # Start dedicated Apple Silicon (vz) linux/arm64 Colima VM (containerd runtime) for builds & simulation
 vm-up: setup
     {{mise}} colima start \

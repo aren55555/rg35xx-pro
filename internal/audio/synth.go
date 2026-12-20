@@ -147,6 +147,11 @@ type Synth struct {
 	customSongs map[string]SongDef
 	customSFX   map[string][]SFXStep
 	pcmBuf      []int16
+
+	profile     Profile
+	outHPState  float64
+	outHPPrevIn float64
+	outLPState  float64
 }
 
 // New creates a chiptune Synth running at sampleRate Hz (e.g. 44100).
@@ -234,6 +239,16 @@ func (s *Synth) RegisterBankJSON(raw []byte) error {
 // SetMuted toggles audio output while keeping sequencer timing consistent.
 func (s *Synth) SetMuted(m bool) {
 	s.muted = m
+}
+
+// SetProfile selects the active master voicing / speaker-EQ profile (gapless switching).
+func (s *Synth) SetProfile(p Profile) {
+	s.profile = p
+}
+
+// Profile returns the currently active master voicing profile.
+func (s *Synth) Profile() Profile {
+	return s.profile
 }
 
 // SetTrack switches the active background chiptune track ("title", "climb", "boss", "win", "none").
@@ -442,7 +457,17 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 	}
 
 	dt := 1.0 / float64(s.sampleRate)
-	const masterGain = 0.45 * 32767.0 // Matches WebAudio master=0.3 with crisp handheld speaker loudness
+	spec := s.profile.Spec()
+	masterGain := spec.Gain * 32767.0
+	hpAlpha := 0.0
+	if spec.HighpassHz > 0 {
+		hpAlpha = 1.0 / (2*math.Pi*spec.HighpassHz*dt + 1.0)
+	}
+	lpAlpha := 0.0
+	if spec.LowpassHz > 0 {
+		w := 2 * math.Pi * spec.LowpassHz * dt
+		lpAlpha = w / (w + 1.0)
+	}
 
 	for i := 0; i < numSamples; i++ {
 		t := s.nowSec + float64(i)*dt
@@ -453,10 +478,19 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 			if age < 0 || age >= v.durSec {
 				continue
 			}
-			mix += v.sample(age, dt, s.noiseBuf)
+			mix += v.sample(age, dt, s.noiseBuf, spec.PulseDuty)
+		}
+		if hpAlpha > 0 {
+			s.outHPState = hpAlpha * (s.outHPState + mix - s.outHPPrevIn)
+			s.outHPPrevIn = mix
+			mix = s.outHPState
+		}
+		if lpAlpha > 0 {
+			s.outLPState += lpAlpha * (mix - s.outLPState)
+			mix = s.outLPState
 		}
 		// Gentle tanh soft-clipping prevents harsh digital distortion on explosions.
-		scaled := math.Tanh(mix*1.4) * masterGain
+		scaled := math.Tanh(mix*spec.Drive) * masterGain
 		if scaled > 32767 {
 			scaled = 32767
 		} else if scaled < -32768 {
@@ -675,7 +709,7 @@ func (s *Synth) pruneVoices() {
 	s.voices = dst
 }
 
-func (v *voice) sample(age, dt float64, noiseBuf []float64) float64 {
+func (v *voice) sample(age, dt float64, noiseBuf []float64, pulseDuty float64) float64 {
 	u := age / v.durSec
 	if u < 0 {
 		u = 0
@@ -711,10 +745,23 @@ func (v *voice) sample(age, dt float64, noiseBuf []float64) float64 {
 		}
 		switch v.wave {
 		case waveSquare:
-			if v.phase < 0.5 {
-				raw = 1
+			duty := pulseDuty
+			if duty <= 0 || duty >= 1 {
+				duty = 0.5
+			}
+			if duty == 0.5 {
+				if v.phase < 0.5 {
+					raw = 1
+				} else {
+					raw = -1
+				}
 			} else {
-				raw = -1
+				// DC-balanced pulse wave scaled for matched RMS loudness with 50% square.
+				if v.phase < duty {
+					raw = 1.15
+				} else {
+					raw = -1.15 * duty / (1.0 - duty)
+				}
 			}
 		case waveTriangle:
 			if v.phase < 0.5 {

@@ -52,6 +52,20 @@ if [ "$#" -gt 0 ]; then
     exec "$RUN_BIN" --mode=elm --game="$GAME_BUNDLE" "$@"
 fi
 
+# One-shot developer mode override (e.g. "audio-ab" via `just audio-ab-adb`).
+# Exits non-zero when done so frontend.sh's direct-boot loop returns straight to the game.
+NEXT_MODE_FILE="/tmp/rg-runtime-next-mode"
+if [ -r "$NEXT_MODE_FILE" ]; then
+    NEXT_MODE="$(cat "$NEXT_MODE_FILE" 2>/dev/null || true)"
+    rm -f "$NEXT_MODE_FILE"
+    if [ "$NEXT_MODE" = "audio-ab" ]; then
+        "$RUN_BIN" --mode=audio-ab
+        echo "=== rg-runtime audio-ab finished (returning to Mount Diablo) ==="
+        sync
+        exit 1
+    fi
+fi
+
 "$RUN_BIN" --mode=elm --game="$GAME_BUNDLE"
 STATUS=$?
 echo "=== rg-runtime exited with status $STATUS ==="

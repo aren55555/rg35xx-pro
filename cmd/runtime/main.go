@@ -63,7 +63,7 @@ func main() {
 }
 
 func run() error {
-	mode := flag.String("mode", "elm", "runtime mode: elm | smoke")
+	mode := flag.String("mode", "elm", "runtime mode: elm | smoke | audio-ab")
 	gamePath := flag.String("game", ".build/games/mount-diablo/elm.js", "path to compiled Elm JS bundle (for --mode=elm)")
 	titleBoss := flag.Int("title-boss", 0, "optional title boss override 1..11 (0 = random)")
 	seed := flag.Int("seed", 0, "optional positive integer seed flag passed to Elm init")
@@ -79,6 +79,8 @@ func run() error {
 	switch *mode {
 	case "smoke":
 		return runSmoke(*maxFrames, *windowed, *mute, *simAddr)
+	case "audio-ab":
+		return runAudioAB(*maxFrames, *windowed, *mute, *simAddr)
 	case "elm":
 		extraFlags, err := elmhost.ParseFlagsJSON(*flagsJSON)
 		if err != nil {
@@ -91,7 +93,7 @@ func run() error {
 			ExtraFlags: extraFlags,
 		}, *maxFrames, *windowed, *mute, *kiosk, *simAddr)
 	default:
-		return fmt.Errorf("unsupported --mode %q (expected: elm, smoke)", *mode)
+		return fmt.Errorf("unsupported --mode %q (expected: elm, smoke, audio-ab)", *mode)
 	}
 }
 

@@ -120,6 +120,42 @@ func TestSynthCustomAudioBankRegistration(t *testing.T) {
 	}
 }
 
+func TestAudioProfilesProduceDistinctSignal(t *testing.T) {
+	profiles := AllProfiles()
+	if len(profiles) != 4 {
+		t.Fatalf("expected 4 audio profiles, got %d", len(profiles))
+	}
+
+	var firstSamples [][]int16
+	for _, spec := range profiles {
+		s := New(44100)
+		s.SetProfile(spec.ID)
+		if s.Profile() != spec.ID {
+			t.Fatalf("Profile() = %v, want %v", s.Profile(), spec.ID)
+		}
+		s.SetTrack("climb")
+		var buf []int16
+		for i := 0; i < 12; i++ {
+			buf = append(buf, s.RenderFrame(735)...)
+		}
+		if !hasSignal(buf) {
+			t.Fatalf("profile %s produced silence", spec.Code)
+		}
+		firstSamples = append(firstSamples, buf)
+	}
+
+	// Ensure ProfileRaw and ProfileNES25 actually produce distinct waveforms.
+	diff := 0
+	for i := range firstSamples[0] {
+		if firstSamples[0][i] != firstSamples[2][i] {
+			diff++
+		}
+	}
+	if diff < 1000 {
+		t.Fatalf("expected ProfileRaw and ProfileNES25 to differ substantially, only %d differing samples", diff)
+	}
+}
+
 func hasSignal(pcm []int16) bool {
 	for _, v := range pcm {
 		if v != 0 {
