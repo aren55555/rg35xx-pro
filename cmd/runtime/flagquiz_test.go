@@ -117,9 +117,9 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 		}
 		return f
 	}
-	// Skip initial reveal, then sweep remaining 39 flags + 3 level intermissions.
+	// Skip initial reveal, then sweep remaining 40 flags (41 total including Moldova!) + 3 level intermissions.
 	_ = stepBtn(elmhost.PadState{Start: true})
-	for q := 1; q < 40; q++ {
+	for q := 1; q < 41; q++ {
 		f, err := host.Step(16.666)
 		if err != nil {
 			t.Fatal(err)
@@ -168,11 +168,11 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 	rend.Render(revFrame.Draws)
 	saveCanvas("flagquiz-reveal.png", rend.Canvas)
 
-	// Render the full 3-cartridge GAYMBOIII Library shelf (Mt. Diablo, Flag Quiz, Times Table)!
+	// Render the full 3-game + trailing "COMING SOON" GAYMBOIII Library shelf!
 	gamesDir := filepath.Join("..", "..", ".build", "games")
 	entries := discoverLibraryEntries(gamesDir, "")
-	if len(entries) != 3 || entries[0].ComingSoon || entries[1].ComingSoon || entries[2].ComingSoon {
-		t.Fatalf("expected 3 real playable cartridges on shelf, got %+v", entries)
+	if len(entries) != 4 || entries[0].ComingSoon || entries[1].ComingSoon || entries[2].ComingSoon || !entries[3].ComingSoon {
+		t.Fatalf("expected 3 playable cartridges + 1 trailing COMING SOON slot, got %+v", entries)
 	}
 	lib := newLibraryUI(entries)
 	lib.selected = 1

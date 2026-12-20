@@ -118,8 +118,10 @@ func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
 		}
 	}
 
-	// Pad up to 3 slots with subtle "COMING SOON" cartridge shells.
-	for len(games) < minLibraryShelfSlots {
+	// Always append at least one "COMING SOON" slot at the end of the shelf (and pad to 3 total)
+	// so the carousel always hints at future cartridges to come.
+	targetSlots := max(minLibraryShelfSlots, len(games)+1)
+	for len(games) < targetSlots {
 		games = append(games, libraryEntry{
 			ID:         fmt.Sprintf("coming-soon-%d", len(games)+1),
 			Title:      "COMING SOON",
@@ -742,7 +744,7 @@ func renderFlagQuizCover(c *fb.Canvas) {
 	// Bottom badge bar.
 	c.FillRect(0, 57, w, h-57, fb.RGB(12, 16, 36))
 	c.FillRect(0, 57, w, 1, fb.RGB(96, 162, 255))
-	badge := "40 FLAGS"
+	badge := "WORLD FLAGS"
 	bw := len(badge)*6 - 1
 	c.DrawText((w-bw)/2, 62, badge, fb.RGB(255, 224, 84), 1)
 }

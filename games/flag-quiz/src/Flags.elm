@@ -99,6 +99,7 @@ allFlags =
     , { id = "thailand", name = "THAILAND", continent = "ASIA", level = 4, group = "htri" }
     , { id = "nigeria", name = "NIGERIA", continent = "AFRICA", level = 4, group = "vtri" }
     , { id = "morocco", name = "MOROCCO", continent = "AFRICA", level = 4, group = "redstar" }
+    , { id = "moldova", name = "MOLDOVA", continent = "EUROPE", level = 4, group = "vtri" }
     ]
 
 
@@ -218,6 +219,17 @@ emblemSpriteSheet =
                     , ".YRWWWWWYR."
                     , "..YRRRRRY.."
                     , "...YYYYY..."
+                    ]
+                , spriteDef "moldova_crest"
+                    [ "....Y...."
+                    , "...YYY..."
+                    , ".OOOOOOO."
+                    , "OORRRRROO"
+                    , "OOROYOROO"
+                    , ".OOBBBOO."
+                    , "..OOBOO.."
+                    , "..OO.OO.."
+                    , ".GY...YG."
                     ]
                 ]
           )
@@ -344,6 +356,10 @@ drawFlag id x y w h =
         "mexico" ->
             vTri x y w h "#006847" "#FFFFFF" "#CE1126"
                 ++ [ sprite "eagle" (x + w // 2) (y + h // 2) 2 3.0 ]
+
+        "moldova" ->
+            vTri x y w h "#0046AE" "#FFD200" "#CC092F"
+                ++ [ sprite "moldova_crest" (x + w // 2) (y + h // 2) 2 3.2 ]
 
         "germany" ->
             hTri x y w h "#16161A" "#DD0000" "#FFCE00"
