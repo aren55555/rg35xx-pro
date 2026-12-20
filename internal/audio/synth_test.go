@@ -1,6 +1,9 @@
 package audio
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestSynthMusicAndAllSFX(t *testing.T) {
 	s := New(44100)
@@ -153,6 +156,111 @@ func TestAudioProfilesProduceDistinctSignal(t *testing.T) {
 	}
 	if diff < 1000 {
 		t.Fatalf("expected ProfileRaw and ProfileNES25 to differ substantially, only %d differing samples", diff)
+	}
+}
+
+func TestSynthLabInterferenceAndWaveforms(t *testing.T) {
+	rms := func(pcm []int16) float64 {
+		if len(pcm) == 0 {
+			return 0
+		}
+		var sum float64
+		for _, v := range pcm {
+			f := float64(v)
+			sum += f * f
+		}
+		return math.Sqrt(sum / float64(len(pcm)))
+	}
+
+	// 1. Constructive interference: 220Hz sine + 220Hz sine (ADD, 0 deg) -> strong clean signal.
+	s := New(44100)
+	if err := s.RegisterBankJSON([]byte(`{
+		"synth_lab": {
+			"enabled": true,
+			"wave1": "sine", "freq1": 220,
+			"wave2": "sine", "freq2": 220,
+			"phase2": 0, "op": "add", "gain": 0.34
+		}
+	}`)); err != nil {
+		t.Fatalf("RegisterBankJSON constructive: %v", err)
+	}
+	// Warm past 6ms click-free ramp.
+	_ = s.RenderFrame(1000)
+	constructiveRMS := rms(s.RenderFrame(4410))
+	if constructiveRMS < 3000 {
+		t.Fatalf("expected strong constructive RMS >= 3000, got %.1f", constructiveRMS)
+	}
+
+	// 2. Quadrature interference (90 deg phase): ~0.707x constructive RMS!
+	if err := s.RegisterBankJSON([]byte(`{
+		"synth_lab": {
+			"enabled": true,
+			"wave1": "sine", "freq1": 220,
+			"wave2": "sine", "freq2": 220,
+			"phase2": 90, "op": "add", "gain": 0.34
+		}
+	}`)); err != nil {
+		t.Fatal(err)
+	}
+	quadRMS := rms(s.RenderFrame(4410))
+	ratio := quadRMS / constructiveRMS
+	if ratio < 0.65 || ratio > 0.78 {
+		t.Fatalf("expected quadrature/constructive ratio ~0.707, got %.3f (quad=%.1f, const=%.1f)", ratio, quadRMS, constructiveRMS)
+	}
+
+	// 3. Destructive interference via 180 deg phase shift (ADD) -> exact cancellation!
+	if err := s.RegisterBankJSON([]byte(`{
+		"synth_lab": {
+			"enabled": true,
+			"wave1": "sine", "freq1": 220,
+			"wave2": "sine", "freq2": 220,
+			"phase2": 180, "op": "add", "gain": 0.34
+		}
+	}`)); err != nil {
+		t.Fatal(err)
+	}
+	destPhaseRMS := rms(s.RenderFrame(4410))
+	if destPhaseRMS > 1.0 {
+		t.Fatalf("expected near-zero destructive 180deg cancellation, got RMS=%.3f", destPhaseRMS)
+	}
+
+	// 4. Destructive interference via SUB operator (0 deg) works for ALL waveforms including saw!
+	for _, wf := range []string{"sine", "triangle", "square", "saw"} {
+		sSub := New(44100)
+		sSub.SetSynthLab(SynthLabSpec{
+			Enabled: true, Wave1: wf, Freq1: 330, Wave2: wf, Freq2: 330, Phase2: 0, Op: "sub", Gain: 0.34,
+		})
+		_ = sSub.RenderFrame(1000)
+		if got := rms(sSub.RenderFrame(4410)); got != 0 {
+			t.Fatalf("expected exact 0 RMS for %s - %s (SUB), got %.3f", wf, wf, got)
+		}
+	}
+
+	// 5. Acoustic beating: 220Hz + 224Hz (4 Hz beat) produces alternating loud and quiet 50ms windows!
+	sBeat := New(44100)
+	sBeat.SetSynthLab(SynthLabSpec{
+		Enabled: true, Wave1: "sine", Freq1: 220, Wave2: "sine", Freq2: 224, Phase2: 0, Op: "add", Gain: 0.34,
+	})
+	_ = sBeat.RenderFrame(1000)
+	minWin, maxWin := 1e9, 0.0
+	for i := 0; i < 12; i++ { // 12 * 25ms = 300ms (> 1 full 250ms beat period)
+		r := rms(sBeat.RenderFrame(1102))
+		if r < minWin {
+			minWin = r
+		}
+		if r > maxWin {
+			maxWin = r
+		}
+	}
+	if maxWin < 3*minWin {
+		t.Fatalf("expected strong acoustic beat modulation (max >= 3*min), got min=%.1f max=%.1f", minWin, maxWin)
+	}
+
+	// 6. Disabling SynthLab ramps smoothly down to exact silence.
+	sBeat.SetSynthLab(SynthLabSpec{Enabled: false})
+	_ = sBeat.RenderFrame(1000)
+	if hasSignal(sBeat.RenderFrame(2205)) {
+		t.Fatal("expected exact silence after disabling SynthLab")
 	}
 }
 

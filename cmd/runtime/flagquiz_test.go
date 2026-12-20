@@ -212,11 +212,11 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 	rend.Render(revFrame.Draws)
 	saveCanvas("flagquiz-reveal.png", rend.Canvas)
 
-	// Render the full 3-game + trailing "COMING SOON" GAYMBOIII Library shelf!
+	// Render the full GAYMBOIII Library shelf (all built playable cartridges + 1 trailing COMING SOON slot).
 	gamesDir := filepath.Join("..", "..", ".build", "games")
 	entries := discoverLibraryEntries(gamesDir, "")
-	if len(entries) != 4 || entries[0].ComingSoon || entries[1].ComingSoon || entries[2].ComingSoon || !entries[3].ComingSoon {
-		t.Fatalf("expected 3 playable cartridges + 1 trailing COMING SOON slot, got %+v", entries)
+	if len(entries) < 4 || entries[0].ComingSoon || entries[1].ComingSoon || entries[2].ComingSoon || !entries[len(entries)-1].ComingSoon {
+		t.Fatalf("expected >=3 playable cartridges + 1 trailing COMING SOON slot, got %+v", entries)
 	}
 	lib := newLibraryUI(entries)
 	lib.selected = 1

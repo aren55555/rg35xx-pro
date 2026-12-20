@@ -22,3 +22,11 @@ path = "games/flag-quiz"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "wave-lab"
+title = "Wave Lab"
+path = "games/wave-lab"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true

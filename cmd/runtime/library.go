@@ -562,6 +562,10 @@ func loadOrRenderCover(gameDir, id, title string) *fb.Canvas {
 		renderFlagQuizCover(c)
 		return c
 	}
+	if strings.Contains(lower, "wave") {
+		renderWaveLabCover(c)
+		return c
+	}
 
 	// Generic dark-purple cartridge cover with monogram for future games.
 	for y := 0; y < ch; y++ {
@@ -747,4 +751,63 @@ func renderFlagQuizCover(c *fb.Canvas) {
 	badge := "WORLD FLAGS"
 	bw := len(badge)*6 - 1
 	c.DrawText((w-bw)/2, 62, badge, fb.RGB(255, 224, 84), 1)
+}
+
+// renderWaveLabCover paints a crisp 96x72 miniature oscilloscope cartridge cover for Wave Lab
+// (dark CRT grid with glowing Cyan + Gold input waves combining into a bright Emerald summed wave).
+func renderWaveLabCover(c *fb.Canvas) {
+	w, h := c.Width, c.Height
+	c.Alpha = 255
+
+	// Deep oscilloscope CRT background gradient.
+	for y := 0; y < h; y++ {
+		t := float64(y) / float64(max(h-1, 1))
+		c.FillRect(0, y, w, 1, fb.RGB(
+			splashLerpU8(6, 10, t),
+			splashLerpU8(18, 28, t),
+			splashLerpU8(24, 38, t),
+		))
+	}
+
+	// Subtle CRT graticule grid.
+	gridCol := fb.RGB(14, 44, 48)
+	for x := 12; x < w; x += 12 {
+		c.FillRect(x, 4, 1, 51, gridCol)
+	}
+	for _, y := range []int{15, 29, 44} {
+		c.FillRect(4, y, w-8, 1, fb.RGB(18, 56, 58))
+	}
+
+	// Draw 3 glowing oscilloscope traces across x=6..89:
+	//   W1 (Cyan) at y=15, W2 (Gold) at y=29, W3 (Emerald constructive sum) at y=44.
+	var prevX, prevY1, prevY2, prevY3 int
+	for x := 6; x <= w-7; x++ {
+		u := float64(x-6) / float64(w-13)
+		w1 := math.Sin(u * 2.5 * 2 * math.Pi)
+		w2 := math.Sin((u*2.5 + 0.12) * 2 * math.Pi)
+		w3 := 0.5 * (w1 + w2)
+
+		y1 := 15 - int(math.Round(w1*6.5))
+		y2 := 29 - int(math.Round(w2*6.5))
+		y3 := 44 - int(math.Round(w3*9.0))
+		if x > 6 {
+			c.DrawLine(prevX, prevY1, x, y1, fb.RGB(62, 232, 255))
+			c.DrawLine(prevX, prevY1+1, x, y1+1, fb.RGB(36, 178, 212))
+			c.DrawLine(prevX, prevY2, x, y2, fb.RGB(255, 210, 76))
+			c.DrawLine(prevX, prevY2+1, x, y2+1, fb.RGB(204, 154, 42))
+			c.DrawLine(prevX, prevY3, x, y3, fb.RGB(66, 245, 155))
+			c.DrawLine(prevX, prevY3+1, x, y3+1, fb.RGB(34, 186, 110))
+		}
+		prevX, prevY1, prevY2, prevY3 = x, y1, y2, y3
+	}
+
+	// Crisp CRT bezel outline around scope window.
+	c.DrawRect(3, 3, w-6, 52, fb.RGB(38, 108, 112))
+
+	// Bottom badge bar.
+	c.FillRect(0, 57, w, h-57, fb.RGB(8, 16, 24))
+	c.FillRect(0, 57, w, 1, fb.RGB(66, 245, 155))
+	badge := "WAVE LAB"
+	bw := len(badge)*6 - 1
+	c.DrawText((w-bw)/2, 62, badge, fb.RGB(62, 232, 255), 1)
 }

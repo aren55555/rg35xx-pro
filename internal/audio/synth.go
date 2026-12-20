@@ -55,11 +55,25 @@ type SFXStep struct {
 	Gap   float64 `json:"gap,omitempty"`   // seconds between notes in Notes
 }
 
-// AudioBank bundles custom background songs and SFX cues registered by an Elm game at startup
-// via Ports.audio or directly in Go.
+// SynthLabSpec drives an optional continuous dual-oscillator wave-interference
+// synthesizer controlled in real time by an Elm game via Ports.audio.
+type SynthLabSpec struct {
+	Enabled bool    `json:"enabled"`
+	Wave1   string  `json:"wave1"`  // "sine" | "triangle" | "square" | "saw"
+	Freq1   float64 `json:"freq1"`  // Hz (clamped 40..2000)
+	Wave2   string  `json:"wave2"`  // "sine" | "triangle" | "square" | "saw"
+	Freq2   float64 `json:"freq2"`  // Hz (clamped 40..2000)
+	Phase2  float64 `json:"phase2"` // degrees (0..360)
+	Op      string  `json:"op"`     // "add" (0.5*(w1+w2)) | "sub" (0.5*(w1-w2))
+	Gain    float64 `json:"gain"`   // linear amplitude (default 0.34, clamped 0..0.6)
+}
+
+// AudioBank bundles custom background songs, SFX cues, and optional SynthLab
+// continuous dual-wave state registered by an Elm game via Ports.audio or in Go.
 type AudioBank struct {
-	Songs map[string]SongDef   `json:"songs,omitempty"`
-	SFX   map[string][]SFXStep `json:"sfx,omitempty"`
+	Songs    map[string]SongDef   `json:"songs,omitempty"`
+	SFX      map[string][]SFXStep `json:"sfx,omitempty"`
+	SynthLab *SynthLabSpec        `json:"synth_lab,omitempty"`
 }
 
 var defaultSongs = map[string]SongDef{
@@ -152,6 +166,19 @@ type Synth struct {
 	outHPState  float64
 	outHPPrevIn float64
 	outLPState  float64
+
+	// Continuous phase-coherent dual-oscillator SynthLab state.
+	labEnabled    bool
+	labWave1      waveKind
+	labWave2      waveKind
+	labFreq1      float64
+	labFreq2      float64
+	labPhase2Off  float64 // offset in cycles [0, 1)
+	labSub        bool    // false = ADD, true = SUB
+	labGainTarget float64
+	labGainCur    float64
+	labPhase1     float64
+	labPhase2     float64
 }
 
 // New creates a chiptune Synth running at sampleRate Hz (e.g. 44100).
@@ -216,13 +243,52 @@ func (s *Synth) RegisterSFX(name string, steps []SFXStep) {
 	s.customSFX[name] = cp
 }
 
-// RegisterBank registers all songs and SFX definitions from a game AudioBank.
+// SetSynthLab configures the continuous dual-oscillator wave-interference synthesizer.
+func (s *Synth) SetSynthLab(spec SynthLabSpec) {
+	s.labEnabled = spec.Enabled
+	s.labWave1 = parseWaveKind(spec.Wave1)
+	s.labWave2 = parseWaveKind(spec.Wave2)
+	f1 := spec.Freq1
+	if f1 <= 0 {
+		f1 = 220
+	}
+	f1 = max(40.0, min(2000.0, f1))
+	f2 := spec.Freq2
+	if f2 <= 0 {
+		f2 = f1
+	}
+	f2 = max(40.0, min(2000.0, f2))
+	s.labFreq1 = f1
+	s.labFreq2 = f2
+
+	off := math.Mod(spec.Phase2, 360.0) / 360.0
+	if off < 0 {
+		off += 1.0
+	}
+	s.labPhase2Off = off
+	s.labSub = strings.EqualFold(strings.TrimSpace(spec.Op), "sub")
+
+	if !spec.Enabled {
+		s.labGainTarget = 0
+		return
+	}
+	g := spec.Gain
+	if g <= 0 {
+		g = 0.34
+	}
+	s.labGainTarget = min(0.60, g)
+}
+
+// RegisterBank registers all songs, SFX definitions, and optional SynthLab state from a game AudioBank.
 func (s *Synth) RegisterBank(bank AudioBank) {
 	for name, sg := range bank.Songs {
 		s.RegisterSong(name, sg)
 	}
 	for name, steps := range bank.SFX {
 		s.RegisterSFX(name, steps)
+	}
+	if bank.SynthLab != nil {
+		s.SetSynthLab(*bank.SynthLab)
 	}
 }
 
@@ -485,6 +551,9 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 		lpAlpha = w / (w + 1.0)
 	}
 
+	labGainStep := dt / 0.006 // ~6ms linear click-free ramp on mute/unmute
+	labActive := s.labEnabled || s.labGainCur > 0
+
 	for i := 0; i < numSamples; i++ {
 		t := s.nowSec + float64(i)*dt
 		mix := 0.0
@@ -495,6 +564,16 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 				continue
 			}
 			mix += v.sample(age, dt, s.noiseBuf, spec.PulseDuty)
+		}
+		if labActive {
+			if s.labGainCur < s.labGainTarget {
+				s.labGainCur = min(s.labGainTarget, s.labGainCur+labGainStep)
+			} else if s.labGainCur > s.labGainTarget {
+				s.labGainCur = max(s.labGainTarget, s.labGainCur-labGainStep)
+			}
+			if s.labGainCur > 0 {
+				mix += s.sampleSynthLab(dt) * s.labGainCur
+			}
 		}
 		if hpAlpha > 0 {
 			s.outHPState = hpAlpha * (s.outHPState + mix - s.outHPPrevIn)
@@ -851,6 +930,64 @@ func (v *voice) sample(age, dt float64, noiseBuf []float64, pulseDuty float64) f
 	}
 
 	return raw * gain
+}
+
+func (s *Synth) sampleSynthLab(dt float64) float64 {
+	s.labPhase1 += s.labFreq1 * dt
+	if s.labPhase1 >= 1 {
+		s.labPhase1 -= math.Floor(s.labPhase1)
+	}
+
+	var p2 float64
+	if math.Abs(s.labFreq1-s.labFreq2) < 1e-9 {
+		// Exact phase lock when frequencies match so SUB / 180 deg yields pure mathematical cancellation.
+		s.labPhase2 = s.labPhase1
+		p2 = s.labPhase1 + s.labPhase2Off
+	} else {
+		s.labPhase2 += s.labFreq2 * dt
+		if s.labPhase2 >= 1 {
+			s.labPhase2 -= math.Floor(s.labPhase2)
+		}
+		p2 = s.labPhase2 + s.labPhase2Off
+	}
+	if p2 >= 1 {
+		p2 -= math.Floor(p2)
+	}
+
+	w1 := evalLabWave(s.labWave1, s.labPhase1)
+	w2 := evalLabWave(s.labWave2, p2)
+	if s.labSub {
+		return 0.5 * (w1 - w2)
+	}
+	return 0.5 * (w1 + w2)
+}
+
+func evalLabWave(w waveKind, phase float64) float64 {
+	switch w {
+	case waveSine:
+		return math.Sin(phase * 2 * math.Pi)
+	case waveTriangle:
+		// Sine-aligned odd triangle: 0 at 0, +1 at 0.25, 0 at 0.5, -1 at 0.75.
+		switch {
+		case phase < 0.25:
+			return 4 * phase
+		case phase < 0.75:
+			return 2 - 4*phase
+		default:
+			return 4*phase - 4
+		}
+	case waveSawtooth:
+		// Zero-crossing rising sawtooth: 0 -> +1, jumps to -1 -> 0.
+		if phase < 0.5 {
+			return 2 * phase
+		}
+		return 2*phase - 2
+	default: // waveSquare
+		if phase < 0.5 {
+			return 1
+		}
+		return -1
+	}
 }
 
 func midiHz(n int) float64 {
