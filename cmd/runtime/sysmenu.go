@@ -324,7 +324,15 @@ func (m *sysMenu) openWithBackdrop(framePix []byte) {
 		if len(m.pausedBackdrop) != len(framePix) {
 			m.pausedBackdrop = make([]byte, len(framePix))
 		}
-		copy(m.pausedBackdrop, framePix)
+		// Pre-bake a desaturated, near-black obsidian-violet dim (~5% monochrome ghost)
+		// so the paused game recedes deeply and the GAYMBOIII OS menu commands the screen.
+		for i := 0; i+3 < len(framePix); i += 4 {
+			lum := (uint32(framePix[i])*77 + uint32(framePix[i+1])*150 + uint32(framePix[i+2])*29) >> 8
+			m.pausedBackdrop[i] = uint8(4 + (lum*5)/100)
+			m.pausedBackdrop[i+1] = uint8(2 + (lum*3)/100)
+			m.pausedBackdrop[i+2] = uint8(10 + (lum*8)/100)
+			m.pausedBackdrop[i+3] = 255
+		}
 	}
 	m.refreshHardwareStatus()
 }
@@ -432,14 +440,13 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		return
 	}
 
-	// Restore frozen paused game frame and apply a rich dark-violet vignette dim.
+	// Restore pre-dimmed desaturated paused game backdrop.
 	if len(m.pausedBackdrop) == len(c.Pix) {
 		copy(c.Pix, m.pausedBackdrop)
 	} else {
-		c.Clear(fb.RGB(10, 6, 22))
+		c.Clear(fb.RGB(4, 2, 10))
 	}
 	c.Alpha = 255
-	c.FillRect(0, 0, c.Width, c.Height, fb.Color{R: 6, G: 3, B: 16, A: 228})
 
 	const (
 		panelW = 248
@@ -449,15 +456,15 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	py := (c.Height - panelH) / 2
 
 	// Drop shadow + dark-purple obsidian panel + royal-purple border + subtle lavender top sheen.
-	c.FillRect(px+4, py+4, panelW, panelH, fb.Color{R: 2, G: 1, B: 8, A: 185})
+	c.FillRect(px+4, py+4, panelW, panelH, fb.Color{R: 1, G: 0, B: 4, A: 210})
 	c.FillRect(px, py, panelW, panelH, fb.RGB(16, 9, 34))
 	c.DrawRect(px, py, panelW, panelH, fb.RGB(146, 88, 248))
 	c.FillRect(px+2, py+1, panelW-4, 1, fb.Color{R: 206, G: 174, B: 255, A: 110})
 
-	// Header band: GAYMBOIII title on left, live battery readout on right.
+	// Header band: GAYMBOIII OS title on left, live battery readout on right.
 	c.FillRect(px+1, py+1, panelW-2, 23, fb.RGB(28, 16, 58))
 	c.FillRect(px+1, py+24, panelW-2, 1, fb.RGB(84, 48, 152))
-	c.DrawText(px+10, py+9, "GAYMBOIII", fb.RGB(238, 228, 255), 1)
+	c.DrawText(px+10, py+9, "GAYMBOIII OS", fb.RGB(238, 228, 255), 1)
 	if m.batteryPct >= 0 {
 		m.drawBatteryBadge(c, px+panelW-10, py+8)
 	} else {
