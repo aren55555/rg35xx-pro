@@ -14,3 +14,11 @@ path = "games/times-table"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "flag-quiz"
+title = "Flag Quiz"
+path = "games/flag-quiz"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true

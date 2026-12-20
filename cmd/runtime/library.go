@@ -556,6 +556,10 @@ func loadOrRenderCover(gameDir, id, title string) *fb.Canvas {
 		renderTimesTableCover(c)
 		return c
 	}
+	if strings.Contains(lower, "flag") {
+		renderFlagQuizCover(c)
+		return c
+	}
 
 	// Generic dark-purple cartridge cover with monogram for future games.
 	for y := 0; y < ch; y++ {
@@ -678,6 +682,67 @@ func renderTimesTableCover(c *fb.Canvas) {
 	c.FillRect(0, 57, w, h-57, fb.RGB(14, 18, 38))
 	c.FillRect(0, 57, w, 1, fb.RGB(84, 224, 168))
 	badge := "10 X 10"
+	bw := len(badge)*6 - 1
+	c.DrawText((w-bw)/2, 62, badge, fb.RGB(255, 224, 84), 1)
+}
+
+// renderFlagQuizCover paints a crisp 96x72 miniature pixel-art cover for Flag Quiz
+// (pixel-art Earth globe flanked by colorful miniature world flags + "40 FLAGS" badge).
+func renderFlagQuizCover(c *fb.Canvas) {
+	w, h := c.Width, c.Height
+	c.Alpha = 255
+
+	// Deep starlit midnight sky.
+	for y := 0; y < h; y++ {
+		t := float64(y) / float64(max(h-1, 1))
+		c.FillRect(0, y, w, 1, fb.RGB(
+			splashLerpU8(10, 18, t),
+			splashLerpU8(18, 30, t),
+			splashLerpU8(48, 66, t),
+		))
+	}
+	for _, st := range [][2]int{{10, 8}, {86, 9}, {48, 6}, {14, 48}, {84, 46}} {
+		c.SetPixel(st[0], st[1], fb.RGB(230, 238, 255))
+	}
+
+	// Pixel-art Earth globe in the center.
+	gx, gy := 48, 29
+	c.FillCircle(gx, gy, 19, fb.RGB(36, 114, 214))
+	c.FillCircle(gx, gy, 17, fb.RGB(44, 134, 232))
+	// Stylized green continents.
+	c.FillRect(gx-12, gy-9, 9, 6, fb.RGB(62, 198, 108))
+	c.FillRect(gx-9, gy-3, 6, 8, fb.RGB(52, 182, 98))
+	c.FillRect(gx+2, gy-10, 10, 7, fb.RGB(62, 198, 108))
+	c.FillRect(gx+4, gy-2, 8, 9, fb.RGB(52, 182, 98))
+	c.FillRect(gx+10, gy+8, 5, 4, fb.RGB(62, 198, 108))
+
+	// Mini Japan flag (top-left).
+	c.DrawRect(6, 12, 22, 15, fb.RGB(180, 194, 224))
+	c.FillRect(7, 13, 20, 13, fb.RGB(255, 255, 255))
+	c.FillCircle(17, 19, 4, fb.RGB(204, 20, 44))
+
+	// Mini Brazil flag (top-right).
+	c.DrawRect(68, 12, 22, 15, fb.RGB(180, 194, 224))
+	c.FillRect(69, 13, 20, 13, fb.RGB(14, 158, 64))
+	c.FillRect(74, 16, 10, 7, fb.RGB(255, 220, 34))
+	c.FillCircle(79, 19, 3, fb.RGB(22, 56, 148))
+
+	// Mini France flag (bottom-left).
+	c.DrawRect(7, 34, 21, 14, fb.RGB(180, 194, 224))
+	c.FillRect(8, 35, 6, 12, fb.RGB(20, 56, 168))
+	c.FillRect(14, 35, 7, 12, fb.RGB(255, 255, 255))
+	c.FillRect(21, 35, 6, 12, fb.RGB(224, 38, 52))
+
+	// Mini Sweden flag (bottom-right).
+	c.DrawRect(68, 34, 21, 14, fb.RGB(180, 194, 224))
+	c.FillRect(69, 35, 19, 12, fb.RGB(18, 106, 178))
+	c.FillRect(74, 35, 3, 12, fb.RGB(254, 206, 18))
+	c.FillRect(69, 40, 19, 3, fb.RGB(254, 206, 18))
+
+	// Bottom badge bar.
+	c.FillRect(0, 57, w, h-57, fb.RGB(12, 16, 36))
+	c.FillRect(0, 57, w, 1, fb.RGB(96, 162, 255))
+	badge := "40 FLAGS"
 	bw := len(badge)*6 - 1
 	c.DrawText((w-bw)/2, 62, badge, fb.RGB(255, 224, 84), 1)
 }
