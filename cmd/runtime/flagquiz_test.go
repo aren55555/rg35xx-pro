@@ -65,6 +65,29 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 		t.Fatalf("expected rich full-frame flag quiz render, got %d lit pixels", rend.Canvas.NonBlackPixels())
 	}
 
+	// Play through all 40 flags across Levels 1..4 and verify NO flag ever bleeds a single pixel
+	// outside the centered 156x104 flag frame ([111..273) x [25..135)) into the dark background margin!
+	bgColor := fb.RGB(4, 22, 17) // teal theme bg (#041611)
+	assertNoFrameBleed := func(tag string, c *fb.Canvas) {
+		t.Helper()
+		// Check 4px ring immediately outside the outer frame (x=111..272, y=25..134) -> left=107..110, right=273..276, top=21..24.
+		for y := 21; y <= 135; y++ {
+			for _, x := range []int{107, 108, 109, 110, 273, 274, 275, 276} {
+				if got := c.At(x, y); got != bgColor {
+					t.Fatalf("flag bleed detected (%s) at (%d,%d): got %+v, want bg %+v", tag, x, y, got, bgColor)
+				}
+			}
+		}
+		for x := 107; x <= 276; x++ {
+			for y := 21; y <= 24; y++ {
+				if got := c.At(x, y); got != bgColor {
+					t.Fatalf("flag top bleed detected (%s) at (%d,%d): got %+v, want bg %+v", tag, x, y, got, bgColor)
+				}
+			}
+		}
+	}
+	assertNoFrameBleed("initial", rend.Canvas)
+
 	// Press X (Top choice) -> must transition into Reveal and emit either coin or ui_locked SFX.
 	if err := host.SendGamepads([4]elmhost.PadState{{X: true}}); err != nil {
 		t.Fatal(err)
@@ -75,6 +98,49 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 	}
 	if len(revFrame.SFX) == 0 {
 		t.Fatalf("expected immediate audio feedback SFX on answering Flag Quiz question")
+	}
+
+	// Step through all 40 flags (Levels 1..4) verifying zero pixel bleed on every single flag!
+	stepBtn := func(pad elmhost.PadState) elmhost.Frame {
+		if err := host.SendGamepads([4]elmhost.PadState{pad}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatal(err)
+		}
+		if err := host.SendGamepads([4]elmhost.PadState{}); err != nil {
+			t.Fatal(err)
+		}
+		f, err := host.Step(16.666)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	// Skip initial reveal, then sweep remaining 39 flags + 3 level intermissions.
+	_ = stepBtn(elmhost.PadState{Start: true})
+	for q := 1; q < 40; q++ {
+		f, err := host.Step(16.666)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rend.Render(f.Draws)
+		// Only check bleed on Quiz frames (when Level Complete / Victory modal isn't covering the top band).
+		isModal := false
+		for _, d := range f.Draws {
+			if d.Kind == elmhost.CmdText && (d.Str == "NEXT LEVEL" || d.Str == "PLAY AGAIN") {
+				isModal = true
+				break
+			}
+		}
+		if isModal {
+			_ = stepBtn(elmhost.PadState{A: true})
+			q-- // re-check first question of next level
+			continue
+		}
+		assertNoFrameBleed("q", rend.Canvas)
+		_ = stepBtn(elmhost.PadState{A: true})     // answer
+		_ = stepBtn(elmhost.PadState{Start: true}) // skip reveal
 	}
 
 	previewDir := os.Getenv("RG_FLAGQUIZ_PREVIEW_DIR")

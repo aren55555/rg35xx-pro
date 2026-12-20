@@ -876,6 +876,12 @@ drawQuizScreen m pal =
     , rect (fx - 1) (fy - 1) (fw + 2) (fh + 2) "#0A0B10"
     ]
         ++ Flags.drawFlag m.current.id fx fy fw fh
+        ++ [ -- Re-stroke crisp 1px inner matte + 2px outer frame edges over flag perimeter.
+             rect (fx - 3) (fy - 3) (fw + 6) 2 frameBdr
+           , rect (fx - 3) (fy + fh + 1) (fw + 6) 2 frameBdr
+           , rect (fx - 3) (fy - 3) 2 (fh + 6) frameBdr
+           , rect (fx + fw + 1) (fy - 3) 2 (fh + 6) frameBdr
+           ]
         ++ bannerDraw
         ++ List.concatMap drawChoiceCard slotSpecs
         ++ compass

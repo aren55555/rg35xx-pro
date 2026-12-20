@@ -312,16 +312,16 @@ drawFlag id x y w h =
                 cy =
                     y + h // 2
             in
-            [ rect x y w h "#012169"
-            , line x y (x + w) (y + h) 16 "#FFFFFF"
-            , line (x + w) y x (y + h) 16 "#FFFFFF"
-            , line x y (x + w) (y + h) 6 "#C8102E"
-            , line (x + w) y x (y + h) 6 "#C8102E"
-            , rect (cx - 14) y 28 h "#FFFFFF"
-            , rect x (cy - 14) w 28 "#FFFFFF"
-            , rect (cx - 8) y 16 h "#C8102E"
-            , rect x (cy - 8) w 16 "#C8102E"
-            ]
+            [ rect x y w h "#012169" ]
+                ++ clippedDiag x y w h x y (x + w - 1) (y + h - 1) 12 "#FFFFFF"
+                ++ clippedDiag x y w h (x + w - 1) y x (y + h - 1) 12 "#FFFFFF"
+                ++ clippedDiag x y w h x y (x + w - 1) (y + h - 1) 5 "#C8102E"
+                ++ clippedDiag x y w h (x + w - 1) y x (y + h - 1) 5 "#C8102E"
+                ++ [ rect (cx - 14) y 28 h "#FFFFFF"
+                   , rect x (cy - 14) w 28 "#FFFFFF"
+                   , rect (cx - 8) y 16 h "#C8102E"
+                   , rect x (cy - 8) w 16 "#C8102E"
+                   ]
 
         "france" ->
             vTri x y w h "#002395" "#FFFFFF" "#ED2939"
@@ -533,22 +533,22 @@ drawFlag id x y w h =
                 uy =
                     y + uh // 2
             in
-            [ rect x y w h "#00008B"
-            , line x y (x + uw) (y + uh) 8 "#FFFFFF"
-            , line (x + uw) y x (y + uh) 8 "#FFFFFF"
-            , line x y (x + uw) (y + uh) 3 "#C8102E"
-            , line (x + uw) y x (y + uh) 3 "#C8102E"
-            , rect (ux - 7) y 14 uh "#FFFFFF"
-            , rect x (uy - 7) uw 14 "#FFFFFF"
-            , rect (ux - 4) y 8 uh "#C8102E"
-            , rect x (uy - 4) uw 8 "#C8102E"
-            , sprite "star_w" (x + 38) (y + 78) 2 2.0
-            , sprite "star_w" (x + 116) (y + 22) 2 1.2
-            , sprite "star_w" (x + 100) (y + 46) 2 1.2
-            , sprite "star_w" (x + 132) (y + 42) 2 1.2
-            , sprite "star_w" (x + 116) (y + 76) 2 1.3
-            , rect (x + 123) (y + 56) 4 4 "#FFFFFF"
-            ]
+            [ rect x y w h "#00008B" ]
+                ++ clippedDiag x y uw uh x y (x + uw - 1) (y + uh - 1) 6 "#FFFFFF"
+                ++ clippedDiag x y uw uh (x + uw - 1) y x (y + uh - 1) 6 "#FFFFFF"
+                ++ clippedDiag x y uw uh x y (x + uw - 1) (y + uh - 1) 2 "#C8102E"
+                ++ clippedDiag x y uw uh (x + uw - 1) y x (y + uh - 1) 2 "#C8102E"
+                ++ [ rect (ux - 7) y 14 uh "#FFFFFF"
+                   , rect x (uy - 7) uw 14 "#FFFFFF"
+                   , rect (ux - 4) y 8 uh "#C8102E"
+                   , rect x (uy - 4) uw 8 "#C8102E"
+                   , sprite "star_w" (x + 38) (y + 78) 2 2.0
+                   , sprite "star_w" (x + 116) (y + 22) 2 1.2
+                   , sprite "star_w" (x + 100) (y + 46) 2 1.2
+                   , sprite "star_w" (x + 132) (y + 42) 2 1.2
+                   , sprite "star_w" (x + 116) (y + 76) 2 1.3
+                   , rect (x + 123) (y + 56) 4 4 "#FFFFFF"
+                   ]
 
         "south-korea" ->
             let
@@ -557,27 +557,42 @@ drawFlag id x y w h =
 
                 cy =
                     y + h // 2
+
+                blueBottomHalf =
+                    List.range 0 22
+                        |> List.filterMap
+                            (\dy ->
+                                let
+                                    span =
+                                        floor (sqrt (toFloat (22 * 22 - dy * dy)))
+                                in
+                                if span > 0 then
+                                    Just (rect (cx - span) (cy + dy) (span * 2) 1 "#0047A0")
+
+                                else
+                                    Nothing
+                            )
             in
             [ rect x y w h "#FFFFFF"
             , circle cx cy 22 "#CD2E3A" True
-            , rect (cx - 22) cy 44 23 "#0047A0"
-            , circle (cx - 11) cy 11 "#CD2E3A" True
-            , circle (cx + 11) cy 11 "#0047A0" True
-            , circle cx cy 24 "#FFFFFF" False
-            -- 4 corner trigrams (crisp diagonal black bars)
-            , line (x + 22) (y + 26) (x + 36) (y + 12) 3 "#16161A"
-            , line (x + 27) (y + 31) (x + 41) (y + 17) 3 "#16161A"
-            , line (x + 32) (y + 36) (x + 46) (y + 22) 3 "#16161A"
-            , line (x + w - 36) (y + 12) (x + w - 22) (y + 26) 3 "#16161A"
-            , line (x + w - 41) (y + 17) (x + w - 27) (y + 31) 3 "#16161A"
-            , line (x + w - 46) (y + 22) (x + w - 32) (y + 36) 3 "#16161A"
-            , line (x + 22) (y + h - 26) (x + 36) (y + h - 12) 3 "#16161A"
-            , line (x + 27) (y + h - 31) (x + 41) (y + h - 17) 3 "#16161A"
-            , line (x + 32) (y + h - 36) (x + 46) (y + h - 22) 3 "#16161A"
-            , line (x + w - 36) (y + h - 12) (x + w - 22) (y + h - 26) 3 "#16161A"
-            , line (x + w - 41) (y + h - 17) (x + w - 27) (y + h - 31) 3 "#16161A"
-            , line (x + w - 46) (y + h - 22) (x + w - 32) (y + h - 36) 3 "#16161A"
             ]
+                ++ blueBottomHalf
+                ++ [ circle (cx - 11) cy 11 "#CD2E3A" True
+                   , circle (cx + 11) cy 11 "#0047A0" True
+                   -- 4 corner trigrams (crisp diagonal black bars well inside frame)
+                   , line (x + 22) (y + 26) (x + 36) (y + 12) 3 "#16161A"
+                   , line (x + 27) (y + 31) (x + 41) (y + 17) 3 "#16161A"
+                   , line (x + 32) (y + 36) (x + 46) (y + 22) 3 "#16161A"
+                   , line (x + w - 36) (y + 12) (x + w - 22) (y + 26) 3 "#16161A"
+                   , line (x + w - 41) (y + 17) (x + w - 27) (y + 31) 3 "#16161A"
+                   , line (x + w - 46) (y + 22) (x + w - 32) (y + 36) 3 "#16161A"
+                   , line (x + 22) (y + h - 26) (x + 36) (y + h - 12) 3 "#16161A"
+                   , line (x + 27) (y + h - 31) (x + 41) (y + h - 17) 3 "#16161A"
+                   , line (x + 32) (y + h - 36) (x + 46) (y + h - 22) 3 "#16161A"
+                   , line (x + w - 36) (y + h - 12) (x + w - 22) (y + h - 26) 3 "#16161A"
+                   , line (x + w - 41) (y + h - 17) (x + w - 27) (y + h - 31) 3 "#16161A"
+                   , line (x + w - 46) (y + h - 22) (x + w - 32) (y + h - 36) 3 "#16161A"
+                   ]
 
         "jamaica" ->
             let
@@ -612,9 +627,8 @@ drawFlag id x y w h =
             [ rect x y w h "#009B3A" ]
                 ++ leftTri
                 ++ rightTri
-                ++ [ line x y (x + w) (y + h) 14 "#FED100"
-                   , line (x + w) y x (y + h) 14 "#FED100"
-                   ]
+                ++ clippedDiag x y w h x y (x + w - 1) (y + h - 1) 11 "#FED100"
+                ++ clippedDiag x y w h (x + w - 1) y x (y + h - 1) 11 "#FED100"
 
         "south-africa" ->
             let
@@ -652,12 +666,12 @@ drawFlag id x y w h =
             [ rect x y w (h // 2) "#E03C31"
             , rect x (y + h // 2) w (h - h // 2) "#001489"
             , rect x (cy - 16) w 32 "#FFFFFF"
-            , line x y (x + 68) cy 24 "#FFFFFF"
-            , line x (y + h) (x + 68) cy 24 "#FFFFFF"
-            , rect x (cy - 10) w 20 "#007749"
-            , line x y (x + 68) cy 14 "#007749"
-            , line x (y + h) (x + 68) cy 14 "#007749"
             ]
+                ++ clippedDiag x y w h x y (x + 68) cy 19 "#FFFFFF"
+                ++ clippedDiag x y w h x (y + h - 1) (x + 68) cy 19 "#FFFFFF"
+                ++ [ rect x (cy - 10) w 20 "#007749" ]
+                ++ clippedDiag x y w h x y (x + 68) cy 11 "#007749"
+                ++ clippedDiag x y w h x (y + h - 1) (x + 68) cy 11 "#007749"
                 ++ goldTri
                 ++ blackTri
 
@@ -721,6 +735,44 @@ drawFlag id x y w h =
 
 
 -- PRIMITIVE HELPERS
+
+
+-- Scanline-clipped diagonal band strictly confined to [bx, bx+bw) x [by, by+bh).
+clippedDiag : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> List E.Value
+clippedDiag bx by bw bh x0 y0 x1 y1 halfW col =
+    let
+        minY =
+            max by (min y0 y1)
+
+        maxY =
+            min (by + bh - 1) (max y0 y1)
+
+        dyTotal =
+            y1 - y0
+    in
+    if dyTotal == 0 then
+        []
+
+    else
+        List.range minY maxY
+            |> List.filterMap
+                (\sy ->
+                    let
+                        cx =
+                            x0 + ((sy - y0) * (x1 - x0)) // dyTotal
+
+                        rx0 =
+                            max bx (cx - halfW)
+
+                        rx1 =
+                            min (bx + bw) (cx + halfW + 1)
+                    in
+                    if rx1 > rx0 then
+                        Just (rect rx0 sy (rx1 - rx0) 1 col)
+
+                    else
+                        Nothing
+                )
 
 
 vTri : Int -> Int -> Int -> Int -> String -> String -> String -> List E.Value
