@@ -120,30 +120,45 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	_ = host.Present(rend.Canvas.Pix)
 	_ = host.PollInput()
 
-	elm, err := elmhost.NewFromFile(gamePath, elmCfg)
+	volHUD := newVolumeHUD(host)
+	defer volHUD.Close()
+	menu := newSysMenu(host, volHUD)
+
+	bootElm := func() (*elmhost.Host, *audio.Synth, error) {
+		e, err := elmhost.NewFromFile(gamePath, elmCfg)
+		if err != nil {
+			return nil, nil, err
+		}
+		if sheet, ok := e.SpriteSheet(); ok {
+			rend.BakeSprites(sheet)
+		}
+		s := audio.New(host.SampleRate())
+		for _, bankRaw := range e.DrainAudioBanks() {
+			if err := s.RegisterBankJSON(bankRaw); err != nil {
+				fmt.Fprintf(os.Stderr, "rg-runtime audio bank warning: %v\n", err)
+			}
+		}
+		s.SetTrack(e.MusicTrack())
+		return e, s, nil
+	}
+
+	elm, synth, err := bootElm()
 	if err != nil {
 		return err
 	}
-	defer elm.Close()
-
-	if sheet, ok := elm.SpriteSheet(); ok {
-		rend.BakeSprites(sheet)
-	}
-
-	synth := audio.New(host.SampleRate())
-	for _, bankRaw := range elm.DrainAudioBanks() {
-		if err := synth.RegisterBankJSON(bankRaw); err != nil {
-			fmt.Fprintf(os.Stderr, "rg-runtime audio bank warning: %v\n", err)
+	defer func() {
+		if elm != nil {
+			elm.Close()
 		}
-	}
-	synth.SetTrack(elm.MusicTrack())
+	}()
 	bootDur := time.Since(bootStart)
 
 	const targetFrameDuration = time.Second / 60
 	samplesPerFrame := host.SampleRate() / 60
+	// On real SDL2/PipeWire hardware (!isSim), keep ~80ms buffered so 45-55 FPS frames on
+	// Cortex-A53 never underrun or crackle (fixing fixed 16.67ms push starvation at <60 FPS).
+	targetQueuedBytes := uint32(host.SampleRate() * 2 * 80 / 1000)
 
-	start := time.Now()
-	prevTick := start
 	var (
 		totalFrames       int
 		totalAudioSamples int64
@@ -151,6 +166,17 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 		totalRenderDur    time.Duration
 		maxControllers    int
 	)
+
+	if host.AudioReady() && !isSim {
+		prefill := synth.RenderFrame(int(targetQueuedBytes / 2))
+		if err := host.QueueAudio(prefill); err != nil {
+			return err
+		}
+		totalAudioSamples += int64(len(prefill))
+	}
+
+	start := time.Now()
+	prevTick := start
 
 	for {
 		frameStart := time.Now()
@@ -161,6 +187,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 		}
 
 		in := host.PollInput()
+		volHUD.Update(in, frameStart)
 		if in.ControllersOpen > maxControllers {
 			maxControllers = in.ControllersOpen
 		}
@@ -170,6 +197,48 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 			}
 		} else if in.QuitRequested() {
 			break
+		}
+
+		// Handle physical M (Menu) button pause overlay & system controls.
+		switch menu.HandleInput(in, rend.Canvas.Pix, frameStart) {
+		case sysActionRestart:
+			drawLoadingSplash(rend.Canvas, "MOUNT DIABLO", "RESTARTING...")
+			_ = host.Present(rend.Canvas.Pix)
+			_ = host.PollInput()
+			if elm != nil {
+				elm.Close()
+				elm = nil
+			}
+			var restartErr error
+			elm, synth, restartErr = bootElm()
+			if restartErr != nil {
+				return restartErr
+			}
+			prevTick = time.Now()
+			continue
+		case sysActionSleep:
+			menu.ExecuteSleep()
+			prevTick = time.Now()
+			continue
+		case sysActionPowerOff:
+			menu.ExecutePowerOff()
+			return nil
+		}
+
+		if menu.Open() {
+			menu.Draw(rend.Canvas)
+			volHUD.Draw(rend.Canvas, frameStart)
+			if err := host.Present(rend.Canvas.Pix); err != nil {
+				return err
+			}
+			if host.AudioReady() {
+				silence := make([]int16, samplesPerFrame)
+				if isSim || host.QueuedAudioBytes() < targetQueuedBytes {
+					_ = host.QueueAudio(silence)
+				}
+			}
+			paceFrame(frameStart, targetFrameDuration, isSim)
+			continue
 		}
 
 		var pads [4]elmhost.PadState
@@ -202,6 +271,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 
 		t1 := time.Now()
 		rend.Render(frame.Draws)
+		volHUD.Draw(rend.Canvas, frameStart)
 		if err := host.Present(rend.Canvas.Pix); err != nil {
 			return err
 		}
@@ -218,12 +288,27 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 			synth.Play(cue)
 		}
 
-		if host.AudioReady() && host.QueuedAudioBytes() < uint32(samplesPerFrame*2*4) {
-			pcm := synth.RenderFrame(samplesPerFrame)
-			if err := host.QueueAudio(pcm); err != nil {
-				return err
+		if host.AudioReady() {
+			if isSim {
+				pcm := synth.RenderFrame(samplesPerFrame)
+				if err := host.QueueAudio(pcm); err != nil {
+					return err
+				}
+				totalAudioSamples += int64(len(pcm))
+			} else if queued := host.QueuedAudioBytes(); queued < targetQueuedBytes {
+				needSamples := int((targetQueuedBytes - queued) / 2)
+				if needSamples < samplesPerFrame/2 {
+					needSamples = samplesPerFrame / 2
+				}
+				if needSamples > samplesPerFrame*4 {
+					needSamples = samplesPerFrame * 4
+				}
+				pcm := synth.RenderFrame(needSamples)
+				if err := host.QueueAudio(pcm); err != nil {
+					return err
+				}
+				totalAudioSamples += int64(len(pcm))
 			}
-			totalAudioSamples += int64(len(pcm))
 		} else {
 			// Keep synth clock advancing even when audio is muted/disabled.
 			_ = synth.RenderFrame(samplesPerFrame)
@@ -279,6 +364,9 @@ func runSmoke(maxFrames int, windowed, mute bool, simAddr string) error {
 	}
 	defer host.Close()
 
+	volHUD := newVolumeHUD(host)
+	defer volHUD.Close()
+
 	app := smoke.New(host.SampleRate())
 
 	const targetFrameDuration = time.Second / 60
@@ -294,6 +382,7 @@ func runSmoke(maxFrames int, windowed, mute bool, simAddr string) error {
 		frameStart := time.Now()
 
 		in := host.PollInput()
+		volHUD.Update(in, frameStart)
 		if in.ControllersOpen > maxControllers {
 			maxControllers = in.ControllersOpen
 		}
@@ -302,6 +391,7 @@ func runSmoke(maxFrames int, windowed, mute bool, simAddr string) error {
 		}
 
 		pcm := app.Step(in, displayFPS)
+		volHUD.Draw(app.Canvas, frameStart)
 		if err := host.Present(app.Canvas.Pix); err != nil {
 			return err
 		}

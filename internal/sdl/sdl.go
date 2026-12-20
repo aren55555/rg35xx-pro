@@ -322,6 +322,12 @@ func (h *Host) PollInput() InputState {
 		if C.rg_key_pressed(keys, C.SDL_SCANCODE_M) != 0 {
 			st.Menu = true
 		}
+		if C.rg_key_pressed(keys, C.SDL_SCANCODE_VOLUMEUP) != 0 {
+			st.VolumeUp = true
+		}
+		if C.rg_key_pressed(keys, C.SDL_SCANCODE_VOLUMEDOWN) != 0 {
+			st.VolumeDown = true
+		}
 	}
 
 	// Merge all connected SDL_GameControllers (including RG35XX Pro's muOS-Keys)
@@ -389,6 +395,17 @@ func (h *Host) PollInput() InputState {
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_GUIDE) != 0 {
 			st.Menu = true
+		}
+		// RG35XX Pro muOS-Keys exposes physical volume rocker as raw joystick buttons b0 (down) and b1 (up).
+		if name := C.SDL_GameControllerName(ctrl); name != nil && C.GoString(name) == "muOS-Keys" {
+			if joy := C.SDL_GameControllerGetJoystick(ctrl); joy != nil {
+				if C.SDL_JoystickGetButton(joy, 0) != 0 {
+					st.VolumeDown = true
+				}
+				if C.SDL_JoystickGetButton(joy, 1) != 0 {
+					st.VolumeUp = true
+				}
+			}
 		}
 
 		lx := normalizeAxis(C.SDL_GameControllerGetAxis(ctrl, C.SDL_CONTROLLER_AXIS_LEFTX))

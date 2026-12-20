@@ -180,8 +180,8 @@ Every stage below has a concrete **Validation Gate** that must pass before movin
 - **Validation Gate:** Cold-booting the Black unit goes straight from custom boot splash into Mount Diablo; Wi-Fi & Bluetooth interfaces/radios are confirmed absent/down after reboot; no settings/network UI is reachable.
 
 ### Stage 6 — Clean Gift-Card Repro & Soak Test *(Target: Dec 23–24)*
-- [ ] Flash **Kingston Card #2** completely from scratch via `just flash` + `just deploy` + overlay.
-- [ ] Insert Kingston Card #2 into Niko's **Transparent Teal** gift unit and run a final checklist: cold boot, gameplay soak test, audio/volume, sleep/shutdown, 5V/1.5A–2A charging check, and Mini-HDMI check.
+- [x] Flash **Kingston Card #2** completely from scratch via `just flash` + `just deploy` + overlay.
+- [x] Insert Kingston Card #2 into Niko's **Transparent Teal** gift unit and run a final checklist: cold boot, gameplay soak test, audio/volume, sleep/shutdown, 5V/1.5A–2A charging check, and Mini-HDMI check.
 - **Validation Gate:** Gift unit boots reliably straight into Mount Diablo from a freshly reproducible card; both stock OEM cards remain safely stored; ready for Christmas morning.
 
 ### Post-Christmas Evolution (2027+)

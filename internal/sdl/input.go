@@ -30,22 +30,24 @@ type PadSnapshot struct {
 
 // InputState captures the live handheld/gamepad + keyboard button and stick state.
 type InputState struct {
-	Up     bool
-	Down   bool
-	Left   bool
-	Right  bool
-	A      bool
-	B      bool
-	X      bool
-	Y      bool
-	L1     bool
-	R1     bool
-	L2     bool
-	R2     bool
-	Select bool
-	Start  bool
-	Menu   bool
-	Quit   bool
+	Up         bool
+	Down       bool
+	Left       bool
+	Right      bool
+	A          bool
+	B          bool
+	X          bool
+	Y          bool
+	L1         bool
+	R1         bool
+	L2         bool
+	R2         bool
+	Select     bool
+	Start      bool
+	Menu       bool
+	VolumeUp   bool
+	VolumeDown bool
+	Quit       bool
 
 	// Normalized stick axes in [-1.0, 1.0].
 	LeftX  float32
