@@ -101,6 +101,7 @@ type alias Model =
     , totalAnswered : Int
     , streak : Int
     , bestStreak : Int
+    , elapsedSec : Float
     , pulseTime : Float
     , musicOn : Bool
     , pad : Pad
@@ -166,6 +167,7 @@ startGame seed theme musicOn =
             , totalAnswered = 0
             , streak = 0
             , bestStreak = 0
+            , elapsedSec = 0
             , pulseTime = 0
             , musicOn = musicOn
             , pad = emptyPad
@@ -468,6 +470,16 @@ stepGame dt m0 =
         m1 =
             { m0
                 | pulseTime = m0.pulseTime + dt
+                , elapsedSec =
+                    case m0.phase of
+                        Question ->
+                            m0.elapsedSec + dt
+
+                        Reveal _ _ _ ->
+                            m0.elapsedSec + dt
+
+                        _ ->
+                            m0.elapsedSec
                 , musicOn = musicOn
                 , prevPad = p
             }
@@ -763,14 +775,18 @@ drawTopBar m pal =
 
             else
                 "[L] SND OFF"
+
+        timeStr =
+            "TIME " ++ formatElapsed m.elapsedSec
     in
     [ rect 0 0 384 20 pal.headerBg
     , rect 0 20 384 1 pal.headerRule
     , text "FLAG QUIZ" 8 7 pal.textPrimary 0 1
-    , rect 68 5 31 11 pal.pillBg
-    , text lvlTag 72 7 "#FFE044" 0 1
-    , text prog 112 7 pal.accent 0 1
-    , text streakStr 176 7 streakCol 0 1
+    , rect 67 5 31 11 pal.pillBg
+    , text lvlTag 71 7 "#FFE044" 0 1
+    , text prog 106 7 pal.accent 0 1
+    , text streakStr 146 7 streakCol 0 1
+    , text timeStr 218 7 pal.textPrimary 0 1
     , text sndLabel 376 7 pal.textMuted 2 1
     ]
 
@@ -910,9 +926,9 @@ drawLevelComplete m pal =
     , text ("LEVEL " ++ String.fromInt m.level ++ " COMPLETE!") 192 (py + 18) "#FFE044" 1 2
     , text (Flags.levelName m.level) 192 (py + 42) pal.accent 1 1
     , rect (px + 24) (py + 56) (pw - 48) 1 pal.cardBorder
-    , text ("SCORE: " ++ String.fromInt m.levelScore ++ " / " ++ String.fromInt m.levelTotal) 192 (py + 70) "#94F5C6" 1 2
-    , text ("BEST STREAK: " ++ String.fromInt m.bestStreak) 192 (py + 96) pal.textPrimary 1 1
-    , text ("UP NEXT: LV " ++ String.fromInt nextLvl ++ " " ++ Flags.levelName nextLvl) 192 (py + 116) pal.textMuted 1 1
+    , text ("SCORE: " ++ String.fromInt m.levelScore ++ " / " ++ String.fromInt m.levelTotal) 192 (py + 68) "#94F5C6" 1 2
+    , text ("BEST STREAK: " ++ String.fromInt m.bestStreak ++ "   TIME: " ++ formatElapsed m.elapsedSec) 192 (py + 94) pal.textPrimary 1 1
+    , text ("UP NEXT: LV " ++ String.fromInt nextLvl ++ " " ++ Flags.levelName nextLvl) 192 (py + 114) pal.textMuted 1 1
     , rect (px + 24) (py + 132) (pw - 48) 1 pal.cardBorder
     ]
         ++ drawButtonCap 138 (py + 144) "A" "#FF5656"
@@ -946,9 +962,9 @@ drawGrandVictory m pal =
     , text "WORLD FLAG" 192 (py + 16) "#FFE044" 1 2
     , text "MASTER!" 192 (py + 36) "#94F5C6" 1 2
     , rect (px + 24) (py + 58) (pw - 48) 1 pal.cardBorder
-    , text ("FINAL SCORE: " ++ String.fromInt m.totalScore ++ " / " ++ String.fromInt m.totalAnswered) 192 (py + 72) pal.textPrimary 1 2
-    , text ("ACCURACY: " ++ String.fromInt acc ++ "%") 192 (py + 98) pal.accent 1 1
-    , text ("BEST STREAK: " ++ String.fromInt m.bestStreak) 192 (py + 116) "#FFE044" 1 1
+    , text ("FINAL SCORE: " ++ String.fromInt m.totalScore ++ " / " ++ String.fromInt m.totalAnswered) 192 (py + 68) pal.textPrimary 1 2
+    , text ("ACCURACY: " ++ String.fromInt acc ++ "%   TIME: " ++ formatElapsed m.elapsedSec) 192 (py + 94) pal.accent 1 1
+    , text ("BEST STREAK: " ++ String.fromInt m.bestStreak) 192 (py + 114) "#FFE044" 1 1
     , rect (px + 24) (py + 136) (pw - 48) 1 pal.cardBorder
     ]
         ++ drawButtonCap 140 (py + 148) "A" "#FF5656"
@@ -957,6 +973,28 @@ drawGrandVictory m pal =
 
 
 -- HELPERS
+
+
+formatElapsed : Float -> String
+formatElapsed sec =
+    let
+        total =
+            max 0 (floor sec)
+
+        mins =
+            total // 60
+
+        secs =
+            modBy 60 total
+
+        secStr =
+            if secs < 10 then
+                "0" ++ String.fromInt secs
+
+            else
+                String.fromInt secs
+    in
+    String.fromInt mins ++ ":" ++ secStr
 
 
 getAt : Int -> List a -> Maybe a
