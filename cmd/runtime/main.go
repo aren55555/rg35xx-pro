@@ -195,13 +195,9 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 			if wasOpen {
 				lib.SyncButtons(in)
 			} else if launched := lib.HandleInput(in, uiSynth, frameStart); launched != nil {
-				// Let the rising cartridge-launch chime ring briefly over the loading splash.
+				// Let the rising cartridge-launch chime ring briefly over the GAYMBOIII OS loading screen.
 				splashTitle := strings.ToUpper(launched.Title)
-				if strings.Contains(strings.ToLower(launched.ID+" "+launched.Title), "diablo") {
-					drawLoadingSplash(rend.Canvas, splashTitle, "CLIMBING THE MOUNTAIN...")
-				} else {
-					drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", themes.Palette())
-				}
+				drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", themes.Palette())
 				_ = host.Present(rend.Canvas.Pix)
 				if host.AudioReady() {
 					_ = host.QueueAudio(uiSynth.RenderFrame(host.SampleRate() / 4))
@@ -323,12 +319,7 @@ func runElmSession(
 	if splashTitle == "" {
 		splashTitle = "MT. DIABLO"
 	}
-	isDiablo := strings.Contains(strings.ToLower(splashTitle+" "+gamePath), "diablo")
-	if isDiablo {
-		drawLoadingSplash(rend.Canvas, splashTitle, "CLIMBING THE MOUNTAIN...")
-	} else {
-		drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", menu.palette())
-	}
+	drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", menu.palette())
 	_ = host.Present(rend.Canvas.Pix)
 	_ = host.PollInput()
 
@@ -411,11 +402,7 @@ func runElmSession(
 		// Handle physical M (Menu) button pause overlay & system controls.
 		switch menu.HandleInput(in, rend.Canvas.Pix, frameStart) {
 		case sysActionRestart:
-			if isDiablo {
-				drawLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...")
-			} else {
-				drawThemedLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...", menu.palette())
-			}
+			drawThemedLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...", menu.palette())
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()
 			if elm != nil {

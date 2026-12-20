@@ -93,8 +93,8 @@ func drawLoadingSplash(c *fb.Canvas, title, subtitle string) {
 	}
 }
 
-// drawThemedLoadingSplash renders a clean colorway-matched loading frame for non-Diablo games
-// while Node/V8 initializes the Elm bundle.
+// drawThemedLoadingSplash renders the unified colorway-matched GAYMBOIII OS loading screen
+// shown for every game while Node/V8 initializes the Elm bundle.
 func drawThemedLoadingSplash(c *fb.Canvas, title, subtitle string, pal artwork.ThemePalette) {
 	if c == nil || c.Width <= 0 || c.Height <= 0 {
 		return
@@ -102,6 +102,12 @@ func drawThemedLoadingSplash(c *fb.Canvas, title, subtitle string, pal artwork.T
 	drawLibraryBackdrop(c, pal)
 	w, h := c.Width, c.Height
 	c.Alpha = 255
+
+	// Top GAYMBOIII OS header bar so loading is unmistakably part of the console OS.
+	c.FillRect(0, 0, w, 25, pal.HeaderBg)
+	c.FillRect(0, 25, w, 1, pal.HeaderRule)
+	drawMiniEmblemG(c, 10, 6, pal)
+	c.DrawText(27, 9, "GAYMBOIII OS", pal.TextPrimary, 1)
 
 	if title != "" {
 		scale := 3
@@ -111,13 +117,13 @@ func drawThemedLoadingSplash(c *fb.Canvas, title, subtitle string, pal artwork.T
 			tw = (len(title)*6 - 1) * scale
 		}
 		tx := (w - tw) / 2
-		ty := h/2 - 20
+		ty := h/2 - 14
 		c.DrawText(tx+1, ty+2, title, pal.ShadowTint, scale)
 		c.DrawText(tx, ty, title, pal.TextPrimary, scale)
 	}
 	if subtitle != "" {
 		sw := len(subtitle)*6 - 1
-		c.DrawText((w-sw)/2, h/2+18, subtitle, pal.PillText, 1)
+		c.DrawText((w-sw)/2, h/2+24, subtitle, pal.PillText, 1)
 	}
 }
 
