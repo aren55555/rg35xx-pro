@@ -676,8 +676,7 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		case menuPowerOff:
 			prompt = "POWER OFF? [A] YES  [B] NO"
 		}
-		pw := len(prompt)*6 - 1
-		c.DrawText(px+(panelW-pw)/2, footerY+5, prompt, fb.RGB(255, 224, 238), 1)
+		drawCenteredPromptText(c, px, panelW, footerY+5, prompt, fb.RGB(255, 224, 238))
 		return
 	}
 
@@ -689,8 +688,7 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	if m.selected == menuVolume || m.selected == menuBrightness || m.selected == menuColor {
 		hint = fmt.Sprintf("[< >] CHANGE   [B/M] %s", closeVerb)
 	}
-	hw := len(hint)*6 - 1
-	c.DrawText(px+(panelW-hw)/2, footerY+5, hint, pal.TextMuted, 1)
+	drawCenteredPromptText(c, px, panelW, footerY+5, hint, pal.TextMuted)
 }
 
 func (m *sysMenu) drawColorPicker(c *fb.Canvas, rightX, y int, pal artwork.ThemePalette, selected bool) {

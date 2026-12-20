@@ -342,17 +342,13 @@ func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 			py := dockY + (dockH-pillH)/2
 			c.FillRect(px, py, pillW, pillH, pal.CTABg)
 			c.DrawRect(px, py, pillW, pillH, pal.CTABorder)
-			cta := "[A] PLAY"
-			cw := len(cta)*6 - 1
-			c.DrawText(px+(pillW-cw)/2, py+5, cta, pal.TextPrimary, 1)
+			drawCenteredPromptText(c, px, pillW, py+5, "[A] PLAY", pal.TextPrimary)
 		}
 	}
 
 	// 5. Footer controls hint bar (y=216..240).
 	c.FillRect(0, 216, c.Width, 1, pal.CardRidge)
-	hint := "[< >] BROWSE   [A] PLAY   [M] OS MENU"
-	hw := len(hint)*6 - 1
-	c.DrawText((c.Width-hw)/2, 224, hint, pal.TextMuted, 1)
+	drawCenteredPromptText(c, 0, c.Width, 224, "[< >] BROWSE   [A] PLAY   [M] OS MENU", pal.TextMuted)
 }
 
 func drawLibraryBackdrop(c *fb.Canvas, pal artwork.ThemePalette) {

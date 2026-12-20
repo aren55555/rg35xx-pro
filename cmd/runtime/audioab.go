@@ -282,10 +282,8 @@ func (s *abSession) draw(c *fb.Canvas) {
 	prW := len(prompt)*6 - 1
 	c.DrawText((c.Width-prW)/2, 166, prompt, fb.RGB(232, 224, 252), 1)
 
-	h1 := "[< >] SWITCH A/B   [A] PICK ACTIVE"
-	h2 := "[B] TIE   [X] CHANGE TRACK/SFX   [SEL+START] EXIT"
-	c.DrawText((c.Width-(len(h1)*6-1))/2, 190, h1, fb.RGB(178, 148, 242), 1)
-	c.DrawText((c.Width-(len(h2)*6-1))/2, 206, h2, fb.RGB(132, 110, 188), 1)
+	drawCenteredPromptText(c, 0, c.Width, 190, "[< >] SWITCH A/B   [A] PICK ACTIVE", fb.RGB(178, 148, 242))
+	drawCenteredPromptText(c, 0, c.Width, 206, "[B] TIE   [X] CHANGE TRACK/SFX   [SEL+START] EXIT", fb.RGB(132, 110, 188))
 
 	if s.lastVoteLabel != "" {
 		vw := len(s.lastVoteLabel)*6 - 1
@@ -318,8 +316,7 @@ func (s *abSession) drawResults(c *fb.Canvas) {
 		c.DrawText(28, ry+15, st.spec.Desc, fb.RGB(164, 144, 214), 1)
 	}
 
-	foot := "[START] NEW TEST   [X] AUDITION WINNER   [SEL+START] EXIT"
-	c.DrawText((c.Width-(len(foot)*6-1))/2, 206, foot, fb.RGB(176, 152, 234), 1)
+	drawCenteredPromptText(c, 0, c.Width, 206, "[START] NEW TEST   [X] AUDITION WINNER   [SEL+START] EXIT", fb.RGB(176, 152, 234))
 	saved := "SAVED TO MUOS/LOG/AUDIO-AB-RESULTS.TXT"
 	c.DrawText((c.Width-(len(saved)*6-1))/2, 222, saved, fb.RGB(122, 102, 174), 1)
 }
