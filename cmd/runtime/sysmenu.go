@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/aren55555/rg35xx-pro/internal/fb"
@@ -50,6 +51,7 @@ type sysMenu struct {
 	suspendScript string
 	quitScript    string
 	runCmd        func(name string, args ...string)
+	startDetached func(name string, args ...string)
 
 	open           bool
 	selected       sysMenuItem
@@ -96,7 +98,8 @@ func newSysMenu(host runtimeHost, volHUD *volumeHUD) *sysMenu {
 	if hp, ok := host.(hwStateProvider); ok {
 		m.hwProv = hp
 	}
-	m.runCmd = runDetachedScript
+	m.runCmd = runQuickScript
+	m.startDetached = startDetachedSession
 	return m
 }
 
@@ -328,23 +331,24 @@ func (m *sysMenu) currentVolume() (int, bool) {
 	return 50, false
 }
 
-// ExecuteSleep runs muOS suspend.sh cleanly.
+// ExecuteSleep runs muOS suspend.sh in a detached session (no timeout, so wake/RESUME completes).
 func (m *sysMenu) ExecuteSleep() {
-	if runtime.GOOS == "linux" && fileExecutable(m.suspendScript) && m.runCmd != nil {
-		go m.runCmd(m.suspendScript)
+	if runtime.GOOS == "linux" && fileExecutable(m.suspendScript) && m.startDetached != nil {
+		m.startDetached(m.suspendScript)
 	}
 }
 
-// ExecutePowerOff triggers clean muOS shutdown.
+// ExecutePowerOff triggers clean muOS shutdown in a detached session so rg-runtime can exit
+// immediately while quit.sh unmounts storage and powers off without being killed or timing out.
 func (m *sysMenu) ExecutePowerOff() {
-	if runtime.GOOS != "linux" || m.runCmd == nil {
+	if runtime.GOOS != "linux" || m.startDetached == nil {
 		return
 	}
 	if fileExecutable(m.quitScript) {
-		m.runCmd(m.quitScript, "poweroff", "frontend")
+		m.startDetached(m.quitScript, "poweroff", "frontend")
 		return
 	}
-	m.runCmd("poweroff")
+	m.startDetached("poweroff")
 }
 
 // Draw renders the dimmed paused game backdrop plus the dark-purple GAYMBOIII System Menu modal.
@@ -564,8 +568,17 @@ func fileExecutable(path string) bool {
 	return err == nil && !info.IsDir() && info.Mode()&0o111 != 0
 }
 
-func runDetachedScript(name string, args ...string) {
+func runQuickScript(name string, args ...string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = exec.CommandContext(ctx, name, args...).Run()
+}
+
+func startDetachedSession(name string, args ...string) {
+	cmd := exec.Command(name, args...)
+	cmd.Stdin = nil
+	cmd.Stdout = nil
+	cmd.Stderr = nil
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	_ = cmd.Start()
 }
