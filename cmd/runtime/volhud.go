@@ -43,12 +43,13 @@ type volumeHUD struct {
 	hasWpctl  bool
 	useSystem bool
 
-	mu          sync.Mutex
-	pct         int
-	muted       bool
-	initialized bool
-	visibleTill time.Time
-	lastVolBtn  bool
+	mu           sync.Mutex
+	pct          int
+	muted        bool
+	initialized  bool
+	visibleTill  time.Time
+	suppressTill time.Time
+	lastVolBtn   bool
 
 	kickCh chan struct{}
 	stopCh chan struct{}
@@ -113,15 +114,18 @@ func (h *volumeHUD) Level() (int, bool) {
 	return h.pct, h.muted
 }
 
-// SetLevel updates the displayed volume level (e.g. from the in-game System Menu).
+// SetLevel updates the displayed volume level (e.g. from the in-game System Menu)
+// and briefly suppresses background file polling so stale disk reads never snap it back.
 func (h *volumeHUD) SetLevel(pct int, muted bool, showPill bool) {
 	pct = clampPct(pct)
+	now := time.Now()
 	h.mu.Lock()
 	h.pct = pct
 	h.muted = muted || pct == 0
 	h.initialized = true
+	h.suppressTill = now.Add(700 * time.Millisecond)
 	if showPill {
-		h.visibleTill = time.Now().Add(volHUDShowDuration)
+		h.visibleTill = now.Add(volHUDShowDuration)
 	}
 	h.mu.Unlock()
 }
@@ -227,6 +231,9 @@ func (h *volumeHUD) applySample(s volumeSample, now time.Time, forceShow bool) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if !forceShow && now.Before(h.suppressTill) {
+		return
+	}
 	if !h.initialized {
 		h.pct = s.pct
 		h.muted = s.muted

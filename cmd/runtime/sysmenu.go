@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -78,6 +79,17 @@ type sysMenu struct {
 	prevB     bool
 	prevStart bool
 	lastNavAt time.Time
+
+	// Serialized coalescing worker for volume & brightness scripts (prevents out-of-order races).
+	applyMu       sync.Mutex
+	hasPendingVol bool
+	pendingVolRaw int
+	hasPendingBri bool
+	pendingBriRaw int
+	applyCh       chan struct{}
+	stopCh        chan struct{}
+	doneCh        chan struct{}
+	closeOnce     sync.Once
 }
 
 func newSysMenu(host runtimeHost, volHUD *volumeHUD) *sysMenu {
@@ -100,7 +112,60 @@ func newSysMenu(host runtimeHost, volHUD *volumeHUD) *sysMenu {
 	}
 	m.runCmd = runQuickScript
 	m.startDetached = startDetachedSession
+	m.applyCh = make(chan struct{}, 1)
+	m.stopCh = make(chan struct{})
+	m.doneCh = make(chan struct{})
+	go m.applyWorker()
 	return m
+}
+
+// Close stops the serialized hardware adjustment worker cleanly.
+func (m *sysMenu) Close() {
+	m.closeOnce.Do(func() {
+		close(m.stopCh)
+		<-m.doneCh
+	})
+}
+
+func (m *sysMenu) applyWorker() {
+	defer close(m.doneCh)
+	for {
+		select {
+		case <-m.stopCh:
+			return
+		case <-m.applyCh:
+			for {
+				m.applyMu.Lock()
+				doVol := m.hasPendingVol
+				volRaw := m.pendingVolRaw
+				m.hasPendingVol = false
+				doBri := m.hasPendingBri
+				briRaw := m.pendingBriRaw
+				m.hasPendingBri = false
+				m.applyMu.Unlock()
+
+				if !doVol && !doBri {
+					break
+				}
+				if doVol {
+					// Apply immediately to PipeWire if available, then persist via muOS audio.sh.
+					if runtime.GOOS == "linux" && m.runCmd != nil {
+						if _, err := exec.LookPath("wpctl"); err == nil {
+							m.runCmd("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", fmt.Sprintf("%d%%", volRaw))
+						}
+						if fileExecutable(m.audioScript) {
+							m.runCmd(m.audioScript, strconv.Itoa(volRaw))
+						}
+					}
+				}
+				if doBri {
+					if runtime.GOOS == "linux" && fileExecutable(m.brightScript) && m.runCmd != nil {
+						m.runCmd(m.brightScript, strconv.Itoa(briRaw))
+					}
+				}
+			}
+		}
+	}
 }
 
 func (m *sysMenu) Open() bool {
@@ -302,25 +367,35 @@ func (m *sysMenu) adjustVolume(deltaPct int) {
 	if m.volHUD != nil {
 		m.volHUD.SetLevel(nextPct, nextPct == 0, false)
 	}
-	if runtime.GOOS == "linux" && fileExecutable(m.audioScript) && m.runCmd != nil {
-		maxVol := 100
-		if m.volHUD != nil {
-			maxVol = m.volHUD.readMaxVolume()
-		}
-		rawVal := int(math.Round(float64(nextPct) * float64(maxVol) / 100.0))
-		go m.runCmd(m.audioScript, strconv.Itoa(rawVal))
+	maxVol := 100
+	if m.volHUD != nil {
+		maxVol = m.volHUD.readMaxVolume()
+	}
+	rawVal := int(math.Round(float64(nextPct) * float64(maxVol) / 100.0))
+	m.applyMu.Lock()
+	m.pendingVolRaw = rawVal
+	m.hasPendingVol = true
+	m.applyMu.Unlock()
+	select {
+	case m.applyCh <- struct{}{}:
+	default:
 	}
 }
 
 func (m *sysMenu) adjustBrightness(deltaPct int) {
 	nextPct := clampBrightPct(m.brightnessPct + deltaPct)
 	m.brightnessPct = nextPct
-	if runtime.GOOS == "linux" && fileExecutable(m.brightScript) && m.runCmd != nil {
-		rawVal := int(math.Round(float64(nextPct) * float64(m.maxBrightRaw) / 100.0))
-		if rawVal < 16 {
-			rawVal = 16
-		}
-		go m.runCmd(m.brightScript, strconv.Itoa(rawVal))
+	rawVal := int(math.Round(float64(nextPct) * float64(m.maxBrightRaw) / 100.0))
+	if rawVal < 16 {
+		rawVal = 16
+	}
+	m.applyMu.Lock()
+	m.pendingBriRaw = rawVal
+	m.hasPendingBri = true
+	m.applyMu.Unlock()
+	select {
+	case m.applyCh <- struct{}{}:
+	default:
 	}
 }
 

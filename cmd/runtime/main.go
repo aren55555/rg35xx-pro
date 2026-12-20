@@ -123,6 +123,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	volHUD := newVolumeHUD(host)
 	defer volHUD.Close()
 	menu := newSysMenu(host, volHUD)
+	defer menu.Close()
 
 	bootElm := func() (*elmhost.Host, *audio.Synth, error) {
 		e, err := elmhost.NewFromFile(gamePath, elmCfg)

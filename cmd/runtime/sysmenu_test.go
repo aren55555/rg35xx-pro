@@ -15,6 +15,7 @@ func TestSysMenuTapToggleAndComboSuppression(t *testing.T) {
 	volHUD := newVolumeHUD(hwHost)
 	defer volHUD.Close()
 	menu := newSysMenu(hwHost, volHUD)
+	defer menu.Close()
 	menu.runCmd = func(string, ...string) {}
 
 	now := time.Date(2026, 12, 19, 18, 0, 0, 0, time.UTC)
