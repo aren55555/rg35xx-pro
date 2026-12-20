@@ -57,6 +57,7 @@ type sysMenu struct {
 	open           bool
 	selected       sysMenuItem
 	confirming     sysMenuItem // 0 = not confirming; otherwise menuRestart or menuPowerOff
+	statusFooter   string      // optional one-shot footer banner (e.g. "SHUTTING DOWN...")
 	pausedBackdrop []byte
 
 	// Cached hardware state refreshed when menu opens or adjusted.
@@ -434,6 +435,25 @@ func (m *sysMenu) ExecutePowerOff() {
 	m.startDetached("poweroff")
 }
 
+// DrawPoweringOff renders the GAYMBOIII OS menu modal with a "SHUTTING DOWN..." footer
+// so the display stays steady for ~0.4s until muOS musplash draws the native 640x480
+// dark-purple shutdown.png cleanly once.
+func (m *sysMenu) DrawPoweringOff(c *fb.Canvas) {
+	if c == nil {
+		return
+	}
+	prevOpen := m.open
+	prevConfirm := m.confirming
+	prevFooter := m.statusFooter
+	m.open = true
+	m.confirming = 0
+	m.statusFooter = "SHUTTING DOWN..."
+	m.Draw(c)
+	m.open = prevOpen
+	m.confirming = prevConfirm
+	m.statusFooter = prevFooter
+}
+
 // Draw renders the dimmed paused game backdrop plus the dark-purple GAYMBOIII System Menu modal.
 func (m *sysMenu) Draw(c *fb.Canvas) {
 	if !m.open || c == nil {
@@ -517,9 +537,15 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		}
 	}
 
-	// Footer bar or inline confirmation overlay.
+	// Footer bar, status banner, or inline confirmation overlay.
 	footerY := py + panelH - 18
 	c.FillRect(px+1, footerY-1, panelW-2, 1, fb.RGB(62, 36, 114))
+	if m.statusFooter != "" {
+		c.FillRect(px+1, footerY, panelW-2, 17, fb.RGB(48, 22, 98))
+		sw := len(m.statusFooter)*6 - 1
+		c.DrawText(px+(panelW-sw)/2, footerY+5, m.statusFooter, fb.RGB(238, 228, 255), 1)
+		return
+	}
 	if m.confirming != 0 {
 		c.FillRect(px+1, footerY, panelW-2, 17, fb.RGB(78, 24, 68))
 		prompt := "RESTART? [A] YES  [B] NO"

@@ -224,12 +224,12 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 			prevTick = time.Now()
 			continue
 		case sysActionPowerOff:
-			drawPowerOffSplash(rend.Canvas)
+			menu.DrawPoweringOff(rend.Canvas)
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()
 			menu.ExecutePowerOff()
-			// Hold the GAYMBOIII power-off frame on Linux so quit.sh/halt.sh takes over
-			// smoothly without briefly flashing muOS's app list underneath.
+			// Hold the GAYMBOIII OS menu frame on Linux until muOS musplash takes over
+			// with our native 640x480 dark-purple shutdown.png (zero app-list flash).
 			if runtime.GOOS == "linux" && !isSim {
 				time.Sleep(15 * time.Second)
 			}

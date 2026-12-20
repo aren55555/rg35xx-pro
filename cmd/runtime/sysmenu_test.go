@@ -99,4 +99,10 @@ func TestSysMenuTapToggleAndComboSuppression(t *testing.T) {
 	if act != sysActionPowerOff || menu.Open() {
 		t.Fatalf("expected sysActionPowerOff and closed menu, got act=%v open=%v", act, menu.Open())
 	}
+
+	// DrawPoweringOff renders the steady OS modal with SHUTTING DOWN... footer without re-opening menu.
+	menu.DrawPoweringOff(c)
+	if menu.Open() || c.NonBlackPixels() < elmhost.LogicalWidth*elmhost.LogicalHeight/2 {
+		t.Fatalf("expected DrawPoweringOff to render full frame and preserve closed state")
+	}
 }
