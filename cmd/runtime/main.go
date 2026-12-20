@@ -452,13 +452,24 @@ func runElmSession(
 			continue
 		}
 
+		// Legacy 5-button Mount Diablo expects face buttons A -> Up (jump) and B/X/Y -> Down (attack).
+		// Modern 12-button elm-canvas-v1 games (like Times Table) receive pure independent buttons.
+		gameDirName := strings.ToLower(filepath.Base(filepath.Dir(gamePath)))
+		legacyFiveBtn := strings.Contains(strings.ToLower(gameTitle), "diablo") || strings.Contains(gameDirName, "diablo")
+
 		var pads [4]elmhost.PadState
 		for i := 0; i < 4; i++ {
+			up := in.Pads[i].Up
+			down := in.Pads[i].Down
+			if legacyFiveBtn {
+				up = up || in.Pads[i].A
+				down = down || in.Pads[i].B || in.Pads[i].X || in.Pads[i].Y
+			}
 			pads[i] = elmhost.PadState{
 				Left:   in.Pads[i].Left,
 				Right:  in.Pads[i].Right,
-				Up:     in.Pads[i].Up,
-				Down:   in.Pads[i].Down,
+				Up:     up,
+				Down:   down,
 				A:      in.Pads[i].A,
 				B:      in.Pads[i].B,
 				X:      in.Pads[i].X,

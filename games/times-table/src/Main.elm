@@ -345,11 +345,25 @@ stepGame dt m0 =
         prev =
             m0.prevPad
 
+        -- Ignore face-button aliases (e.g. simulator legacy A->Up / B,X,Y->Down) so pressing A/B/X
+        -- never spins the active digit wheel on the same frame as Check / Zero / Sound toggle.
+        dpadUp =
+            p.up && not p.a
+
+        prevDpadUp =
+            prev.up && not prev.a
+
+        dpadDown =
+            p.down && not p.b && not p.x && not p.y
+
+        prevDpadDown =
+            prev.down && not prev.b && not prev.x && not prev.y
+
         upEdge =
-            p.up && not prev.up
+            dpadUp && not prevDpadUp
 
         downEdge =
-            p.down && not prev.down
+            dpadDown && not prevDpadDown
 
         leftEdge =
             p.left && not prev.left
@@ -442,14 +456,14 @@ stepGame dt m0 =
                     else if downEdge then
                         ( -1, -1, 0.3 )
 
-                    else if p.up && mTime.repeatDir == 1 then
+                    else if dpadUp && mTime.repeatDir == 1 then
                         if mTime.repeatTimer - dt <= 0 then
                             ( 1, 1, 0.11 )
 
                         else
                             ( 0, 1, mTime.repeatTimer - dt )
 
-                    else if p.down && mTime.repeatDir == -1 then
+                    else if dpadDown && mTime.repeatDir == -1 then
                         if mTime.repeatTimer - dt <= 0 then
                             ( -1, -1, 0.11 )
 

@@ -360,22 +360,18 @@ func (h *Host) PollInput() InputState {
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_A) != 0 {
 			st.A = true
 			pad.A = true
-			pad.Up = true // Jump / join (mirrors platform/main.ts b(0))
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_B) != 0 {
 			st.B = true
 			pad.B = true
-			pad.Down = true // Attack / grab weapon (mirrors platform/main.ts b(1))
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_X) != 0 {
 			st.X = true
 			pad.X = true
-			pad.Down = true // Attack (mirrors platform/main.ts b(2))
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_Y) != 0 {
 			st.Y = true
 			pad.Y = true
-			pad.Down = true
 		}
 		if C.SDL_GameControllerGetButton(ctrl, C.SDL_CONTROLLER_BUTTON_LEFTSHOULDER) != 0 {
 			st.L1 = true
@@ -454,11 +450,11 @@ func (h *Host) PollInput() InputState {
 		}
 	}
 
-	// Merge keyboard controls into Player 1 (for macOS local testing).
+	// Merge keyboard controls into Player 1 (for macOS local testing) with pure 12-button fidelity.
 	st.Pads[0].Left = st.Pads[0].Left || st.Left
 	st.Pads[0].Right = st.Pads[0].Right || st.Right
-	st.Pads[0].Up = st.Pads[0].Up || st.Up || st.A
-	st.Pads[0].Down = st.Pads[0].Down || st.Down || st.B || st.X || st.Y
+	st.Pads[0].Up = st.Pads[0].Up || st.Up
+	st.Pads[0].Down = st.Pads[0].Down || st.Down
 	st.Pads[0].A = st.Pads[0].A || st.A
 	st.Pads[0].B = st.Pads[0].B || st.B
 	st.Pads[0].X = st.Pads[0].X || st.X

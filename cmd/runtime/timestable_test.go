@@ -82,18 +82,41 @@ func TestTimesTableElmGameBootsAndPlays(t *testing.T) {
 		return sfx
 	}
 
-	gotMove := false
-	for _, s := range pulse(elmhost.PadState{Up: true}) {
-		if s == "ui_move" {
-			gotMove = true
+	// Seed 42's first prompt is 8 X 5 = 40. Spin tens wheel to 4, then press A (even with Up aliased)
+	// and verify the wheel does NOT increment before checking and progress advances to 1/81 with coin SFX.
+	for i := 0; i < 4; i++ {
+		sfx := pulse(elmhost.PadState{Up: true})
+		if i == 0 {
+			gotMove := false
+			for _, s := range sfx {
+				if s == "ui_move" {
+					gotMove = true
+				}
+			}
+			if !gotMove {
+				t.Errorf("expected ui_move SFX when spinning digit wheel Up")
+			}
 		}
 	}
-	if !gotMove {
-		t.Errorf("expected ui_move SFX when spinning digit wheel Up")
+	submitSFX := pulse(elmhost.PadState{A: true, Up: true})
+	gotCoin := false
+	for _, s := range submitSFX {
+		if s == "coin" {
+			gotCoin = true
+		}
 	}
-	pulse(elmhost.PadState{Up: true})
-	pulse(elmhost.PadState{Right: true})
-	pulse(elmhost.PadState{Up: true})
+	if !gotCoin {
+		t.Fatalf("expected 'coin' SFX on correct answer 40 (8 X 5), got %v", submitSFX)
+	}
+	foundSolvedOne := false
+	for _, d := range frame.Draws {
+		if d.Kind == elmhost.CmdText && d.Str == "1/81" {
+			foundSolvedOne = true
+		}
+	}
+	if !foundSolvedOne {
+		t.Fatalf("expected progress to advance to 1/81 after submitting correct answer 40")
+	}
 
 	rend.Render(frame.Draws)
 	if rend.Canvas.NonBlackPixels() < elmhost.LogicalWidth*elmhost.LogicalHeight*3/4 {
