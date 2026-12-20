@@ -162,7 +162,7 @@ test-overlay-muos: build-overlay sim-build-muos
         rg35xx-pro-muos-rootfs:local \
         sh -eu -c 'mkdir -p /mnt/mmc/MUOS/init /mnt/boot && echo STOCK > /mnt/boot/bootlogo.bmp && RG_OVERLAY_DIR=/mnt/mmc/MUOS/overlay sh /mnt/mmc/MUOS/overlay/apply.sh && sh /mnt/mmc/MUOS/overlay/verify.sh && sh /mnt/mmc/MUOS/overlay/revert.sh && grep -q "^0$" /opt/muos/kiosk/enable && echo "MUOS OVERLAY E2E PASS"'
 
-# Deploy Stage 5 offline lockdown + direct-boot + bootlogo.bmp installer to a mounted MustardOS card
+# Deploy Stage 5 offline lockdown + direct-boot + bootlogo.bmp installer to a mounted MustardOS card (gift card: ADB off)
 deploy-overlay volume="/Volumes/MustardOS": build-overlay
     test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — mount Kingston card first" >&2 && exit 1)
     mkdir -p "{{volume}}/MUOS/overlay" "{{volume}}/MUOS/init" "{{volume}}/MUOS/application/Apply Lockdown"
@@ -174,6 +174,36 @@ deploy-overlay volume="/Volumes/MustardOS": build-overlay
     COPYFILE_DISABLE=1 cp .build/overlay/apply_mux_launch.sh "{{volume}}/MUOS/application/Apply Lockdown/mux_launch.sh"
     rm -f "{{volume}}/MUOS/overlay"/._* "{{volume}}/MUOS/application/Apply Lockdown"/._*
     ls -la "{{volume}}/MUOS/overlay/"
+
+# Deploy Stage 5 overlay WITH USB ADB enabled (for Black dev card KC#1 only!)
+deploy-overlay-dev volume="/Volumes/MustardOS":
+    just build-overlay --dev-adb
+    test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — mount Kingston dev card first" >&2 && exit 1)
+    mkdir -p "{{volume}}/MUOS/overlay" "{{volume}}/MUOS/init" "{{volume}}/MUOS/application/Apply Lockdown"
+    COPYFILE_DISABLE=1 cp .build/overlay/bootlogo.bmp "{{volume}}/MUOS/overlay/bootlogo.bmp"
+    COPYFILE_DISABLE=1 cp .build/overlay/apply.sh "{{volume}}/MUOS/overlay/apply.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/verify.sh "{{volume}}/MUOS/overlay/verify.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/revert.sh "{{volume}}/MUOS/overlay/revert.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/00-rg35xx-offline.sh "{{volume}}/MUOS/overlay/00-rg35xx-offline.sh"
+    COPYFILE_DISABLE=1 cp .build/overlay/apply_mux_launch.sh "{{volume}}/MUOS/application/Apply Lockdown/mux_launch.sh"
+    rm -f "{{volume}}/MUOS/overlay"/._* "{{volume}}/MUOS/application/Apply Lockdown"/._*
+    ls -la "{{volume}}/MUOS/overlay/"
+
+# Check ADB USB connection and muOS USB gadget status on dev RG35XX Pro
+adb-status:
+    adb devices -l
+    adb shell "/opt/muos/script/system/usb_gadget.sh status"
+
+# Push updated linux/arm64 runtime + Mount Diablo directly to dev RG35XX Pro over USB ADB and restart it
+deploy-adb app_name="Mount Diablo": build-runtime-arm64
+    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+    adb get-state >/dev/null
+    adb shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games/mount-diablo'"
+    adb push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
+    adb push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
+    adb push .build/games/mount-diablo/elm.js "/mnt/mmc/MUOS/application/{{app_name}}/games/mount-diablo/elm.js"
+    adb shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && sync && (pkill -9 rg-runtime || true)"
+    echo "Deployed over ADB and restarted {{app_name}}!"
 
 # Start dedicated Apple Silicon (vz) linux/arm64 Colima VM (containerd runtime) for builds & simulation
 vm-up: setup

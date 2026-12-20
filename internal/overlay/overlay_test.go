@@ -147,4 +147,38 @@ func TestGenerateApplyVerifyAndRevertScripts(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(batAlpha)) != "255" {
 		t.Errorf("expected overlay/bat_alpha=255 after revert, got %q", string(batAlpha))
 	}
+	usbFn, err := os.ReadFile(filepath.Join(fakeRoot, "opt/muos/config/settings/advanced/usb_function"))
+	if err != nil || strings.TrimSpace(string(usbFn)) != "0" {
+		t.Errorf("expected advanced/usb_function=0 after revert, got %q", string(usbFn))
+	}
+
+	// Verify EnableADB=true sets usb_function=1 and passes verify.sh (dev card mode).
+	devOutDir := filepath.Join(tmp, "overlay-dev")
+	devArt, err := Generate(dev, games, Options{
+		OutDir:     devOutDir,
+		DirectBoot: true,
+		EnableADB:  true,
+	})
+	if err != nil {
+		t.Fatalf("Generate(EnableADB=true) failed: %v", err)
+	}
+	cmd := exec.Command("sh", devArt.ApplyScript)
+	cmd.Env = append(os.Environ(),
+		"RG_ROOT_PREFIX="+fakeRoot,
+		"RG_BOOT_MOUNT="+fakeBoot,
+		"RG_MMC_MOUNT="+fakeMMC,
+		"RG_OVERLAY_DIR="+devOutDir,
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("dev apply.sh failed: %v\n%s", err, string(out))
+	}
+	vcmd := exec.Command("sh", devArt.VerifyScript)
+	vcmd.Env = cmd.Env
+	if out, err := vcmd.CombinedOutput(); err != nil {
+		t.Fatalf("dev verify.sh failed: %v\n%s", err, string(out))
+	}
+	usbFnDev, err := os.ReadFile(filepath.Join(fakeRoot, "opt/muos/config/settings/advanced/usb_function"))
+	if err != nil || strings.TrimSpace(string(usbFnDev)) != "1" {
+		t.Errorf("expected advanced/usb_function=1 with EnableADB=true, got %q", string(usbFnDev))
+	}
 }

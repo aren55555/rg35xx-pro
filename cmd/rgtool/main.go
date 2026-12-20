@@ -139,7 +139,7 @@ func runGamesCmd(ctx context.Context, args []string, stdout, stderr io.Writer) e
 
 func runOverlayCmd(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 || isHelpFlag(args[0]) {
-		_, _ = fmt.Fprintln(stdout, "Usage: rgtool overlay build [--config-dir config] [--out-dir .build/overlay] [--app \"Mount Diablo\"] [--title \"GaymBoiii\"] [--subtitle \"BOOTING...\"] [--direct-boot=true]")
+		_, _ = fmt.Fprintln(stdout, "Usage: rgtool overlay build [--config-dir config] [--out-dir .build/overlay] [--app \"Mount Diablo\"] [--title \"GaymBoiii\"] [--subtitle \"BOOTING...\"] [--direct-boot=true] [--dev-adb=false]")
 		if len(args) == 0 {
 			return errors.New("missing overlay subcommand (expected: build)")
 		}
@@ -156,6 +156,7 @@ func runOverlayCmd(args []string, stdout, stderr io.Writer) error {
 		splashTitle := fs.String("title", "GaymBoiii", "bootlogo.bmp title text")
 		subtitle := fs.String("subtitle", "BOOTING...", "bootlogo.bmp subtitle text")
 		directBoot := fs.Bool("direct-boot", true, "enable direct boot into the target game on power-on")
+		devADB := fs.Bool("dev-adb", false, "enable muOS USB ADB gadget mode (dev cards only; keep false on gift cards)")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -172,13 +173,14 @@ func runOverlayCmd(args []string, stdout, stderr io.Writer) error {
 			SplashTitle: *splashTitle,
 			SplashSub:   *subtitle,
 			DirectBoot:  *directBoot,
+			EnableADB:   *devADB,
 		})
 		if err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintf(stdout, "Stage 5 overlay generated in %s\n", art.OutDir)
 		_, _ = fmt.Fprintf(stdout, "  bootlogo.bmp: %d bytes (sha256=%s...)\n", art.BootLogoBytes, art.BootLogoSHA256[:12])
-		_, _ = fmt.Fprintf(stdout, "  wifi=%t bluetooth=%t direct_boot=%t\n", dev.Network.WifiEnabled, dev.Network.BluetoothEnabled, *directBoot)
+		_, _ = fmt.Fprintf(stdout, "  wifi=%t bluetooth=%t direct_boot=%t dev_adb=%t\n", dev.Network.WifiEnabled, dev.Network.BluetoothEnabled, *directBoot, *devADB)
 		return nil
 	default:
 		return fmt.Errorf("unknown overlay subcommand %q (expected: build)", args[0])
