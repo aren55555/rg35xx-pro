@@ -3,6 +3,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 mise := "mise exec --"
+adb := mise + " adb"
 colima_profile := "rg35xx-pro"
 nerdctl := mise + " colima --profile " + colima_profile + " nerdctl --"
 has_sdl2 := if path_exists("/opt/homebrew/include/SDL2/SDL.h") == "true" { "true" } else if path_exists("/usr/include/SDL2/SDL.h") == "true" { "true" } else { "false" }
@@ -24,6 +25,7 @@ doctor: setup
     {{mise}} just --version
     {{mise}} colima version
     {{mise}} limactl --version
+    {{adb}} --version
 
 # Lint and regenerate Go protobuf bindings from proto/gaymboiii/v1/settings.proto (100% offline via GOMODCACHE)
 proto:
@@ -226,34 +228,34 @@ deploy-splashes volume="/Volumes/MustardOS": build-overlay
 
 # Push dark-purple GAYMBOIII shutdown/reboot/boot PNG splashes directly to Black dev RG35XX Pro over USB ADB
 deploy-splashes-adb: build-overlay
-    adb get-state >/dev/null
-    adb shell "mkdir -p /mnt/mmc/MUOS/theme/MustardOS/640x480/image"
-    adb push .build/overlay/bootlogo.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/bootlogo.png
-    adb push .build/overlay/shutdown.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/shutdown.png
-    adb push .build/overlay/reboot.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/reboot.png
-    adb shell "sync"
+    {{adb}} get-state >/dev/null
+    {{adb}} shell "mkdir -p /mnt/mmc/MUOS/theme/MustardOS/640x480/image"
+    {{adb}} push .build/overlay/bootlogo.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/bootlogo.png
+    {{adb}} push .build/overlay/shutdown.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/shutdown.png
+    {{adb}} push .build/overlay/reboot.png /mnt/mmc/MUOS/theme/MustardOS/640x480/image/reboot.png
+    {{adb}} shell "sync"
     echo "Deployed dark-purple GAYMBOIII shutdown/reboot/boot splashes over ADB!"
 
 # Check ADB USB connection and muOS USB gadget status on dev RG35XX Pro
 adb-status:
-    adb devices -l
-    adb shell "/opt/muos/script/system/usb_gadget.sh status"
+    {{adb}} devices -l
+    {{adb}} shell "/opt/muos/script/system/usb_gadget.sh status"
 
 # Push updated linux/arm64 runtime + all built Elm games directly to dev RG35XX Pro over USB ADB and restart it
 deploy-adb app_name="Mount Diablo": build-runtime-arm64
     just build-games --offline
-    adb get-state >/dev/null
-    adb shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games'"
-    adb push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
-    adb push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
+    {{adb}} get-state >/dev/null
+    {{adb}} shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games'"
+    {{adb}} push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
+    {{adb}} push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
     for gdir in .build/games/*; do \
         [ -d "$gdir" ] || continue; \
         gid="$(basename "$gdir")"; \
-        adb shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games/$gid'"; \
-        adb push "$gdir/elm.js" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/elm.js"; \
-        adb push "$gdir/manifest.json" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/manifest.json"; \
+        {{adb}} shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games/$gid'"; \
+        {{adb}} push "$gdir/elm.js" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/elm.js"; \
+        {{adb}} push "$gdir/manifest.json" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/manifest.json"; \
     done
-    adb shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && sync && (pkill -9 rg-runtime || true)"
+    {{adb}} shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && sync && (pkill -9 rg-runtime || true)"
     echo "Deployed over ADB and restarted GAYMBOIII Library!"
 
 # Run the GAYMBOIII Game Library Browser locally on macOS in a 640x480 window
@@ -263,16 +265,16 @@ library-local *ARGS:
 
 # Run the on-device Blind A/B Audio Test live on the Black dev RG35XX Pro over USB ADB
 audio-ab-adb app_name="Mount Diablo": build-runtime-arm64
-    adb get-state >/dev/null
-    adb push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
-    adb push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
-    adb shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && rm -f /mnt/mmc/MUOS/log/audio-ab-results.txt && printf 'audio-ab' > /tmp/rg-runtime-next-mode && sync && (pkill -9 rg-runtime || true)"
+    {{adb}} get-state >/dev/null
+    {{adb}} push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
+    {{adb}} push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
+    {{adb}} shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && rm -f /mnt/mmc/MUOS/log/audio-ab-results.txt && printf 'audio-ab' > /tmp/rg-runtime-next-mode && sync && (pkill -9 rg-runtime || true)"
     echo "Blind A/B Audio Test launched on handheld! Run 'just audio-ab-results' after finishing."
 
 # Fetch the saved Blind A/B Audio Test results from the Black dev RG35XX Pro over USB ADB
 audio-ab-results:
-    adb get-state >/dev/null
-    adb shell "cat /mnt/mmc/MUOS/log/audio-ab-results.txt"
+    {{adb}} get-state >/dev/null
+    {{adb}} shell "cat /mnt/mmc/MUOS/log/audio-ab-results.txt"
 
 # Run the Blind A/B Audio Test locally on macOS in a 640x480 window
 audio-ab-local *ARGS:

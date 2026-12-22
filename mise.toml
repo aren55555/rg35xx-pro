@@ -6,3 +6,20 @@ just = "1.59.0"
 lima = "2.3.1"
 node = "22.22.1"
 "npm:@lydell/elm" = "0.19.1-14"
+
+[tools."http:platform-tools"]
+version = "37.0.4"
+strip_components = 1
+bin_path = "."
+
+[tools."http:platform-tools".platforms."linux-x64"]
+url = "https://dl.google.com/android/repository/platform-tools_r{{ version }}-linux.zip"
+checksum = "sha256:dc3b78d8707b2163a510bc6a4715315e7735df71282d5112544fceeb96ad9ec8"
+
+[tools."http:platform-tools".platforms."macos-arm64"]
+url = "https://dl.google.com/android/repository/platform-tools_r{{ version }}-darwin.zip"
+checksum = "sha256:afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045"
+
+[tools."http:platform-tools".platforms."macos-x64"]
+url = "https://dl.google.com/android/repository/platform-tools_r{{ version }}-darwin.zip"
+checksum = "sha256:afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045"
