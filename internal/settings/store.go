@@ -20,14 +20,17 @@ const (
 	// CurrentSchemaVersion is written to DeviceSettings.SchemaVersion.
 	CurrentSchemaVersion uint32 = 1
 	// DefaultDevicePath is the canonical binary protobuf location on RG35XX Pro SD storage.
-	DefaultDevicePath = "/mnt/mmc/MUOS/config/gaymboiii-settings.pb"
+	DefaultDevicePath = "/mnt/mmc/MUOS/gaymboiii/config/settings.pb"
+	// LegacyDevicePath is the pre-cartridge settings path automatically migrated on first boot.
+	LegacyDevicePath = "/mnt/mmc/MUOS/config/gaymboiii-settings.pb"
 )
 
 // TitleSummary describes a discovered game cartridge so the settings store can
 // ensure every installed game has a TitlePolicy entry.
 type TitleSummary struct {
-	ID    string
-	Title string
+	ID             string
+	Title          string
+	PolicyDefaults *settingspb.TitlePolicyDefaults
 }
 
 // Store owns the in-memory DeviceSettings protobuf and persists every update
@@ -41,13 +44,43 @@ type Store struct {
 // NewDefaultStore opens the canonical on-device protobuf settings store on Linux
 // RG35XX Pro hardware (or an in-memory store on macOS/containers without /mnt/mmc/MUOS).
 func NewDefaultStore() *Store {
-	path := ""
 	if runtime.GOOS == "linux" {
 		if _, err := os.Stat("/mnt/mmc/MUOS"); err == nil {
-			path = DefaultDevicePath
+			migrateLegacyFile(LegacyDevicePath, DefaultDevicePath)
+			return Open(DefaultDevicePath)
 		}
 	}
-	return Open(path)
+	return Open("")
+}
+
+// NewStoreForDataDir opens <dataDir>/config/settings.pb (migrating from LegacyDevicePath
+// when using the on-device /mnt/mmc/MUOS/gaymboiii root).
+func NewStoreForDataDir(dataDir string) *Store {
+	if strings.TrimSpace(dataDir) == "" {
+		return NewDefaultStore()
+	}
+	target := filepath.Join(dataDir, "config", "settings.pb")
+	if target == DefaultDevicePath {
+		migrateLegacyFile(LegacyDevicePath, target)
+	}
+	return Open(target)
+}
+
+func migrateLegacyFile(legacyPath, targetPath string) {
+	if _, err := os.Stat(targetPath); err == nil {
+		return
+	}
+	raw, err := os.ReadFile(legacyPath)
+	if err != nil || len(raw) == 0 {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+		return
+	}
+	tmp := targetPath + ".migrate.tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err == nil {
+		_ = os.Rename(tmp, targetPath)
+	}
 }
 
 // Open loads binary protobuf settings from path (if non-empty and present) or
@@ -188,7 +221,35 @@ func Normalize(in *settingspb.DeviceSettings) *settingspb.DeviceSettings {
 		out.Network.UpdatePolicy = &settingspb.UpdatePolicy{}
 	}
 	out.Network.UpdatePolicy.CatalogUrl = strings.TrimSpace(out.Network.UpdatePolicy.CatalogUrl)
-	out.Network.UpdatePolicy.PinnedPubkeyHex = strings.TrimSpace(out.Network.UpdatePolicy.PinnedPubkeyHex)
+	out.Network.UpdatePolicy.PinnedPubkeyHex = strings.ToLower(strings.TrimSpace(out.Network.UpdatePolicy.PinnedPubkeyHex))
+
+	if len(out.Network.UpdatePolicy.Publishers) > 0 {
+		seenPub := make(map[string]struct{}, len(out.Network.UpdatePolicy.Publishers))
+		dedupPub := make([]*settingspb.TrustedPublisher, 0, len(out.Network.UpdatePolicy.Publishers))
+		for _, p := range out.Network.UpdatePolicy.Publishers {
+			if p == nil {
+				continue
+			}
+			id := strings.ToLower(strings.TrimSpace(p.Id))
+			pubHex := strings.ToLower(strings.TrimSpace(p.Ed25519PubkeyHex))
+			if id == "" || pubHex == "" {
+				continue
+			}
+			if _, dup := seenPub[id]; dup {
+				continue
+			}
+			seenPub[id] = struct{}{}
+			p.Id = id
+			p.Name = strings.TrimSpace(p.Name)
+			if p.Name == "" {
+				p.Name = id
+			}
+			p.Ed25519PubkeyHex = pubHex
+			p.CatalogUrl = strings.TrimSpace(p.CatalogUrl)
+			dedupPub = append(dedupPub, p)
+		}
+		out.Network.UpdatePolicy.Publishers = dedupPub
+	}
 
 	if out.ParentSecurity == nil {
 		out.ParentSecurity = &settingspb.ParentSecurity{}
@@ -295,6 +356,26 @@ func (s *Store) Replace(incoming *settingspb.DeviceSettings) (*settingspb.Device
 		next.ParentSecurity.PinHash = s.cur.ParentSecurity.PinHash
 	}
 
+	// Preserve any built-in publisher's immutable pubkey/builtin flag if present in current state.
+	for _, curPub := range s.cur.Network.UpdatePolicy.Publishers {
+		if !curPub.Builtin {
+			continue
+		}
+		found := false
+		for _, np := range next.Network.UpdatePolicy.Publishers {
+			if np.Id == curPub.Id {
+				np.Ed25519PubkeyHex = curPub.Ed25519PubkeyHex
+				np.Builtin = true
+				found = true
+				break
+			}
+		}
+		if !found {
+			cp, _ := proto.Clone(curPub).(*settingspb.TrustedPublisher)
+			next.Network.UpdatePolicy.Publishers = append([]*settingspb.TrustedPublisher{cp}, next.Network.UpdatePolicy.Publishers...)
+		}
+	}
+
 	next.SchemaVersion = CurrentSchemaVersion
 	next.Revision = s.cur.Revision + 1
 	next.UpdatedAtUnixSec = time.Now().Unix()
@@ -338,11 +419,17 @@ func (s *Store) SyncTitles(discovered []TitleSummary) {
 			}
 			merged = append(merged, cp)
 		} else {
-			merged = append(merged, &settingspb.TitlePolicy{
+			tp := &settingspb.TitlePolicy{
 				Id:      id,
 				Title:   d.Title,
 				Enabled: true,
-			})
+			}
+			if d.PolicyDefaults != nil {
+				tp.ExemptFromDailyLimit = d.PolicyDefaults.ExemptFromDailyLimit
+				tp.EarnBonusRatioPct = d.PolicyDefaults.EarnBonusRatioPct
+				tp.DailyLimitMinutes = d.PolicyDefaults.DailyLimitMinutes
+			}
+			merged = append(merged, tp)
 			changed = true
 		}
 	}
@@ -358,6 +445,63 @@ func (s *Store) SyncTitles(discovered []TitleSummary) {
 	}
 	next := Normalize(s.cur)
 	next.Titles = merged
+	next.Revision = s.cur.Revision + 1
+	next.UpdatedAtUnixSec = time.Now().Unix()
+	if err := s.persistLocked(next); err == nil {
+		s.cur = next
+	}
+}
+
+// IsTitleEnabled reports whether cartridge id is enabled in DeviceSettings.Titles
+// (defaults to true if no explicit TitlePolicy exists yet).
+func IsTitleEnabled(ds *settingspb.DeviceSettings, id string) bool {
+	if ds == nil {
+		return true
+	}
+	for _, tp := range ds.Titles {
+		if tp != nil && tp.Id == id {
+			return tp.Enabled
+		}
+	}
+	return true
+}
+
+// EnsurePublishers ensures built-in default publishers exist in DeviceSettings.Network.UpdatePolicy.Publishers
+// without overwriting parent edits or additional third-party publishers.
+func (s *Store) EnsurePublishers(builtins []*settingspb.TrustedPublisher) {
+	if len(builtins) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	existing := make(map[string]int, len(s.cur.Network.UpdatePolicy.Publishers))
+	for i, p := range s.cur.Network.UpdatePolicy.Publishers {
+		existing[p.Id] = i
+	}
+	next := Normalize(s.cur)
+	changed := false
+	for _, b := range builtins {
+		if b == nil || strings.TrimSpace(b.Id) == "" || strings.TrimSpace(b.Ed25519PubkeyHex) == "" {
+			continue
+		}
+		if idx, ok := existing[b.Id]; ok {
+			p := next.Network.UpdatePolicy.Publishers[idx]
+			if !p.Builtin || p.Ed25519PubkeyHex != strings.ToLower(strings.TrimSpace(b.Ed25519PubkeyHex)) {
+				p.Builtin = true
+				p.Ed25519PubkeyHex = strings.ToLower(strings.TrimSpace(b.Ed25519PubkeyHex))
+				changed = true
+			}
+			continue
+		}
+		cp, _ := proto.Clone(b).(*settingspb.TrustedPublisher)
+		next.Network.UpdatePolicy.Publishers = append([]*settingspb.TrustedPublisher{cp}, next.Network.UpdatePolicy.Publishers...)
+		changed = true
+	}
+	if !changed {
+		return
+	}
+	next = Normalize(next)
 	next.Revision = s.cur.Revision + 1
 	next.UpdatedAtUnixSec = time.Now().Unix()
 	if err := s.persistLocked(next); err == nil {
