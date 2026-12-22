@@ -1,0 +1,15 @@
+id = "flag-quiz"
+title = "Flag Quiz"
+version = "1.0.0"
+version_code = 1
+summary = "Guess 40 world flags in rapid-fire arcade rounds."
+author = "GAYMBOIII"
+category = "educational"
+tags = ["geography", "flags"]
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = true
+earn_bonus_ratio_pct = 50

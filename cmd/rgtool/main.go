@@ -46,6 +46,8 @@ func run(ctx context.Context, args []string, d deps, stdout, stderr io.Writer) i
 	switch args[0] {
 	case "config":
 		err = runConfigCmd(args[1:], stdout, stderr)
+	case "cartridge":
+		err = runCartridgeCmd(args[1:], stdout, stderr)
 	case "games":
 		err = runGamesCmd(ctx, args[1:], stdout, stderr)
 	case "overlay":
@@ -369,6 +371,9 @@ func printRootUsage(out io.Writer) {
 	_, _ = fmt.Fprintln(out, "")
 	_, _ = fmt.Fprintln(out, "Usage:")
 	_, _ = fmt.Fprintln(out, "  rgtool config validate [--config-dir config]")
+	_, _ = fmt.Fprintln(out, "  rgtool games build     [--config-dir config] [--repos-dir .build/repos] [--out-dir .build/games] [--offline]")
+	_, _ = fmt.Fprintln(out, "  rgtool cartridge       <keygen|pack|inspect|verify|install|catalog> ...")
+	_, _ = fmt.Fprintln(out, "  rgtool overlay build   [--config-dir config] [--out-dir .build/overlay]")
 	_, _ = fmt.Fprintln(out, "  rgtool sd detect       [--config-dir config] [--all] [--json]")
 	_, _ = fmt.Fprintln(out, "  rgtool sd flash        [--config-dir config] [--disk diskN] [--confirm diskN] [--dry-run] [--image path] [--sha256 hex]")
 }

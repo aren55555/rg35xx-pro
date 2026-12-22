@@ -22,17 +22,19 @@ setup:
 doctor: setup
     {{mise}} go version
     {{mise}} golangci-lint --version
+    {{mise}} buf --version
     {{mise}} just --version
     {{mise}} colima version
     {{mise}} limactl --version
     {{adb}} --version
 
-# Lint and regenerate Go protobuf bindings from proto/gaymboiii/v1/settings.proto (100% offline via GOMODCACHE)
+# Lint and regenerate Go + Connect RPC protobuf bindings from proto/gaymboiii/v1/*.proto (100% offline via GOMODCACHE)
 proto:
     mkdir -p .build/bin
     GOPROXY=off {{mise}} go build -o .build/bin/protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go
-    buf lint
-    buf generate
+    GOPROXY=off {{mise}} go build -o .build/bin/protoc-gen-connect-go connectrpc.com/connect/cmd/protoc-gen-connect-go
+    {{mise}} buf lint
+    {{mise}} buf generate
 
 # Lint all Go packages and validate config/ TOML files
 check:
@@ -54,6 +56,18 @@ flash *ARGS:
 # Fetch and compile all enabled games from config/games.toml into .build/games/
 build-games *ARGS:
     {{mise}} go run ./cmd/rgtool games build {{ARGS}}
+
+# Pack and Ed25519-sign all built games into .build/cartridges/<id>-<ver>.gbcart.tar.gz
+pack-cartridges *ARGS:
+    {{mise}} go run ./cmd/rgtool cartridge pack {{ARGS}}
+
+# Generate signed static GitHub Releases / Pages catalog in .build/catalog/
+build-catalog *ARGS:
+    {{mise}} go run ./cmd/rgtool cartridge catalog {{ARGS}}
+
+# Generate a publisher Ed25519 signing keypair (outside git at ~/.config/gaymboiii/publisher.ed25519)
+cartridge-keygen *ARGS:
+    {{mise}} go run ./cmd/rgtool cartridge keygen {{ARGS}}
 
 # Run Mount Diablo natively on macOS in a 640x480 SDL2 window (Esc or SELECT+START to exit)
 run-local *ARGS:
@@ -141,25 +155,19 @@ sim-linux: build-runtime-arm64 build-node-arm64
         rg35xx-pro-arm64-builder:local \
         sh -eu -c 'mkdir -p /tmp/app/bin /tmp/app/games/mount-diablo && cp /src/.build/bin/rg-runtime-linux-arm64 /tmp/app/rg-runtime && cp /src/.build/bin/node-linux-arm64 /tmp/app/bin/node && cp /src/runtime/mux_launch.sh /tmp/app/mux_launch.sh && cp /src/.build/games/mount-diablo/elm.js /tmp/app/games/mount-diablo/elm.js && chmod +x /tmp/app/rg-runtime /tmp/app/bin/node /tmp/app/mux_launch.sh && ldd /tmp/app/rg-runtime && sh /tmp/app/mux_launch.sh /tmp/app --frames=120'
 
-# Deploy all built Elm games + linux/arm64 runtime + Node V8 JIT to a mounted muOS MustardOS card (never deletes saves/)
+# Deploy runtime + Node V8 JIT + signed cartridges to a mounted muOS MustardOS card (never deletes saves/)
 deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64 build-node-arm64
     just build-games --offline
+    just pack-cartridges
     test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — finish muOS first-boot Install and mount Kingston card first" >&2 && exit 1)
-    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/bin" "{{volume}}/MUOS/application/{{app_name}}/games"
+    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/bin" "{{volume}}/MUOS/gaymboiii/cartridges" "{{volume}}/MUOS/gaymboiii/saves" "{{volume}}/MUOS/gaymboiii/config"
     COPYFILE_DISABLE=1 cp .build/bin/rg-runtime-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/rg-runtime"
     COPYFILE_DISABLE=1 cp .build/bin/node-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/bin/node"
     COPYFILE_DISABLE=1 cp runtime/mux_launch.sh "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
-    for gdir in .build/games/*; do \
-        [ -d "$gdir" ] || continue; \
-        gid="$(basename "$gdir")"; \
-        mkdir -p "{{volume}}/MUOS/application/{{app_name}}/games/$gid"; \
-        COPYFILE_DISABLE=1 cp "$gdir/elm.js" "{{volume}}/MUOS/application/{{app_name}}/games/$gid/elm.js"; \
-        COPYFILE_DISABLE=1 cp "$gdir/manifest.json" "{{volume}}/MUOS/application/{{app_name}}/games/$gid/manifest.json"; \
-        rm -f "{{volume}}/MUOS/application/{{app_name}}/games/$gid"/._*; \
-    done
+    {{mise}} go run ./cmd/rgtool cartridge install --data-dir="{{volume}}/MUOS/gaymboiii" .build/cartridges/*.gbcart.tar.gz
     chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/bin/node" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
     rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/bin"/._*
-    ls -la "{{volume}}/MUOS/application/{{app_name}}/" "{{volume}}/MUOS/application/{{app_name}}/games/"
+    ls -la "{{volume}}/MUOS/application/{{app_name}}/" "{{volume}}/MUOS/gaymboiii/cartridges/"
 
 # Generate 640x480 Silkscreen boot screen artwork (BMP + PNG preview) via cmd/artwork
 artwork *ARGS:
@@ -241,27 +249,29 @@ adb-status:
     {{adb}} devices -l
     {{adb}} shell "/opt/muos/script/system/usb_gadget.sh status"
 
-# Push updated linux/arm64 runtime + all built Elm games directly to dev RG35XX Pro over USB ADB and restart it
+# Push updated linux/arm64 runtime + signed cartridges directly to dev RG35XX Pro over USB ADB and restart it
 deploy-adb app_name="Mount Diablo": build-runtime-arm64
     just build-games --offline
+    just pack-cartridges
+    rm -rf .build/stage-adb
+    {{mise}} go run ./cmd/rgtool cartridge install --data-dir=.build/stage-adb .build/cartridges/*.gbcart.tar.gz
     {{adb}} get-state >/dev/null
-    {{adb}} shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games'"
+    {{adb}} shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}' /mnt/mmc/MUOS/gaymboiii/cartridges /mnt/mmc/MUOS/gaymboiii/saves /mnt/mmc/MUOS/gaymboiii/config"
     {{adb}} push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"
     {{adb}} push runtime/mux_launch.sh "/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh"
-    for gdir in .build/games/*; do \
-        [ -d "$gdir" ] || continue; \
-        gid="$(basename "$gdir")"; \
-        {{adb}} shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}/games/$gid'"; \
-        {{adb}} push "$gdir/elm.js" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/elm.js"; \
-        {{adb}} push "$gdir/manifest.json" "/mnt/mmc/MUOS/application/{{app_name}}/games/$gid/manifest.json"; \
+    for cdir in .build/stage-adb/cartridges/*; do \
+        [ -d "$cdir" ] || continue; \
+        cid="$(basename "$cdir")"; \
+        {{adb}} shell "rm -rf '/mnt/mmc/MUOS/gaymboiii/cartridges/$cid' && mkdir -p '/mnt/mmc/MUOS/gaymboiii/cartridges/$cid'"; \
+        {{adb}} push "$cdir/." "/mnt/mmc/MUOS/gaymboiii/cartridges/$cid/"; \
     done
     {{adb}} shell "chmod +x '/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime' '/mnt/mmc/MUOS/application/{{app_name}}/mux_launch.sh' && sync && (pkill -9 rg-runtime || true)"
-    echo "Deployed over ADB and restarted GAYMBOIII Library!"
+    echo "Deployed signed cartridges over ADB and restarted GAYMBOIII Library!"
 
-# Run the GAYMBOIII Game Library Browser locally on macOS in a 640x480 window
+# Run the GAYMBOIII Game Library Browser locally in a 640x480 window
 library-local *ARGS:
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
-    {{mise}} go run ./cmd/runtime --mode=launcher --games-dir=.build/games --windowed {{ARGS}}
+    {{mise}} go run ./cmd/runtime --mode=launcher --data-dir=.build/gaymboiii --games-dir=.build/games --windowed {{ARGS}}
 
 # Run the on-device Blind A/B Audio Test live on the Black dev RG35XX Pro over USB ADB
 audio-ab-adb app_name="Mount Diablo": build-runtime-arm64

@@ -1,0 +1,15 @@
+id = "wave-lab"
+title = "Wave Lab"
+version = "1.0.0"
+version_code = 1
+summary = "Interactive sound wave interference and chiptune synth lab."
+author = "GAYMBOIII"
+category = "creative"
+tags = ["audio", "science", "waves"]
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = true
+earn_bonus_ratio_pct = 25

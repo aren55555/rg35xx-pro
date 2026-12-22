@@ -1,0 +1,15 @@
+id = "times-table"
+title = "Times Table"
+version = "1.0.0"
+version_code = 1
+summary = "10x10 arcade multiplication mastery."
+author = "GAYMBOIII"
+category = "educational"
+tags = ["math", "multiplication"]
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = true
+earn_bonus_ratio_pct = 50

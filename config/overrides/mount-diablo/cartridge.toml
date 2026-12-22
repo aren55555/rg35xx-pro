@@ -1,0 +1,12 @@
+id = "mount-diablo"
+title = "Mt. Diablo"
+version = "1.0.0"
+version_code = 1
+summary = "Retro action-adventure climbing the twin peaks of Mount Diablo."
+author = "GAYMBOIII"
+category = "arcade"
+tags = ["action", "adventure", "flagship"]
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+cover = "cover.png"
+sort_weight = -100

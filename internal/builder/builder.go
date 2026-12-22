@@ -188,6 +188,16 @@ func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, ga
 		return Manifest{}, fmt.Errorf("write manifest %s: %w", manifestPath, err)
 	}
 
+	// Copy cover.png alongside built output if present in game source or config/overrides/<id>/.
+	if coverSrc := firstExistingFile(
+		filepath.Join(srcDir, "cover.png"),
+		filepath.Join("config", "overrides", game.ID, "cover.png"),
+	); coverSrc != "" {
+		if raw, err := os.ReadFile(coverSrc); err == nil {
+			_ = os.WriteFile(filepath.Join(outGameDir, "cover.png"), raw, 0o644)
+		}
+	}
+
 	_, _ = fmt.Fprintf(out, "Built %s (%s, %d bytes, sha256=%s...)\n", game.ID, commitSHA[:min(8, len(commitSHA))], size, sum[:12])
 	return m, nil
 }
