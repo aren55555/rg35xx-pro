@@ -150,7 +150,8 @@ func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, ga
 	switch game.Runtime {
 	case "elm-canvas-v1":
 		_, _ = fmt.Fprintf(out, "Compiling %s (Elm --optimize) -> %s\n", game.ID, entryOut)
-		if _, err := runner.RunInDir(ctx, srcDir, "elm", "make", "src/Main.elm", "--optimize", "--output="+entryOut); err != nil {
+		elmBin := resolveElmBinary()
+		if _, err := runner.RunInDir(ctx, srcDir, elmBin, "make", "src/Main.elm", "--optimize", "--output="+entryOut); err != nil {
 			return Manifest{}, err
 		}
 	default:
@@ -248,4 +249,42 @@ func hashFile(p string) (string, int64, error) {
 		return "", 0, fmt.Errorf("hash built artifact %s: %w", p, err)
 	}
 	return hex.EncodeToString(h.Sum(nil)), n, nil
+}
+
+// resolveElmBinary works around a @lydell/elm + mise npm-shim issue on Linux where
+// @lydell/elm replaces its JS launcher with the native static ELF binary on first run,
+// causing npm's `node bin/elm` shim to fail on subsequent invocations.
+func resolveElmBinary() string {
+	elmPath, err := exec.LookPath("elm")
+	if err != nil {
+		return "elm"
+	}
+	binDir := filepath.Dir(elmPath)
+	patterns := []string{
+		filepath.Join(binDir, "..", ".mise", "@lydell+elm*", "node_modules", "@lydell", "elm", "bin", "elm"),
+		filepath.Join(binDir, "..", "@lydell", "elm", "bin", "elm"),
+	}
+	for _, pat := range patterns {
+		matches, err := filepath.Glob(pat)
+		if err != nil {
+			continue
+		}
+		for _, cand := range matches {
+			if isELFBinary(cand) {
+				return cand
+			}
+		}
+	}
+	return "elm"
+}
+
+func isELFBinary(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	var magic [4]byte
+	n, err := f.Read(magic[:])
+	return err == nil && n == 4 && magic == [4]byte{0x7f, 'E', 'L', 'F'}
 }

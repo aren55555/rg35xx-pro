@@ -5,7 +5,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 mise := "mise exec --"
 adb := mise + " adb"
 colima_profile := "rg35xx-pro"
-nerdctl := mise + " colima --profile " + colima_profile + " nerdctl --"
+container_cli := if os() == "linux" { "podman" } else { mise + " colima --profile " + colima_profile + " nerdctl --" }
 has_sdl2 := if path_exists("/opt/homebrew/include/SDL2/SDL.h") == "true" { "true" } else if path_exists("/usr/include/SDL2/SDL.h") == "true" { "true" } else { "false" }
 go_sdl_tags := if has_sdl2 == "true" { "" } else { "-tags nosdl2" }
 lint_sdl_tags := if has_sdl2 == "true" { "" } else { "--build-tags=nosdl2" }
@@ -24,8 +24,7 @@ doctor: setup
     {{mise}} golangci-lint --version
     {{mise}} buf --version
     {{mise}} just --version
-    {{mise}} colima version
-    {{mise}} limactl --version
+    if [ "$(uname -s)" = "Linux" ]; then podman --version; else {{mise}} colima version && {{mise}} limactl --version; fi
     {{adb}} --version
 
 # Lint and regenerate Go + Connect RPC protobuf bindings from proto/gaymboiii/v1/*.proto (100% offline via GOMODCACHE)
@@ -74,19 +73,19 @@ run-local *ARGS:
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
     {{mise}} go run ./cmd/runtime --mode=elm --game=.build/games/mount-diablo/elm.js --windowed {{ARGS}}
 
-# Build (or rebuild) the local linux/arm64 CGo + SDL2 builder image in Colima (containerd)
+# Build (or rebuild) the local linux/arm64 CGo + SDL2 builder image (Podman on Linux, Colima/nerdctl on macOS)
 build-builder-arm64: vm-up
-    {{nerdctl}} build \
+    {{container_cli}} build \
         --platform linux/arm64 \
         -f containers/arm64-builder.Containerfile \
         -t rg35xx-pro-arm64-builder:local \
         containers
 
-# Build the linux/arm64 runtime binary inside Colima (Debian Bookworm glibc 2.36 + SDL2)
+# Build the linux/arm64 runtime binary inside linux/arm64 container (Debian Bookworm glibc 2.36 + SDL2)
 build-runtime-arm64: vm-up
     mkdir -p .build/bin
-    {{nerdctl}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64
-    {{nerdctl}} run --rm \
+    {{container_cli}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64
+    {{container_cli}} run --rm \
         --platform linux/arm64 \
         -v "$(pwd)":/src \
         -v "$({{mise}} go env GOMODCACHE)":/go/pkg/mod:ro \
@@ -141,14 +140,13 @@ sim-muos *ARGS: build-runtime-arm64 build-node-arm64 sim-build-muos sim-build-sh
 sim-sdl2-demo *ARGS: sim-build-muos sim-build-shim
     CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --backend=muos-rootfs --cmd="/opt/rgsim/sdl2-demo" {{ARGS}}
 
-# Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped Colima container
+# Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped container
 sim-linux: build-runtime-arm64 build-node-arm64
     test -f .build/games/mount-diablo/elm.js || just build-games --offline
-    {{nerdctl}} run --rm \
+    {{container_cli}} run --rm \
         --platform linux/arm64 \
         --cpus=4 \
         --memory=1g \
-        --memory-swap=1g \
         -v "$(pwd)":/src:ro \
         -e SDL_VIDEODRIVER=dummy \
         -e SDL_AUDIODRIVER=dummy \
@@ -177,9 +175,9 @@ artwork *ARGS:
 build-overlay *ARGS:
     {{mise}} go run ./cmd/rgtool overlay build {{ARGS}}
 
-# Verify Stage 5 overlay apply.sh, verify.sh, and revert.sh against the real muOS 2606.0 rootfs in Colima
+# Verify Stage 5 overlay apply.sh, verify.sh, and revert.sh against the real muOS 2606.0 rootfs
 test-overlay-muos: build-overlay sim-build-muos
-    {{nerdctl}} run --rm \
+    {{container_cli}} run --rm \
         --platform linux/arm64 \
         -v "$(pwd)/.build/overlay":/mnt/mmc/MUOS/overlay:ro \
         rg35xx-pro-muos-rootfs:local \
@@ -290,32 +288,35 @@ audio-ab-results:
 audio-ab-local *ARGS:
     {{mise}} go run ./cmd/runtime --mode=audio-ab --windowed {{ARGS}}
 
-# Start dedicated Apple Silicon (vz) linux/arm64 Colima VM (containerd runtime) for builds & simulation
+# Ensure linux/arm64 container runtime is ready (native Podman on Linux, Colima vz VM on macOS)
 vm-up: setup
-    {{mise}} colima start \
-        --profile {{colima_profile}} \
-        --runtime containerd \
-        --arch aarch64 \
-        --vm-type vz \
-        --cpu 4 \
-        --memory 2 \
-        --disk 20
+    if [ "$(uname -s)" = "Linux" ]; then \
+        command -v podman >/dev/null || (echo "error: podman not found on PATH" >&2 && exit 1); \
+    else \
+        {{mise}} colima start \
+            --profile {{colima_profile}} \
+            --runtime containerd \
+            --arch aarch64 \
+            --vm-type vz \
+            --cpu 4 \
+            --memory 2 \
+            --disk 20; \
+    fi
 
-# Show status of the rg35xx-pro Colima VM
+# Show status of the container runtime (Podman on Linux, Colima VM on macOS)
 vm-status: setup
-    {{mise}} colima status --profile {{colima_profile}}
+    if [ "$(uname -s)" = "Linux" ]; then podman info --format '{{{{.Host.Arch}}}} ({{{{.Version.Version}}}})'; else {{mise}} colima status --profile {{colima_profile}}; fi
 
-# Stop the rg35xx-pro Colima VM
+# Stop the rg35xx-pro Colima VM (no-op on Linux Podman)
 vm-down: setup
-    {{mise}} colima stop --profile {{colima_profile}}
+    if [ "$(uname -s)" = "Linux" ]; then echo "Using native rootless Podman (no VM to stop)."; else {{mise}} colima stop --profile {{colima_profile}}; fi
 
-# Smoke-test a 1GB RAM-capped linux/arm64 container inside Colima (mirrors RG35XX Pro limits)
+# Smoke-test a 1GB RAM-capped linux/arm64 container (mirrors RG35XX Pro limits)
 sim-smoke: vm-up
-    {{nerdctl}} run --rm \
+    {{container_cli}} run --rm \
         --platform linux/arm64 \
         --cpus=4 \
         --memory=1g \
-        --memory-swap=1g \
         mirror.gcr.io/library/alpine:3.21 sh -c 'uname -a && free -m'
 
 # Remove local build artifacts and caches
