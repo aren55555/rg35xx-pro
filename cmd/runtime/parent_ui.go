@@ -248,7 +248,7 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 		c.DrawText(qx+(qrBoxSize-(len(errLine)*6-1))/2, qy+72, errLine, pal.TextPrimary, 1)
 	default:
 		mat := p.qrMatrixFor(qrPayload)
-		drawQRCard(c, qx, qy, qrBoxSize, mat)
+		drawQRCard(c, qx, qy, qrBoxSize, mat, pal)
 	}
 
 	// Caption centered beneath QR box.
@@ -340,10 +340,22 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 	drawCenteredPromptText(c, px, panelW, footerY+5, hint, pal.TextMuted)
 }
 
-func drawQRCard(c *fb.Canvas, x, y, boxSize int, m *qr.Matrix) {
-	white := fb.RGB(255, 255, 255)
-	black := fb.RGB(0, 0, 0)
-	c.FillRect(x, y, boxSize, boxSize, white)
+func drawQRCard(c *fb.Canvas, x, y, boxSize int, m *qr.Matrix, pal artwork.ThemePalette) {
+	bg := pal.QRBg
+	if bg == (fb.Color{}) {
+		bg = fb.RGB(255, 255, 255)
+	}
+	fg := pal.QRModule
+	if fg == (fb.Color{}) {
+		fg = fb.RGB(0, 0, 0)
+	}
+	eye := pal.QRFinder
+	if eye == (fb.Color{}) {
+		eye = fg
+	}
+	// Outer themed bezel outside the quiet zone so camera scanners keep a clean 4-module quiet zone.
+	c.DrawRect(x-1, y-1, boxSize+2, boxSize+2, pal.PanelBorder)
+	c.FillRect(x, y, boxSize, boxSize, bg)
 	if m == nil || m.Size <= 0 {
 		return
 	}
@@ -360,10 +372,21 @@ func drawQRCard(c *fb.Canvas, x, y, boxSize int, m *qr.Matrix) {
 	for my := 0; my < m.Size; my++ {
 		for mx := 0; mx < m.Size; mx++ {
 			if m.At(mx, my) {
-				c.FillRect(ox+mx*scale, oy+my*scale, scale, scale, black)
+				col := fg
+				if isQRFinderEye(mx, my, m.Size) {
+					col = eye
+				}
+				c.FillRect(ox+mx*scale, oy+my*scale, scale, scale, col)
 			}
 		}
 	}
+}
+
+func isQRFinderEye(x, y, size int) bool {
+	inTL := x >= 2 && x <= 4 && y >= 2 && y <= 4
+	inTR := x >= size-5 && x <= size-3 && y >= 2 && y <= 4
+	inBL := x >= 2 && x <= 4 && y >= size-5 && y <= size-3
+	return inTL || inTR || inBL
 }
 
 func truncateUpper(s string, maxChars int) string {

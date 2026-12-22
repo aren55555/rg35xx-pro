@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aren55555/rg35xx-pro/internal/artwork"
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/qr"
@@ -23,27 +24,32 @@ func TestParentConnectModalRenderAndLifecycle(t *testing.T) {
 	c := fb.New(elmhost.LogicalWidth, elmhost.LogicalHeight)
 	c.Clear(fb.RGB(18, 12, 34))
 
-	// Render QR card directly and verify both pure-white quiet zone and pure-black modules exist.
+	// Render QR card in every official system colorway and verify themed quiet-zone, modules, and finder eyes.
 	mat, err := qr.Encode("WIFI:T:WPA;S:GAYMBOIII-4F9A;P:4829-7163;;")
 	if err != nil {
 		t.Fatalf("qr.Encode: %v", err)
 	}
-	drawQRCard(c, 28, 45, 148, mat)
+	for _, pal := range artwork.AllThemes() {
+		drawQRCard(c, 28, 45, 148, mat, pal)
 
-	whitePx, blackPx := 0, 0
-	for y := 45; y < 45+148; y++ {
-		for x := 28; x < 28+148; x++ {
-			off := (y*c.Width + x) * 4
-			r, g, b := c.Pix[off], c.Pix[off+1], c.Pix[off+2]
-			if r == 255 && g == 255 && b == 255 {
-				whitePx++
-			} else if r == 0 && g == 0 && b == 0 {
-				blackPx++
+		bgPx, modPx, eyePx := 0, 0, 0
+		for y := 45; y < 45+148; y++ {
+			for x := 28; x < 28+148; x++ {
+				off := (y*c.Width + x) * 4
+				col := fb.RGB(c.Pix[off], c.Pix[off+1], c.Pix[off+2])
+				switch col {
+				case pal.QRBg:
+					bgPx++
+				case pal.QRModule:
+					modPx++
+				case pal.QRFinder:
+					eyePx++
+				}
 			}
 		}
-	}
-	if whitePx < 5000 || blackPx < 2000 {
-		t.Fatalf("expected crisp high-contrast QR card, got white=%d black=%d", whitePx, blackPx)
+		if bgPx < 5000 || modPx < 1800 || eyePx < 100 {
+			t.Fatalf("theme %s: expected themed high-contrast QR card, got bg=%d mod=%d eye=%d", pal.ID, bgPx, modPx, eyePx)
+		}
 	}
 
 	// Open System Menu in Library mode and verify PARENT CONNECT item is reachable.
