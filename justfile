@@ -81,21 +81,46 @@ build-builder-arm64: vm-up
         -t rg35xx-pro-arm64-builder:local \
         containers
 
-# Build the linux/arm64 runtime binary inside linux/arm64 container (Debian Bookworm glibc 2.36 + SDL2)
+# Build (or rebuild) the fast native x86_64 -> linux/arm64 cross-compiler image (zero QEMU on Linux x86_64)
+build-cross-arm64: vm-up
+    {{container_cli}} build \
+        --platform linux/amd64 \
+        -f containers/arm64-cross.Containerfile \
+        -t rg35xx-pro-arm64-cross:local \
+        containers
+
+# Build the linux/arm64 runtime binary (Debian Bookworm glibc 2.36 + SDL2) with embedded git short SHA
 build-runtime-arm64: vm-up
-    mkdir -p .build/bin
-    {{container_cli}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64
-    {{container_cli}} run --rm \
-        --platform linux/arm64 \
-        -v "$(pwd)":/src \
-        -v "$({{mise}} go env GOMODCACHE)":/go/pkg/mod:ro \
-        -w /src \
-        -e CGO_ENABLED=1 \
-        -e GOCACHE=/tmp/go-build \
-        -e GOMODCACHE=/go/pkg/mod \
-        -e GOPROXY=off \
-        rg35xx-pro-arm64-builder:local \
-        go build -buildvcs=false -trimpath -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime
+    mkdir -p .build/bin .build/cache/go-build-arm64
+    GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo dev)"; \
+    if [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "x86_64" ]; then \
+        {{container_cli}} image inspect rg35xx-pro-arm64-cross:local >/dev/null 2>&1 || just build-cross-arm64; \
+        {{container_cli}} run --rm \
+            --platform linux/amd64 \
+            -v "$(pwd)":/src \
+            -v "$(pwd)/.build/cache/go-build-arm64":/go-cache \
+            -v "$({{mise}} go env GOMODCACHE)":/go/pkg/mod:ro \
+            -w /src \
+            -e GOCACHE=/go-cache \
+            -e GOMODCACHE=/go/pkg/mod \
+            -e GOPROXY=off \
+            rg35xx-pro-arm64-cross:local \
+            go build -buildvcs=false -trimpath -ldflags "-X main.buildGitSHA=${GIT_SHA}" -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime; \
+    else \
+        {{container_cli}} image inspect rg35xx-pro-arm64-builder:local >/dev/null 2>&1 || just build-builder-arm64; \
+        {{container_cli}} run --rm \
+            --platform linux/arm64 \
+            -v "$(pwd)":/src \
+            -v "$(pwd)/.build/cache/go-build-arm64":/go-cache \
+            -v "$({{mise}} go env GOMODCACHE)":/go/pkg/mod:ro \
+            -w /src \
+            -e CGO_ENABLED=1 \
+            -e GOCACHE=/go-cache \
+            -e GOMODCACHE=/go/pkg/mod \
+            -e GOPROXY=off \
+            rg35xx-pro-arm64-builder:local \
+            go build -buildvcs=false -trimpath -ldflags "-X main.buildGitSHA=${GIT_SHA}" -o .build/bin/rg-runtime-linux-arm64 ./cmd/runtime; \
+    fi
     file .build/bin/rg-runtime-linux-arm64
 
 # Fetch and verify the pinned linux/arm64 Node.js 22.22.1 (V8 JIT) binary for RG35XX Pro
