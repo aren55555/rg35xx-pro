@@ -233,6 +233,21 @@ themeForName raw =
             , zeroLine = "#1A5241"
             }
 
+        "forest" ->
+            { bg = "#042312"
+            , headerBg = "#073019"
+            , headerLine = "#1A663A"
+            , panelBg = "#031A0D"
+            , panelBorder = "#165A32"
+            , rowBg = "#082E18"
+            , rowSelBg = "#104C28"
+            , rowSelBorder = "#4CE084"
+            , accent = "#5EE48A"
+            , textMuted = "#68AC80"
+            , gridLine = "#0A361C"
+            , zeroLine = "#1A6238"
+            }
+
         "stealth" ->
             { bg = "#0B0C0F"
             , headerBg = "#14161C"

@@ -572,6 +572,8 @@ func ThemeIDFromProto(t settingspb.ColorTheme) artwork.ThemeID {
 		return artwork.ThemeTeal
 	case settingspb.ColorTheme_COLOR_THEME_STEALTH:
 		return artwork.ThemeStealth
+	case settingspb.ColorTheme_COLOR_THEME_FOREST:
+		return artwork.ThemeForest
 	default:
 		return artwork.ThemePurple
 	}
@@ -586,6 +588,8 @@ func ThemeProtoFromID(id artwork.ThemeID) settingspb.ColorTheme {
 		return settingspb.ColorTheme_COLOR_THEME_TEAL
 	case string(artwork.ThemeStealth), "color_theme_stealth":
 		return settingspb.ColorTheme_COLOR_THEME_STEALTH
+	case string(artwork.ThemeForest), "color_theme_forest":
+		return settingspb.ColorTheme_COLOR_THEME_FOREST
 	default:
 		return settingspb.ColorTheme_COLOR_THEME_PURPLE
 	}

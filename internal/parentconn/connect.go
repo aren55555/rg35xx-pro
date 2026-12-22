@@ -93,6 +93,7 @@ func (p *parentRPC) GetStatus(ctx context.Context, _ *connect.Request[settingspb
 		SessionRemainingSec: uint32(max(0, int(snap.SessionRemaining.Seconds()))),
 		LastEvent:           snap.LastEvent,
 		IdleRemainingSec:    uint32(max(0, int(s.idleRemaining().Seconds()))),
+		BuildSha:            s.hooks.BuildSHA,
 	}), nil
 }
 

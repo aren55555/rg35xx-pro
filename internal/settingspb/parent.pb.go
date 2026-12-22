@@ -73,6 +73,7 @@ type GetStatusResponse struct {
 	SessionRemainingSec uint32                 `protobuf:"varint,12,opt,name=session_remaining_sec,json=sessionRemainingSec,proto3" json:"session_remaining_sec,omitempty"`
 	LastEvent           string                 `protobuf:"bytes,13,opt,name=last_event,json=lastEvent,proto3" json:"last_event,omitempty"`
 	IdleRemainingSec    uint32                 `protobuf:"varint,14,opt,name=idle_remaining_sec,json=idleRemainingSec,proto3" json:"idle_remaining_sec,omitempty"`
+	BuildSha            string                 `protobuf:"bytes,15,opt,name=build_sha,json=buildSha,proto3" json:"build_sha,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -203,6 +204,13 @@ func (x *GetStatusResponse) GetIdleRemainingSec() uint32 {
 		return x.IdleRemainingSec
 	}
 	return 0
+}
+
+func (x *GetStatusResponse) GetBuildSha() string {
+	if x != nil {
+		return x.BuildSha
+	}
+	return ""
 }
 
 type GetSettingsRequest struct {
@@ -1294,7 +1302,7 @@ var File_gaymboiii_v1_parent_proto protoreflect.FileDescriptor
 const file_gaymboiii_v1_parent_proto_rawDesc = "" +
 	"\n" +
 	"\x19gaymboiii/v1/parent.proto\x12\fgaymboiii.v1\x1a\x1cgaymboiii/v1/cartridge.proto\x1a\x1bgaymboiii/v1/settings.proto\"\x12\n" +
-	"\x10GetStatusRequest\"\xce\x03\n" +
+	"\x10GetStatusRequest\"\xeb\x03\n" +
 	"\x11GetStatusResponse\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x12\n" +
@@ -1313,7 +1321,8 @@ const file_gaymboiii_v1_parent_proto_rawDesc = "" +
 	"\x15session_remaining_sec\x18\f \x01(\rR\x13sessionRemainingSec\x12\x1d\n" +
 	"\n" +
 	"last_event\x18\r \x01(\tR\tlastEvent\x12,\n" +
-	"\x12idle_remaining_sec\x18\x0e \x01(\rR\x10idleRemainingSec\"\x14\n" +
+	"\x12idle_remaining_sec\x18\x0e \x01(\rR\x10idleRemainingSec\x12\x1b\n" +
+	"\tbuild_sha\x18\x0f \x01(\tR\bbuildSha\"\x14\n" +
 	"\x12GetSettingsRequest\"O\n" +
 	"\x13GetSettingsResponse\x128\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1c.gaymboiii.v1.DeviceSettingsR\bsettings\"Q\n" +

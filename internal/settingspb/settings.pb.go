@@ -29,6 +29,7 @@ const (
 	ColorTheme_COLOR_THEME_RUBY        ColorTheme = 2
 	ColorTheme_COLOR_THEME_TEAL        ColorTheme = 3
 	ColorTheme_COLOR_THEME_STEALTH     ColorTheme = 4
+	ColorTheme_COLOR_THEME_FOREST      ColorTheme = 5
 )
 
 // Enum value maps for ColorTheme.
@@ -39,6 +40,7 @@ var (
 		2: "COLOR_THEME_RUBY",
 		3: "COLOR_THEME_TEAL",
 		4: "COLOR_THEME_STEALTH",
+		5: "COLOR_THEME_FOREST",
 	}
 	ColorTheme_value = map[string]int32{
 		"COLOR_THEME_UNSPECIFIED": 0,
@@ -46,6 +48,7 @@ var (
 		"COLOR_THEME_RUBY":        2,
 		"COLOR_THEME_TEAL":        3,
 		"COLOR_THEME_STEALTH":     4,
+		"COLOR_THEME_FOREST":      5,
 	}
 )
 
@@ -1132,14 +1135,15 @@ const file_gaymboiii_v1_settings_proto_rawDesc = "" +
 	"\x0eParentSecurity\x12\x1f\n" +
 	"\vpin_enabled\x18\x01 \x01(\bR\n" +
 	"pinEnabled\x12\x19\n" +
-	"\bpin_hash\x18\x02 \x01(\tR\apinHash*\x86\x01\n" +
+	"\bpin_hash\x18\x02 \x01(\tR\apinHash*\x9e\x01\n" +
 	"\n" +
 	"ColorTheme\x12\x1b\n" +
 	"\x17COLOR_THEME_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12COLOR_THEME_PURPLE\x10\x01\x12\x14\n" +
 	"\x10COLOR_THEME_RUBY\x10\x02\x12\x14\n" +
 	"\x10COLOR_THEME_TEAL\x10\x03\x12\x17\n" +
-	"\x13COLOR_THEME_STEALTH\x10\x04*\x82\x01\n" +
+	"\x13COLOR_THEME_STEALTH\x10\x04\x12\x16\n" +
+	"\x12COLOR_THEME_FOREST\x10\x05*\x82\x01\n" +
 	"\vNetworkMode\x12\x1c\n" +
 	"\x18NETWORK_MODE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NETWORK_MODE_OFFLINE_ONLY\x10\x01\x12\x19\n" +

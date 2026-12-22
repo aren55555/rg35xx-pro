@@ -328,8 +328,8 @@ const portalHTMLTemplate = `<!doctype html>
     border-color: rgba(242, 86, 116, 0.55);
     color: #ff99ad;
   }
-  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .swatch { font-size: 0.78rem; padding: 9px 4px; }
+  .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .swatch { font-size: 0.74rem; padding: 9px 3px; }
   .swatch.active { outline: 2px solid var(--ok); background: #3a2072; }
   .title-row {
     background: rgba(255,255,255,0.03);
@@ -379,7 +379,7 @@ const portalHTMLTemplate = `<!doctype html>
   <div id="toast">Connect RPC (gaymboiii.v1.ParentService) active</div>
 
   <div class="card">
-    <h2>Console Status <span id="stRev">REV 0</span></h2>
+    <h2>Console Status <span><span id="stSha"></span> &middot; <span id="stRev">REV 0</span></span></h2>
     <div class="stats">
       <div class="stat"><div class="k">Battery</div><div class="v" id="stBatt">--</div></div>
       <div class="stat"><div class="k">Session Timer</div><div class="v" id="stTimer">OFF</div></div>
@@ -399,6 +399,7 @@ const portalHTMLTemplate = `<!doctype html>
       <button class="swatch" data-theme="COLOR_THEME_RUBY" onclick="pickTheme('COLOR_THEME_RUBY')">Ruby</button>
       <button class="swatch" data-theme="COLOR_THEME_TEAL" onclick="pickTheme('COLOR_THEME_TEAL')">Teal</button>
       <button class="swatch" data-theme="COLOR_THEME_STEALTH" onclick="pickTheme('COLOR_THEME_STEALTH')">Stealth</button>
+      <button class="swatch" data-theme="COLOR_THEME_FOREST" onclick="pickTheme('COLOR_THEME_FOREST')">Forest</button>
     </div>
     <div class="field">
       <label><span>Brightness</span><span id="lblBri">80%</span></label>
@@ -871,6 +872,7 @@ async function refreshStatus() {
     document.getElementById("stTimer").textContent = fmtTimer(s.sessionRemainingSec);
     document.getElementById("stClock").textContent = s.consoleTime || "--";
     document.getElementById("stTheme").textContent = (s.theme || "--").toUpperCase();
+    document.getElementById("stSha").textContent = s.buildSha ? ("BUILD " + s.buildSha) : "DEV";
   } catch (e) {
     document.getElementById("connPill").textContent = "OFFLINE";
   }

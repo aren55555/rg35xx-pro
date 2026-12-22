@@ -34,7 +34,7 @@ func TestThemeStorePersistenceAndSplashSync(t *testing.T) {
 		t.Fatalf("expected default theme purple, got %q", got)
 	}
 
-	// Cycle through all 4 themes: purple -> ruby -> teal -> stealth -> purple.
+	// Cycle through all 5 themes: purple -> ruby -> teal -> stealth -> forest -> purple.
 	if got := store.Step(1).ID; got != artwork.ThemeRuby {
 		t.Fatalf("step 1 = %q, want ruby", got)
 	}
@@ -44,8 +44,14 @@ func TestThemeStorePersistenceAndSplashSync(t *testing.T) {
 	if got := store.Step(1).ID; got != artwork.ThemeStealth {
 		t.Fatalf("step 3 = %q, want stealth", got)
 	}
+	if got := store.Step(1).ID; got != artwork.ThemeForest {
+		t.Fatalf("step 4 = %q, want forest", got)
+	}
+	if got := store.Step(-1).ID; got != artwork.ThemeStealth {
+		t.Fatalf("step -1 = %q, want stealth", got)
+	}
 	if got := store.Step(-1).ID; got != artwork.ThemeTeal {
-		t.Fatalf("step -1 = %q, want teal", got)
+		t.Fatalf("step -2 = %q, want teal", got)
 	}
 
 	// Closing flushes the coalesced background worker cleanly.

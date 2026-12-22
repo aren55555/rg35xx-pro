@@ -189,6 +189,9 @@ themeColors theme =
         "teal" ->
             { bg = "#08191e", header = "#10323c", accent = "#38e8d8" }
 
+        "forest" ->
+            { bg = "#042312", header = "#073019", accent = "#5ee48a" }
+
         "stealth" ->
             { bg = "#101216", header = "#1e222a", accent = "#9aa7bd" }
 

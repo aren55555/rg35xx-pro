@@ -81,7 +81,13 @@ func run() error {
 	mute := flag.Bool("mute", false, "disable SDL2 audio output")
 	kiosk := flag.Bool("kiosk", os.Getenv("RG_KIOSK") == "1", "kiosk mode: require L1+R1+SELECT+START chord to exit")
 	simAddr := flag.String("sim-addr", os.Getenv("RG_SIM_ADDR"), "connect to RG35XX Pro simulator at host:port instead of local SDL2")
+	showVer := flag.Bool("version", false, "print GAYMBOIII OS build git short SHA and exit")
 	flag.Parse()
+	if *showVer {
+		fmt.Printf("rg-runtime (GAYMBOIII OS %s)\n", shortBuildSHA())
+		return nil
+	}
+	fmt.Fprintf(os.Stderr, "rg-runtime: GAYMBOIII OS build=%s mode=%s\n", shortBuildSHA(), *mode)
 
 	switch *mode {
 	case "smoke":

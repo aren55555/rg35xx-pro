@@ -14,6 +14,7 @@ const (
 	ThemeRuby    ThemeID = "ruby"
 	ThemeTeal    ThemeID = "teal"
 	ThemeStealth ThemeID = "stealth"
+	ThemeForest  ThemeID = "forest"
 )
 
 // ThemePalette defines every color token shared across the 640x480 Silkscreen boot/shutdown/reboot
@@ -376,6 +377,77 @@ var allThemes = []ThemePalette{
 		QRBg:            fb.RGB(244, 246, 250),
 		QRModule:        fb.RGB(16, 17, 22),
 		QRFinder:        fb.RGB(58, 62, 74),
+	},
+	{
+		ID:    ThemeForest,
+		Label: "FOREST GREEN",
+
+		BgBase:         [3]float64{4, 35, 18}, // #042312
+		BgGlow:         [3]float64{12, 76, 38},
+		BgTopTint:      [3]float64{2, 14, 7},
+		MonoTop:        fb.RGB(94, 228, 138),
+		MonoLeft:       fb.RGB(24, 152, 76),
+		MonoRight:      fb.RGB(10, 78, 38),
+		MonoDeepTop:    fb.RGB(134, 244, 168),
+		MonoDeepLeft:   fb.RGB(38, 182, 94),
+		MonoDeepRight:  fb.RGB(14, 98, 48),
+		MonoSteelTop:   fb.RGB(238, 252, 243),
+		MonoSteelLeft:  fb.RGB(164, 214, 182),
+		MonoSteelRight: fb.RGB(68, 120, 88),
+		WordOuter:      fb.RGB(18, 136, 66),
+		WordRim:        fb.RGB(108, 236, 150),
+		WordMid:        fb.RGB(224, 250, 232),
+		WordBot:        fb.RGB(128, 228, 162),
+		WordTM:         fb.RGB(112, 214, 148),
+		SubText:        fb.RGB(224, 248, 232),
+		TagText:        fb.RGB(106, 188, 136),
+		ShadowTint:     fb.RGB(2, 18, 9),
+
+		DimBase:         fb.RGB(2, 14, 7),
+		DimTint:         [3]int{2, 8, 4},
+		HeaderBg:        fb.RGB(7, 48, 25),
+		HeaderRule:      fb.RGB(38, 186, 98),
+		PanelBg:         fb.RGB(4, 35, 18), // #042312
+		PanelBorder:     fb.RGB(52, 206, 112),
+		PanelSheen:      fb.Color{R: 162, G: 248, B: 192, A: 110},
+		PanelDivider:    fb.RGB(20, 102, 54),
+		PillBg:          fb.RGB(12, 68, 36),
+		PillBorder:      fb.RGB(42, 174, 92),
+		PillText:        fb.RGB(172, 246, 198),
+		RowSelBg:        fb.RGB(18, 118, 60),
+		RowSelBorder:    fb.RGB(124, 242, 164),
+		TextPrimary:     fb.RGB(238, 252, 243),
+		TextSecondary:   fb.RGB(182, 226, 198),
+		TextMuted:       fb.RGB(104, 172, 128),
+		CardBg:          fb.RGB(8, 46, 24),
+		CardBorder:      fb.RGB(24, 108, 58),
+		CardRidge:       fb.RGB(14, 66, 36),
+		CardSelBg:       fb.RGB(14, 72, 38),
+		CardSelHalo:     fb.Color{R: 58, G: 218, B: 120, A: 190},
+		CardPulseLo:     fb.RGB(94, 226, 142),
+		CardPulseHi:     fb.RGB(198, 252, 216),
+		EmptyCardBg:     fb.RGB(5, 32, 17),
+		EmptyCardBorder: fb.RGB(18, 74, 40),
+		EmptyCardRidge:  fb.RGB(10, 48, 26),
+		EmptyCardSelBg:  fb.RGB(10, 52, 28),
+		EmptyCardSelBdr: fb.RGB(50, 174, 96),
+		EmptyWellBg:     fb.RGB(3, 22, 11),
+		EmptyWellBorder: fb.RGB(16, 64, 34),
+		EmptyGlyph:      fb.RGB(36, 106, 62),
+		EmptyGlyphSel:   fb.RGB(82, 202, 124),
+		DockBg:          fb.RGB(6, 40, 20),
+		DockBorder:      fb.RGB(26, 114, 62),
+		CTABg:           fb.RGB(20, 142, 70),
+		CTABorder:       fb.RGB(166, 248, 194),
+		SliderLo:        fb.RGB(28, 178, 88),
+		SliderHi:        fb.RGB(178, 250, 202),
+		SliderEmpty:     fb.RGB(14, 56, 32),
+		ConfirmBg:       fb.RGB(64, 32, 34),
+		StatusBg:        fb.RGB(12, 74, 38),
+		Swatch:          fb.RGB(44, 198, 104),
+		QRBg:            fb.RGB(238, 252, 243),
+		QRModule:        fb.RGB(4, 35, 18), // #042312
+		QRFinder:        fb.RGB(20, 126, 66),
 	},
 }
 

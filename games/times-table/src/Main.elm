@@ -773,6 +773,28 @@ paletteFor theme =
             , accent = "#4AF0BE"
             }
 
+        "forest" ->
+            { bg = "#042312"
+            , headerBg = "#073019"
+            , headerRule = "#26BA62"
+            , panelBg = "#062A16"
+            , panelBorder = "#1A6E3C"
+            , cellEmpty = "#09361D"
+            , cellHeader = "#104E2A"
+            , cellHeaderHi = "#1C8448"
+            , cellCross = "#0D4424"
+            , cellSolved = "#186438"
+            , cellSolvedText = "#B0FBC8"
+            , cellActiveBg = "#147A3E"
+            , cellActiveBdr = "#86F4AE"
+            , wheelBg = "#042312"
+            , wheelSelBg = "#126E38"
+            , wheelSelBdr = "#96F8BA"
+            , textPrimary = "#EEFCF3"
+            , textMuted = "#68AC80"
+            , accent = "#5EE48A"
+            }
+
         "stealth" ->
             { bg = "#08090B"
             , headerBg = "#13151A"

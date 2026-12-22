@@ -43,6 +43,7 @@ message GetStatusResponse {
   uint32 session_remaining_sec = 12;
   string last_event = 13;
   uint32 idle_remaining_sec = 14;
+  string build_sha = 15;
 }
 
 message GetSettingsRequest {}

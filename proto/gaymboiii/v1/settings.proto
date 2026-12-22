@@ -32,6 +32,7 @@ enum ColorTheme {
   COLOR_THEME_RUBY = 2;
   COLOR_THEME_TEAL = 3;
   COLOR_THEME_STEALTH = 4;
+  COLOR_THEME_FOREST = 5;
 }
 
 message DisplaySettings {

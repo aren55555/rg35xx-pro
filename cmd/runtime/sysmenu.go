@@ -720,10 +720,13 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	c.DrawRect(px, py, panelW, panelH, pal.PanelBorder)
 	c.FillRect(px+2, py+1, panelW-4, 1, pal.PanelSheen)
 
-	// Header band: GAYMBOIII OS title on left, live battery readout on right.
+	// Header band: GAYMBOIII OS + short git SHA on left, live battery readout on right.
 	c.FillRect(px+1, py+1, panelW-2, 23, pal.HeaderBg)
 	c.FillRect(px+1, py+24, panelW-2, 1, pal.PanelDivider)
 	c.DrawText(px+10, py+9, "GAYMBOIII OS", pal.TextPrimary, 1)
+	if sha := strings.ToUpper(shortBuildSHA()); sha != "" {
+		c.DrawText(px+88, py+9, sha, pal.TextMuted, 1)
+	}
 	if m.batteryPct >= 0 {
 		m.drawBatteryBadge(c, px+panelW-10, py+8)
 	} else {

@@ -130,7 +130,7 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `theme` | `string` | Active GAYMBOIII OS colorway: `"purple"`, `"ruby"`, `"teal"`, or `"stealth"` |
+| `theme` | `string` | Active GAYMBOIII OS colorway: `"purple"`, `"ruby"`, `"teal"`, `"stealth"`, or `"forest"` |
 | `seed` | `int` | Optional positive integer RNG seed |
 | `debug` | `bool` | Developer debug flag |
 | `cartridgeDir` | `string` | Absolute path to this installed cartridge directory (read-only assets) |
@@ -168,7 +168,7 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
   - `GAYMBOIII_CARTRIDGE_ID` — cartridge slug
   - `GAYMBOIII_CARTRIDGE_DIR` — installed cartridge directory (read-only bundled assets)
   - `GAYMBOIII_SAVE_DIR` — isolated persistent writable save directory
-  - `GAYMBOIII_THEME` — active colorway (`purple`, `ruby`, `teal`, `stealth`)
+  - `GAYMBOIII_THEME` — active colorway (`purple`, `ruby`, `teal`, `stealth`, `forest`)
 - **Exiting:** Exit cleanly (`0`) to return the player to the GAYMBOIII Library shelf.
 
 ---

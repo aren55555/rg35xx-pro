@@ -716,6 +716,20 @@ paletteFor theme =
             , pillBg = "#0D4A38"
             }
 
+        "forest" ->
+            { bg = "#042312"
+            , headerBg = "#073019"
+            , headerRule = "#26BA62"
+            , cardBg = "#082E18"
+            , cardBorder = "#1C7440"
+            , frameBg = "#042312"
+            , frameBorder = "#34CE70"
+            , textPrimary = "#EEFCF3"
+            , textMuted = "#68AC80"
+            , accent = "#5EE48A"
+            , pillBg = "#0C4424"
+            }
+
         "stealth" ->
             { bg = "#08090B"
             , headerBg = "#13151A"

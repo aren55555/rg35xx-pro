@@ -30,6 +30,7 @@ func (p *parentConnectModal) Open(m *sysMenu) {
 	hooks := parentconn.Hooks{
 		Settings:   m.settings,
 		Cartridges: m.cartridges,
+		BuildSHA:   shortBuildSHA(),
 		Battery: func() (int, bool) {
 			return m.batteryPct, m.charging
 		},

@@ -49,6 +49,7 @@ func (st State) String() string {
 type Hooks struct {
 	Settings            *settings.Store
 	Cartridges          *cartridge.Store
+	BuildSHA            string
 	Battery             func() (pct int, charging bool)
 	Theme               func() string
 	SetTheme            func(id string)
