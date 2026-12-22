@@ -31,6 +31,10 @@ type themeStore struct {
 }
 
 func newThemeStore() *themeStore {
+	return newThemeStoreForDataDir("")
+}
+
+func newThemeStoreForDataDir(dataDir string) *themeStore {
 	s := &themeStore{
 		pal:     artwork.ThemeByID(artwork.ThemePurple),
 		applyCh: make(chan struct{}, 1),
@@ -38,9 +42,16 @@ func newThemeStore() *themeStore {
 		doneCh:  make(chan struct{}),
 	}
 
+	const legacyThemePath = "/mnt/mmc/MUOS/config/gaymboiii-theme.txt"
+	if dataDir != "" {
+		s.statePath = filepath.Join(dataDir, "config", "theme.txt")
+	}
+
 	if runtime.GOOS == "linux" {
 		if _, err := os.Stat("/mnt/mmc/MUOS"); err == nil {
-			s.statePath = "/mnt/mmc/MUOS/config/gaymboiii-theme.txt"
+			if s.statePath == "" {
+				s.statePath = "/mnt/mmc/MUOS/gaymboiii/config/theme.txt"
+			}
 			s.bootLogoPath = "/mnt/boot/bootlogo.bmp"
 			activeTheme := "MustardOS"
 			if raw, err := os.ReadFile("/opt/muos/config/theme/active"); err == nil {
@@ -56,6 +67,10 @@ func newThemeStore() *themeStore {
 	if s.statePath != "" {
 		if raw, err := os.ReadFile(s.statePath); err == nil {
 			s.pal = artwork.ThemeByID(artwork.ThemeID(strings.TrimSpace(string(raw))))
+		} else if runtime.GOOS == "linux" {
+			if legacyRaw, lerr := os.ReadFile(legacyThemePath); lerr == nil {
+				s.pal = artwork.ThemeByID(artwork.ThemeID(strings.TrimSpace(string(legacyRaw))))
+			}
 		}
 	}
 

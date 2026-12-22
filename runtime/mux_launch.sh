@@ -66,7 +66,7 @@ if [ -r "$NEXT_MODE_FILE" ]; then
     fi
 fi
 
-"$RUN_BIN" --mode=launcher --games-dir="$APP_DIR/games" --game="$GAME_BUNDLE"
+"$RUN_BIN" --mode=launcher --data-dir="/mnt/mmc/MUOS/gaymboiii" --games-dir="$APP_DIR/games" --game="$GAME_BUNDLE"
 STATUS=$?
 echo "=== rg-runtime exited with status $STATUS ==="
 sync

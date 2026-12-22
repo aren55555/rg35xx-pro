@@ -9,9 +9,12 @@ import (
 	"time"
 
 	"github.com/aren55555/rg35xx-pro/internal/audio"
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
+	"github.com/aren55555/rg35xx-pro/internal/settings"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 	"github.com/aren55555/rg35xx-pro/internal/simproto"
 )
 
@@ -95,5 +98,85 @@ func TestDiscoverLibraryEntriesAndShelfNavigation(t *testing.T) {
 		if err := png.Encode(f, img); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestDiscoverCartridgeEntriesPolicyFilteringAndHotReload(t *testing.T) {
+	pub, priv, err := cartridge.GenerateKeypair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kr := cartridge.Keyring{
+		Publishers: []*settingspb.TrustedPublisher{
+			{Id: "test", Name: "Test", Ed25519PubkeyHex: cartridge.PublicKeyHex(pub), Enabled: true},
+		},
+	}
+
+	dataDir := filepath.Join(t.TempDir(), "gaymboiii")
+	store := cartridge.OpenStore(dataDir)
+	st := settings.NewStoreForDataDir(dataDir)
+
+	installGame := func(id, title string, weight int32, exempt bool) {
+		t.Helper()
+		src := t.TempDir()
+		ep := filepath.Join(src, "elm.js")
+		cov := filepath.Join(src, "cover.png")
+		_ = os.WriteFile(ep, []byte("// "+id), 0o644)
+		_ = os.WriteFile(cov, []byte("not-a-png-triggers-monogram"), 0o644)
+		arc := filepath.Join(t.TempDir(), id+".gbcart.tar.gz")
+		if _, _, err := cartridge.Pack(cartridge.PackOptions{
+			Spec: cartridge.Spec{
+				ID:             id,
+				Title:          title,
+				Version:        "1.0.0",
+				VersionCode:    1,
+				Runtime:        "elm-canvas-v1",
+				Entrypoint:     "elm.js",
+				Cover:          "cover.png",
+				SortWeight:     weight,
+				PolicyDefaults: cartridge.PolicyDefaultsSpec{ExemptFromDailyLimit: exempt},
+			},
+			Files: []cartridge.PayloadFile{
+				{RelPath: "elm.js", DiskPath: ep},
+				{RelPath: "cover.png", DiskPath: cov},
+			},
+			PublisherID: "test",
+			PrivateKey:  priv,
+		}, arc); err != nil {
+			t.Fatalf("Pack %s: %v", id, err)
+		}
+		if _, _, err := store.InstallArchiveFile(arc, kr, cartridge.VerifyOptions{}); err != nil {
+			t.Fatalf("Install %s: %v", id, err)
+		}
+	}
+
+	installGame("alpha", "Alpha Quest", 0, false)
+	installGame("flagship", "Flagship Hero", -100, false)
+	installGame("math", "Math Drills", 0, true)
+
+	_, summaries := discoverCartridgeEntries(store, nil, "", "")
+	st.SyncTitles(summaries)
+	entries, _ := discoverCartridgeEntries(store, st.Snapshot(), "", "")
+
+	// SortWeight -100 comes first, then alphabetical (Alpha Quest, Math Drills), plus 1 Coming Soon slot.
+	if len(entries) != 4 || entries[0].ID != "flagship" || entries[1].ID != "alpha" || entries[2].ID != "math" || !entries[3].ComingSoon {
+		t.Fatalf("unexpected sorted shelf: %+v", entries)
+	}
+
+	// Highlight "math" (index 2), then disable "alpha" via settings -> hot-reload must keep "math" selected!
+	lib := newLibraryUI(entries)
+	lib.selected = 2
+	_, _ = st.Update(func(ds *settingspb.DeviceSettings) {
+		for _, tp := range ds.Titles {
+			if tp.Id == "alpha" {
+				tp.Enabled = false
+			}
+		}
+	})
+	filtered, _ := discoverCartridgeEntries(store, st.Snapshot(), "", "")
+	lib.SetEntries(filtered)
+	if len(lib.entries) != 3 || lib.entries[lib.selected].ID != "math" {
+		t.Fatalf("hot-reload failed to filter or preserve selection: len=%d sel=%d id=%q",
+			len(lib.entries), lib.selected, lib.entries[lib.selected].ID)
 	}
 }

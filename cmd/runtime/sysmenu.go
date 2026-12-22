@@ -15,6 +15,7 @@ import (
 
 	"github.com/aren55555/rg35xx-pro/internal/artwork"
 	"github.com/aren55555/rg35xx-pro/internal/audio"
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
 	"github.com/aren55555/rg35xx-pro/internal/settings"
@@ -46,11 +47,13 @@ const (
 )
 
 type sysMenu struct {
-	hwProv   hwStateProvider
-	volHUD   *volumeHUD
-	uiSynth  *audio.Synth
-	themes   *themeStore
-	settings *settings.Store
+	hwProv              hwStateProvider
+	volHUD              *volumeHUD
+	uiSynth             *audio.Synth
+	themes              *themeStore
+	settings            *settings.Store
+	cartridges          *cartridge.Store
+	onCartridgesChanged func()
 
 	hasLibrary bool // true when launched from GAYMBOIII Library (shows BACK TO LIBRARY in-game)
 	inLibrary  bool // true when opened directly on the Game Library Browser screen
@@ -195,6 +198,11 @@ func (m *sysMenu) SetThemeStore(ts *themeStore) {
 
 func (m *sysMenu) SetSettingsStore(st *settings.Store) {
 	m.settings = st
+}
+
+func (m *sysMenu) SetCartridgeStore(cs *cartridge.Store, onChanged func()) {
+	m.cartridges = cs
+	m.onCartridgesChanged = onChanged
 }
 
 // ApplyProtoSettings applies live hardware settings received from a DeviceSettings protobuf

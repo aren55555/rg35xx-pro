@@ -28,7 +28,8 @@ func (p *parentConnectModal) Open(m *sysMenu) {
 	p.Close()
 
 	hooks := parentconn.Hooks{
-		Settings: m.settings,
+		Settings:   m.settings,
+		Cartridges: m.cartridges,
 		Battery: func() (int, bool) {
 			return m.batteryPct, m.charging
 		},
@@ -48,6 +49,14 @@ func (p *parentConnectModal) Open(m *sysMenu) {
 			p.mu.Lock()
 			p.themeDirty = true
 			p.mu.Unlock()
+			if m.onCartridgesChanged != nil {
+				m.onCartridgesChanged()
+			}
+		},
+		OnCartridgesChanged: func() {
+			if m.onCartridgesChanged != nil {
+				m.onCartridgesChanged()
+			}
 		},
 		OnPing: func() {
 			m.playUI("select")

@@ -85,7 +85,7 @@ func TestSysMenuColorPickerOnLibrary(t *testing.T) {
 	entries[0] = libraryEntry{
 		ID:    "mount-diablo",
 		Title: "Mt. Diablo",
-		Cover: loadOrRenderCover("", "mount-diablo", "Mt. Diablo"),
+		Cover: loadCoverPNG("../../config/overrides/mount-diablo/cover.png", "Mt. Diablo"),
 	}
 	lib := newLibraryUI(entries)
 	now := time.Date(2026, 12, 19, 23, 50, 0, 0, time.UTC)

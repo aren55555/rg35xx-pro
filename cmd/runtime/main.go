@@ -5,16 +5,20 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/aren55555/rg35xx-pro/internal/audio"
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
 	"github.com/aren55555/rg35xx-pro/internal/settings"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 	"github.com/aren55555/rg35xx-pro/internal/simhost"
 	"github.com/aren55555/rg35xx-pro/internal/smoke"
 )
@@ -65,7 +69,8 @@ func main() {
 
 func run() error {
 	mode := flag.String("mode", "elm", "runtime mode: launcher | elm | smoke | audio-ab")
-	gamesDir := flag.String("games-dir", ".build/games", "directory containing installed game subfolders (for --mode=launcher)")
+	dataDir := flag.String("data-dir", "", "GAYMBOIII data directory containing cartridges/, saves/, config/ (default: /mnt/mmc/MUOS/gaymboiii on device or .build/gaymboiii locally)")
+	gamesDir := flag.String("games-dir", ".build/games", "legacy fallback directory containing unpacked game subfolders (for --mode=launcher)")
 	gamePath := flag.String("game", ".build/games/mount-diablo/elm.js", "path to compiled Elm JS bundle (for --mode=elm or fallback)")
 	titleBoss := flag.Int("title-boss", 0, "optional title boss override 1..11 (0 = random)")
 	seed := flag.Int("seed", 0, "optional positive integer seed flag passed to Elm init")
@@ -88,7 +93,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		return runLauncher(*gamesDir, *gamePath, elmhost.Config{
+		return runLauncher(*dataDir, *gamesDir, *gamePath, elmhost.Config{
 			Debug:      *debugMode,
 			TitleBoss:  *titleBoss,
 			Seed:       *seed,
@@ -110,7 +115,7 @@ func run() error {
 	}
 }
 
-func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames int, windowed, mute, kiosk bool, simAddr string) error {
+func runLauncher(dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames int, windowed, mute, kiosk bool, simAddr string) error {
 	rend := renderer.New()
 	host, isSim, err := openHost(simAddr, sdl.Config{
 		Title:         "GAYMBOIII — Game Library",
@@ -127,8 +132,13 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 	}
 	defer host.Close()
 
-	settingsStore := settings.NewDefaultStore()
-	themes := newThemeStore()
+	resolvedDataDir := cartridge.ResolveDataDir(dataDir)
+	cartStore := cartridge.OpenStore(resolvedDataDir)
+	cartStore.CleanStaging()
+
+	settingsStore := settings.NewStoreForDataDir(resolvedDataDir)
+	settingsStore.EnsurePublishers([]*settingspb.TrustedPublisher{cartridge.DefaultBuiltinPublisher()})
+	themes := newThemeStoreForDataDir(resolvedDataDir)
 	defer themes.Close()
 	if ds := settingsStore.Snapshot(); ds.Revision > 0 {
 		themes.Set(settings.ThemeIDFromProto(ds.Display.Theme))
@@ -145,12 +155,20 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 	menu.SetLibraryMode(true, true)
 	menu.refreshHardwareStatus()
 
-	entries := discoverLibraryEntries(gamesDir, fallbackGame)
-	summaries := make([]settings.TitleSummary, 0, len(entries))
-	for _, e := range entries {
-		summaries = append(summaries, settings.TitleSummary{ID: e.ID, Title: e.Title})
+	var libraryDirty atomic.Bool
+	menu.SetCartridgeStore(cartStore, func() {
+		libraryDirty.Store(true)
+	})
+
+	reloadEntries := func() []libraryEntry {
+		// First discover raw titles and sync TitlePolicy defaults before filtering by enabled.
+		_, summaries := discoverCartridgeEntries(cartStore, nil, gamesDir, fallbackGame)
+		settingsStore.SyncTitles(summaries)
+		entries, _ := discoverCartridgeEntries(cartStore, settingsStore.Snapshot(), gamesDir, fallbackGame)
+		return entries
 	}
-	settingsStore.SyncTitles(summaries)
+
+	entries := reloadEntries()
 	lib := newLibraryUI(entries)
 	lib.SyncButtons(host.PollInput())
 
@@ -167,6 +185,9 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 
 	for {
 		frameStart := time.Now()
+		if libraryDirty.Swap(false) {
+			lib.SetEntries(reloadEntries())
+		}
 		if frameStart.Sub(lastStatusRefresh) >= 15*time.Second {
 			menu.refreshHardwareStatus()
 			lastStatusRefresh = frameStart
@@ -214,13 +235,34 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 					_ = host.QueueAudio(uiSynth.RenderFrame(host.SampleRate() / 4))
 				}
 
-				// Pass active GAYMBOIII colorway to Elm games via standard ExtraFlags.
+				if launched.SaveDir != "" {
+					_ = os.MkdirAll(launched.SaveDir, 0o755)
+				}
+
+				if launched.Runtime == settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_NATIVE_ARM64 {
+					if err := launchNativeCartridge(launched, string(themes.Palette().ID)); err != nil {
+						fmt.Fprintf(os.Stderr, "native cartridge %s error: %v\n", launched.ID, err)
+					}
+					menu.SetLibraryMode(true, true)
+					menu.refreshHardwareStatus()
+					lastStatusRefresh = time.Now()
+					lib.SyncButtons(host.PollInput())
+					continue
+				}
+
+				// Pass active GAYMBOIII colorway & cartridge paths to Elm games via standard ExtraFlags.
 				launchCfg := elmCfg
-				mergedFlags := make(map[string]any, len(elmCfg.ExtraFlags)+1)
+				mergedFlags := make(map[string]any, len(elmCfg.ExtraFlags)+3)
 				for k, v := range elmCfg.ExtraFlags {
 					mergedFlags[k] = v
 				}
 				mergedFlags["theme"] = string(themes.Palette().ID)
+				if launched.CartridgeDir != "" {
+					mergedFlags["cartridgeDir"] = launched.CartridgeDir
+				}
+				if launched.SaveDir != "" {
+					mergedFlags["saveDir"] = launched.SaveDir
+				}
 				launchCfg.ExtraFlags = mergedFlags
 
 				menu.SetLibraryMode(true, false)
@@ -235,6 +277,9 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 				menu.SetLibraryMode(true, true)
 				menu.refreshHardwareStatus()
 				lastStatusRefresh = time.Now()
+				if libraryDirty.Swap(false) {
+					lib.SetEntries(reloadEntries())
+				}
 				lib.SyncButtons(host.PollInput())
 				continue
 			}
@@ -254,6 +299,36 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 		}
 		paceFrame(frameStart, targetFrameDuration, isSim)
 	}
+}
+
+func launchNativeCartridge(ent *libraryEntry, themeID string) error {
+	if ent == nil || ent.BundlePath == "" {
+		return fmt.Errorf("empty native cartridge entrypoint")
+	}
+	execPath := ent.BundlePath
+	// On Linux exFAT (noexec), stage a copy in /tmp/gaymboiii-run/<id>/ with 0755 permissions.
+	if runtime.GOOS == "linux" {
+		runDir := filepath.Join("/tmp", "gaymboiii-run", ent.ID)
+		if err := os.MkdirAll(runDir, 0o755); err == nil {
+			dst := filepath.Join(runDir, filepath.Base(ent.BundlePath))
+			if raw, err := os.ReadFile(ent.BundlePath); err == nil {
+				if err := os.WriteFile(dst, raw, 0o755); err == nil {
+					execPath = dst
+				}
+			}
+		}
+	}
+	cmd := exec.Command(execPath)
+	cmd.Dir = ent.CartridgeDir
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	cmd.Env = append(os.Environ(),
+		"GAYMBOIII_CARTRIDGE_ID="+ent.ID,
+		"GAYMBOIII_CARTRIDGE_DIR="+ent.CartridgeDir,
+		"GAYMBOIII_SAVE_DIR="+ent.SaveDir,
+		"GAYMBOIII_THEME="+themeID,
+	)
+	return cmd.Run()
 }
 
 func queueUIFrame(host runtimeHost, uiSynth *audio.Synth, samplesPerFrame int, targetQueuedBytes uint32, isSim bool) {

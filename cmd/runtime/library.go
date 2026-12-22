@@ -12,36 +12,154 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/aren55555/rg35xx-pro/internal/artwork"
 	"github.com/aren55555/rg35xx-pro/internal/audio"
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
+	"github.com/aren55555/rg35xx-pro/internal/settings"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
 const minLibraryShelfSlots = 3
 
 // libraryEntry represents one slot on the GAYMBOIII horizontal cartridge shelf
-// (either an installed playable game or an empty "COMING SOON" cartridge slot).
+// (either an installed playable cartridge or an empty "COMING SOON" slot).
 type libraryEntry struct {
-	ID         string
-	Title      string
-	BundlePath string
-	Cover      *fb.Canvas // 96x72 pre-rendered pixel-art cartridge cover
-	ComingSoon bool
+	ID             string
+	Title          string
+	Version        string
+	Runtime        settingspb.CartridgeRuntime
+	CartridgeDir   string
+	BundlePath     string
+	SaveDir        string
+	SortWeight     int32
+	PolicyDefaults *settingspb.TitlePolicyDefaults
+	Cover          *fb.Canvas // 96x72 pre-rendered pixel-art cartridge cover
+	ComingSoon     bool
 }
 
-type gameManifestJSON struct {
+type legacyGameManifestJSON struct {
 	ID         string `json:"id"`
 	Title      string `json:"title"`
 	Entrypoint string `json:"entrypoint"`
+	SortWeight int32  `json:"sort_weight"`
 }
 
-// discoverLibraryEntries scans gamesDir for installed game bundles (games/<id>/manifest.json + elm.js),
-// falling back to fallbackGame if gamesDir has no games, and pads up to minLibraryShelfSlots with
-// "COMING SOON" slots so the handheld always presents a crisp multi-cartridge console shelf.
-func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
-	var games []libraryEntry
+// discoverCartridgeEntries builds the Library shelf from cartStore (filtered by TitlePolicy.enabled
+// when ds != nil), falling back to legacyGamesDir / fallbackGame when no cartridges are installed
+// in cartStore yet. It also returns the full list of discovered TitleSummary entries (including
+// disabled ones) so settings.Store.SyncTitles stays in sync.
+func discoverCartridgeEntries(cartStore *cartridge.Store, ds *settingspb.DeviceSettings, legacyGamesDir, fallbackGame string) ([]libraryEntry, []settings.TitleSummary) {
+	var all []libraryEntry
 
+	if cartStore != nil {
+		if installed, err := cartStore.List(); err == nil && len(installed) > 0 {
+			for _, inst := range installed {
+				m := inst.Manifest
+				all = append(all, libraryEntry{
+					ID:             m.Id,
+					Title:          m.Title,
+					Version:        m.Version,
+					Runtime:        m.Runtime,
+					CartridgeDir:   inst.Dir,
+					BundlePath:     inst.EntrypointPath,
+					SaveDir:        inst.SaveDir,
+					SortWeight:     m.SortWeight,
+					PolicyDefaults: m.PolicyDefaults,
+					Cover:          loadCoverPNG(inst.CoverPath, m.Title),
+				})
+			}
+		}
+	}
+
+	if len(all) == 0 {
+		all = scanLegacyGamesDir(legacyGamesDir, fallbackGame)
+	}
+
+	summaries := make([]settings.TitleSummary, 0, len(all))
+	visible := make([]libraryEntry, 0, len(all)+1)
+	for _, e := range all {
+		summaries = append(summaries, settings.TitleSummary{
+			ID:             e.ID,
+			Title:          e.Title,
+			PolicyDefaults: e.PolicyDefaults,
+		})
+		if settings.IsTitleEnabled(ds, e.ID) {
+			visible = append(visible, e)
+		}
+	}
+
+	return padComingSoonSlots(visible), summaries
+}
+
+// discoverLibraryEntries scans a directory of game bundles (supporting both cartridge.pb and
+// legacy manifest.json) and pads with "COMING SOON" slots. Kept for local tools and tests.
+func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
+	if gamesDir != "" {
+		// If gamesDir looks like a CartridgeStore root (<dir>/cartridges), read from Store.
+		if info, err := os.Stat(filepath.Join(gamesDir, "cartridges")); err == nil && info.IsDir() {
+			entries, _ := discoverCartridgeEntries(cartridge.OpenStore(gamesDir), nil, "", fallbackGame)
+			return entries
+		}
+		// If gamesDir itself contains cartridge.pb subdirectories, treat parent as store or scan directly.
+		if entries := scanCartridgeSubdirs(gamesDir); len(entries) > 0 {
+			return padComingSoonSlots(entries)
+		}
+	}
+	return padComingSoonSlots(scanLegacyGamesDir(gamesDir, fallbackGame))
+}
+
+func scanCartridgeSubdirs(dir string) []libraryEntry {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	// Reuse Store logic by pointing a temporary store view at dir if it has cartridge.pb children.
+	var found []libraryEntry
+	for _, ent := range ents {
+		if !ent.IsDir() || strings.HasPrefix(ent.Name(), ".") {
+			continue
+		}
+		subDir := filepath.Join(dir, ent.Name())
+		if _, err := os.Stat(filepath.Join(subDir, cartridge.ManifestFilename)); err != nil {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(subDir, cartridge.ManifestFilename))
+		if err != nil {
+			continue
+		}
+		m := &settingspb.CartridgeManifest{}
+		if err := proto.Unmarshal(raw, m); err != nil {
+			continue
+		}
+		if err := cartridge.ValidateManifest(m); err != nil {
+			continue
+		}
+		bundlePath := filepath.Join(subDir, filepath.FromSlash(m.Entrypoint))
+		if info, err := os.Stat(bundlePath); err != nil || info.IsDir() {
+			continue
+		}
+		found = append(found, libraryEntry{
+			ID:             m.Id,
+			Title:          m.Title,
+			Version:        m.Version,
+			Runtime:        m.Runtime,
+			CartridgeDir:   subDir,
+			BundlePath:     bundlePath,
+			SortWeight:     m.SortWeight,
+			PolicyDefaults: m.PolicyDefaults,
+			Cover:          loadCoverPNG(filepath.Join(subDir, filepath.FromSlash(m.CoverPath)), m.Title),
+		})
+	}
+	sortLibraryEntries(found)
+	return found
+}
+
+func scanLegacyGamesDir(gamesDir, fallbackGame string) []libraryEntry {
+	var games []libraryEntry
 	if gamesDir != "" {
 		if entries, err := os.ReadDir(gamesDir); err == nil {
 			for _, ent := range entries {
@@ -52,9 +170,10 @@ func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
 				id := ent.Name()
 				title := prettyTitleFromID(id)
 				entryFile := "elm.js"
+				var weight int32
 
 				if raw, err := os.ReadFile(filepath.Join(subDir, "manifest.json")); err == nil {
-					var m gameManifestJSON
+					var m legacyGameManifestJSON
 					if json.Unmarshal(raw, &m) == nil {
 						if strings.TrimSpace(m.ID) != "" {
 							id = strings.TrimSpace(m.ID)
@@ -65,6 +184,7 @@ func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
 						if strings.TrimSpace(m.Entrypoint) != "" {
 							entryFile = strings.TrimSpace(m.Entrypoint)
 						}
+						weight = m.SortWeight
 					}
 				}
 
@@ -74,29 +194,19 @@ func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
 				}
 
 				games = append(games, libraryEntry{
-					ID:         id,
-					Title:      title,
-					BundlePath: bundlePath,
-					Cover:      loadOrRenderCover(subDir, id, title),
+					ID:           id,
+					Title:        title,
+					Runtime:      settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1,
+					CartridgeDir: subDir,
+					BundlePath:   bundlePath,
+					SortWeight:   weight,
+					Cover:        loadCoverPNG(filepath.Join(subDir, cartridge.DefaultCoverPath), title),
 				})
 			}
 		}
 	}
 
-	// Deterministic ordering: mount-diablo first (flagship), then alphabetical by title/ID.
-	sort.Slice(games, func(i, j int) bool {
-		if games[i].ID == "mount-diablo" && games[j].ID != "mount-diablo" {
-			return true
-		}
-		if games[j].ID == "mount-diablo" && games[i].ID != "mount-diablo" {
-			return false
-		}
-		ti, tj := strings.ToLower(games[i].Title), strings.ToLower(games[j].Title)
-		if ti != tj {
-			return ti < tj
-		}
-		return games[i].ID < games[j].ID
-	})
+	sortLibraryEntries(games)
 
 	if len(games) == 0 && fallbackGame != "" {
 		if info, err := os.Stat(fallbackGame); err == nil && !info.IsDir() {
@@ -104,38 +214,51 @@ func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
 			id := filepath.Base(dir)
 			title := prettyTitleFromID(id)
 			if raw, err := os.ReadFile(filepath.Join(dir, "manifest.json")); err == nil {
-				var m gameManifestJSON
+				var m legacyGameManifestJSON
 				if json.Unmarshal(raw, &m) == nil && strings.TrimSpace(m.Title) != "" {
 					title = strings.TrimSpace(m.Title)
 				}
 			}
 			games = append(games, libraryEntry{
-				ID:         id,
-				Title:      title,
-				BundlePath: fallbackGame,
-				Cover:      loadOrRenderCover(dir, id, title),
+				ID:           id,
+				Title:        title,
+				Runtime:      settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1,
+				CartridgeDir: dir,
+				BundlePath:   fallbackGame,
+				Cover:        loadCoverPNG(filepath.Join(dir, cartridge.DefaultCoverPath), title),
 			})
 		}
-	}
-
-	// Always append at least one "COMING SOON" slot at the end of the shelf (and pad to 3 total)
-	// so the carousel always hints at future cartridges to come.
-	targetSlots := max(minLibraryShelfSlots, len(games)+1)
-	for len(games) < targetSlots {
-		games = append(games, libraryEntry{
-			ID:         fmt.Sprintf("coming-soon-%d", len(games)+1),
-			Title:      "COMING SOON",
-			ComingSoon: true,
-		})
 	}
 	return games
 }
 
-func prettyTitleFromID(id string) string {
-	switch strings.ToLower(strings.TrimSpace(id)) {
-	case "mount-diablo", "mt-diablo":
-		return "Mt. Diablo"
+func sortLibraryEntries(games []libraryEntry) {
+	sort.Slice(games, func(i, j int) bool {
+		if games[i].SortWeight != games[j].SortWeight {
+			return games[i].SortWeight < games[j].SortWeight
+		}
+		ti, tj := strings.ToLower(games[i].Title), strings.ToLower(games[j].Title)
+		if ti != tj {
+			return ti < tj
+		}
+		return games[i].ID < games[j].ID
+	})
+}
+
+func padComingSoonSlots(games []libraryEntry) []libraryEntry {
+	out := append([]libraryEntry(nil), games...)
+	targetSlots := max(minLibraryShelfSlots, len(out)+1)
+	for len(out) < targetSlots {
+		out = append(out, libraryEntry{
+			ID:         fmt.Sprintf("coming-soon-%d", len(out)+1),
+			Title:      "COMING SOON",
+			ComingSoon: true,
+		})
 	}
+	return out
+}
+
+func prettyTitleFromID(id string) string {
 	parts := strings.Split(strings.ReplaceAll(id, "_", "-"), "-")
 	for i, p := range parts {
 		if len(p) > 0 {
@@ -171,6 +294,40 @@ func newLibraryUI(entries []libraryEntry) *libraryUI {
 	return &libraryUI{
 		entries: entries,
 	}
+}
+
+// SetEntries replaces the shelf entries live (e.g. after a Parent Connect cartridge upload,
+// uninstall, or enable/disable toggle) while preserving the currently selected ID if still present.
+func (l *libraryUI) SetEntries(entries []libraryEntry) {
+	var prevID string
+	if l.selected >= 0 && l.selected < len(l.entries) {
+		prevID = l.entries[l.selected].ID
+	}
+	l.entries = entries
+	if len(entries) == 0 {
+		l.selected = 0
+		l.scrollOffset = 0
+		return
+	}
+	matched := false
+	if prevID != "" {
+		for i, e := range entries {
+			if e.ID == prevID {
+				l.selected = i
+				matched = true
+				break
+			}
+		}
+	}
+	if !matched {
+		if l.selected >= len(entries) {
+			l.selected = len(entries) - 1
+		}
+		if l.selected < 0 {
+			l.selected = 0
+		}
+	}
+	l.keepVisible()
 }
 
 // SyncButtons snapshots currently held buttons so returning from a game or closing the OS menu
@@ -441,7 +598,6 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 	if ent.ComingSoon {
 		c.FillRect(artX, artY, artW, artH, pal.EmptyWellBg)
 		c.DrawRect(artX, artY, artW, artH, pal.EmptyWellBorder)
-		// Subtle centered mystery cartridge emblem.
 		qCol := pal.EmptyGlyph
 		if selected {
 			qCol = pal.EmptyGlyphSel
@@ -525,49 +681,32 @@ func blitCanvas(dst, src *fb.Canvas, dx, dy int) {
 	}
 }
 
-// loadOrRenderCover loads games/<id>/cover.png if present (scaled cleanly to 96x72),
-// otherwise generates bespoke pixel-art cartridge cover art.
-func loadOrRenderCover(gameDir, id, title string) *fb.Canvas {
+// loadCoverPNG loads a cartridge's cover PNG (scaled cleanly to 96x72),
+// falling back to a generic dark-purple monogram cover when absent or unreadable.
+func loadCoverPNG(coverPath, title string) *fb.Canvas {
 	const cw, ch = 96, 72
-	if f, err := os.Open(filepath.Join(gameDir, "cover.png")); err == nil {
-		defer func() { _ = f.Close() }()
-		if img, _, decErr := image.Decode(f); decErr == nil {
-			b := img.Bounds()
-			if b.Dx() > 0 && b.Dy() > 0 {
-				out := fb.New(cw, ch)
-				for y := 0; y < ch; y++ {
-					sy := b.Min.Y + (y*b.Dy())/ch
-					for x := 0; x < cw; x++ {
-						sx := b.Min.X + (x*b.Dx())/cw
-						r, g, bl, _ := img.At(sx, sy).RGBA()
-						out.SetPixel(x, y, fb.RGB(uint8(r>>8), uint8(g>>8), uint8(bl>>8)))
+	if coverPath != "" {
+		if f, err := os.Open(coverPath); err == nil {
+			defer func() { _ = f.Close() }()
+			if img, _, decErr := image.Decode(f); decErr == nil {
+				b := img.Bounds()
+				if b.Dx() > 0 && b.Dy() > 0 {
+					out := fb.New(cw, ch)
+					for y := 0; y < ch; y++ {
+						sy := b.Min.Y + (y*b.Dy())/ch
+						for x := 0; x < cw; x++ {
+							sx := b.Min.X + (x*b.Dx())/cw
+							r, g, bl, _ := img.At(sx, sy).RGBA()
+							out.SetPixel(x, y, fb.RGB(uint8(r>>8), uint8(g>>8), uint8(bl>>8)))
+						}
 					}
+					return out
 				}
-				return out
 			}
 		}
 	}
 
 	c := fb.New(cw, ch)
-	lower := strings.ToLower(id + " " + title)
-	if strings.Contains(lower, "diablo") {
-		renderMtDiabloCover(c)
-		return c
-	}
-	if strings.Contains(lower, "times") || strings.Contains(lower, "table") {
-		renderTimesTableCover(c)
-		return c
-	}
-	if strings.Contains(lower, "flag") {
-		renderFlagQuizCover(c)
-		return c
-	}
-	if strings.Contains(lower, "wave") {
-		renderWaveLabCover(c)
-		return c
-	}
-
-	// Generic dark-purple cartridge cover with monogram for future games.
 	for y := 0; y < ch; y++ {
 		t := float64(y) / float64(ch-1)
 		c.FillRect(0, y, cw, 1, fb.RGB(
@@ -584,230 +723,4 @@ func loadOrRenderCover(gameDir, id, title string) *fb.Canvas {
 	c.DrawText((cw-mw)/2+1, 22, mono, fb.RGB(20, 8, 48), 4)
 	c.DrawText((cw-mw)/2, 20, mono, fb.RGB(238, 224, 255), 4)
 	return c
-}
-
-// renderMtDiabloCover paints a crisp 96x72 miniature pixel-art cover for Mt. Diablo
-// (twilight indigo sky, pixel stars, glowing golden moon, twin peaks with fiery summit, amber horizon).
-func renderMtDiabloCover(c *fb.Canvas) {
-	w, h := c.Width, c.Height
-	c.Alpha = 255
-
-	// Twilight sky gradient.
-	for y := 0; y < h; y++ {
-		t := float64(y) / float64(max(h-1, 1))
-		r := splashLerpU8(14, 52, t*t)
-		g := splashLerpU8(14, 22, t)
-		b := splashLerpU8(42, 74, 1-math.Abs(t-0.55)*1.3)
-		c.FillRect(0, y, w, 1, fb.RGB(r, g, b))
-	}
-
-	// Crisp pixel stars.
-	stars := [][2]int{
-		{8, 7}, {20, 12}, {33, 6}, {48, 10}, {62, 6}, {86, 9},
-		{14, 21}, {40, 18}, {56, 19}, {84, 22},
-	}
-	for i, st := range stars {
-		col := fb.RGB(236, 240, 255)
-		if i%3 == 0 {
-			col = fb.RGB(255, 224, 130)
-		}
-		c.SetPixel(st[0], st[1], col)
-	}
-
-	// Glowing golden moon.
-	c.FillCircle(74, 17, 7, fb.RGB(255, 208, 92))
-	c.FillCircle(74, 17, 5, fb.RGB(255, 238, 174))
-
-	// Distant ridges.
-	drawSplashMountain(c, 20, 56, 44, 22, fb.RGB(30, 30, 60), fb.RGB(48, 50, 92))
-	drawSplashMountain(c, 78, 56, 44, 24, fb.RGB(30, 30, 60), fb.RGB(48, 50, 92))
-
-	// Iconic twin peaks of Mt. Diablo.
-	drawSplashMountain(c, 38, 60, 50, 34, fb.RGB(22, 18, 40), fb.RGB(74, 46, 86))
-	drawSplashMountain(c, 60, 60, 44, 29, fb.RGB(18, 14, 34), fb.RGB(62, 36, 74))
-
-	// Fiery summit ember.
-	c.FillCircle(38, 27, 3, fb.RGB(255, 114, 40))
-	c.FillCircle(38, 27, 1, fb.RGB(255, 234, 136))
-
-	// Ground bar + amber horizon line.
-	c.FillRect(0, 59, w, h-59, fb.RGB(14, 10, 26))
-	c.FillRect(0, 59, w, 2, fb.RGB(246, 176, 52))
-}
-
-// renderTimesTableCover paints a crisp 96x72 miniature pixel-art cover for Times Table
-// (chalkboard-indigo multiplication matrix, glowing golden crosshair, emerald solved tiles, bold X).
-func renderTimesTableCover(c *fb.Canvas) {
-	w, h := c.Width, c.Height
-	c.Alpha = 255
-
-	// Deep arcade chalkboard gradient.
-	for y := 0; y < h; y++ {
-		t := float64(y) / float64(max(h-1, 1))
-		c.FillRect(0, y, w, 1, fb.RGB(
-			splashLerpU8(16, 10, t),
-			splashLerpU8(26, 16, t),
-			splashLerpU8(58, 36, t),
-		))
-	}
-
-	// Crisp 5x4 miniature multiplication grid centered on the left/upper cover.
-	const (
-		cols, rows = 5, 4
-		cellW      = 14
-		cellH      = 11
-		gx         = 11
-		gy         = 9
-	)
-	for r := 0; r < rows; r++ {
-		for col := 0; col < cols; col++ {
-			x := gx + col*(cellW+1)
-			y := gy + r*(cellH+1)
-			bg := fb.RGB(24, 34, 74)
-			switch {
-			case r == 0 || col == 0:
-				bg = fb.RGB(52, 74, 146)
-				if (r == 0 && col == 3) || (col == 0 && r == 2) {
-					bg = fb.RGB(214, 154, 34)
-				}
-			case r == 2 && col == 3:
-				bg = fb.RGB(246, 186, 48)
-			case r == 2 || col == 3:
-				bg = fb.RGB(38, 52, 104)
-			case (r == 1 && col <= 2) || (r == 3 && col == 1):
-				bg = fb.RGB(26, 118, 86)
-			}
-			c.FillRect(x, y, cellW, cellH, bg)
-		}
-	}
-	// Crisp glyphs inside key mini cells.
-	c.DrawText(gx+5, gy+2, "X", fb.RGB(238, 244, 255), 1)
-	c.DrawText(gx+3*(cellW+1)+5, gy+2*(cellH+1)+2, "?", fb.RGB(22, 14, 36), 1)
-
-	// Bottom badge bar with bright "10X10" math label.
-	c.FillRect(0, 57, w, h-57, fb.RGB(14, 18, 38))
-	c.FillRect(0, 57, w, 1, fb.RGB(84, 224, 168))
-	badge := "10 X 10"
-	bw := len(badge)*6 - 1
-	c.DrawText((w-bw)/2, 62, badge, fb.RGB(255, 224, 84), 1)
-}
-
-// renderFlagQuizCover paints a crisp 96x72 miniature pixel-art cover for Flag Quiz
-// (pixel-art Earth globe flanked by colorful miniature world flags + "40 FLAGS" badge).
-func renderFlagQuizCover(c *fb.Canvas) {
-	w, h := c.Width, c.Height
-	c.Alpha = 255
-
-	// Deep starlit midnight sky.
-	for y := 0; y < h; y++ {
-		t := float64(y) / float64(max(h-1, 1))
-		c.FillRect(0, y, w, 1, fb.RGB(
-			splashLerpU8(10, 18, t),
-			splashLerpU8(18, 30, t),
-			splashLerpU8(48, 66, t),
-		))
-	}
-	for _, st := range [][2]int{{10, 8}, {86, 9}, {48, 6}, {14, 48}, {84, 46}} {
-		c.SetPixel(st[0], st[1], fb.RGB(230, 238, 255))
-	}
-
-	// Pixel-art Earth globe in the center.
-	gx, gy := 48, 29
-	c.FillCircle(gx, gy, 19, fb.RGB(36, 114, 214))
-	c.FillCircle(gx, gy, 17, fb.RGB(44, 134, 232))
-	// Stylized green continents.
-	c.FillRect(gx-12, gy-9, 9, 6, fb.RGB(62, 198, 108))
-	c.FillRect(gx-9, gy-3, 6, 8, fb.RGB(52, 182, 98))
-	c.FillRect(gx+2, gy-10, 10, 7, fb.RGB(62, 198, 108))
-	c.FillRect(gx+4, gy-2, 8, 9, fb.RGB(52, 182, 98))
-	c.FillRect(gx+10, gy+8, 5, 4, fb.RGB(62, 198, 108))
-
-	// Mini Japan flag (top-left).
-	c.DrawRect(6, 12, 22, 15, fb.RGB(180, 194, 224))
-	c.FillRect(7, 13, 20, 13, fb.RGB(255, 255, 255))
-	c.FillCircle(17, 19, 4, fb.RGB(204, 20, 44))
-
-	// Mini Brazil flag (top-right).
-	c.DrawRect(68, 12, 22, 15, fb.RGB(180, 194, 224))
-	c.FillRect(69, 13, 20, 13, fb.RGB(14, 158, 64))
-	c.FillRect(74, 16, 10, 7, fb.RGB(255, 220, 34))
-	c.FillCircle(79, 19, 3, fb.RGB(22, 56, 148))
-
-	// Mini France flag (bottom-left).
-	c.DrawRect(7, 34, 21, 14, fb.RGB(180, 194, 224))
-	c.FillRect(8, 35, 6, 12, fb.RGB(20, 56, 168))
-	c.FillRect(14, 35, 7, 12, fb.RGB(255, 255, 255))
-	c.FillRect(21, 35, 6, 12, fb.RGB(224, 38, 52))
-
-	// Mini Sweden flag (bottom-right).
-	c.DrawRect(68, 34, 21, 14, fb.RGB(180, 194, 224))
-	c.FillRect(69, 35, 19, 12, fb.RGB(18, 106, 178))
-	c.FillRect(74, 35, 3, 12, fb.RGB(254, 206, 18))
-	c.FillRect(69, 40, 19, 3, fb.RGB(254, 206, 18))
-
-	// Bottom badge bar.
-	c.FillRect(0, 57, w, h-57, fb.RGB(12, 16, 36))
-	c.FillRect(0, 57, w, 1, fb.RGB(96, 162, 255))
-	badge := "WORLD FLAGS"
-	bw := len(badge)*6 - 1
-	c.DrawText((w-bw)/2, 62, badge, fb.RGB(255, 224, 84), 1)
-}
-
-// renderWaveLabCover paints a crisp 96x72 miniature oscilloscope cartridge cover for Wave Lab
-// (dark CRT grid with glowing Cyan + Gold input waves combining into a bright Emerald summed wave).
-func renderWaveLabCover(c *fb.Canvas) {
-	w, h := c.Width, c.Height
-	c.Alpha = 255
-
-	// Deep oscilloscope CRT background gradient.
-	for y := 0; y < h; y++ {
-		t := float64(y) / float64(max(h-1, 1))
-		c.FillRect(0, y, w, 1, fb.RGB(
-			splashLerpU8(6, 10, t),
-			splashLerpU8(18, 28, t),
-			splashLerpU8(24, 38, t),
-		))
-	}
-
-	// Subtle CRT graticule grid.
-	gridCol := fb.RGB(14, 44, 48)
-	for x := 12; x < w; x += 12 {
-		c.FillRect(x, 4, 1, 51, gridCol)
-	}
-	for _, y := range []int{15, 29, 44} {
-		c.FillRect(4, y, w-8, 1, fb.RGB(18, 56, 58))
-	}
-
-	// Draw 3 glowing oscilloscope traces across x=6..89:
-	//   W1 (Cyan) at y=15, W2 (Gold) at y=29, W3 (Emerald constructive sum) at y=44.
-	var prevX, prevY1, prevY2, prevY3 int
-	for x := 6; x <= w-7; x++ {
-		u := float64(x-6) / float64(w-13)
-		w1 := math.Sin(u * 2.5 * 2 * math.Pi)
-		w2 := math.Sin((u*2.5 + 0.12) * 2 * math.Pi)
-		w3 := 0.5 * (w1 + w2)
-
-		y1 := 15 - int(math.Round(w1*6.5))
-		y2 := 29 - int(math.Round(w2*6.5))
-		y3 := 44 - int(math.Round(w3*9.0))
-		if x > 6 {
-			c.DrawLine(prevX, prevY1, x, y1, fb.RGB(62, 232, 255))
-			c.DrawLine(prevX, prevY1+1, x, y1+1, fb.RGB(36, 178, 212))
-			c.DrawLine(prevX, prevY2, x, y2, fb.RGB(255, 210, 76))
-			c.DrawLine(prevX, prevY2+1, x, y2+1, fb.RGB(204, 154, 42))
-			c.DrawLine(prevX, prevY3, x, y3, fb.RGB(66, 245, 155))
-			c.DrawLine(prevX, prevY3+1, x, y3+1, fb.RGB(34, 186, 110))
-		}
-		prevX, prevY1, prevY2, prevY3 = x, y1, y2, y3
-	}
-
-	// Crisp CRT bezel outline around scope window.
-	c.DrawRect(3, 3, w-6, 52, fb.RGB(38, 108, 112))
-
-	// Bottom badge bar.
-	c.FillRect(0, 57, w, h-57, fb.RGB(8, 16, 24))
-	c.FillRect(0, 57, w, 1, fb.RGB(66, 245, 155))
-	badge := "WAVE LAB"
-	bw := len(badge)*6 - 1
-	c.DrawText((w-bw)/2, 62, badge, fb.RGB(62, 232, 255), 1)
 }
