@@ -4,34 +4,42 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
-	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/types/descriptorpb"
 
-	"github.com/aren55555/rg35xx-pro/internal/artwork"
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/settings"
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb/settingspbconnect"
 )
 
 const contentTypeProtobuf = "application/x-protobuf"
 
 func (s *Session) newHTTPHandler() http.Handler {
 	mux := http.NewServeMux()
+
+	// Canonical Connect RPC service: /gaymboiii.v1.ParentService/<Method>
+	// Supports Connect JSON, Connect Binary Protobuf, and gRPC-Web clients over HTTP/1.1.
+	rpcPath, rpcHandler := settingspbconnect.NewParentServiceHandler(
+		&parentRPC{s: s},
+		connect.WithInterceptors(s.connectAuthInterceptor()),
+		connect.WithReadMaxBytes(int(cartridge.DefaultMaxCompressedBytes+(1<<20))),
+	)
+	mux.Handle(rpcPath, s.wrapConnectHTTP(rpcHandler))
+
+	// Captive portal & binary asset / download endpoints.
 	mux.HandleFunc("/capport", s.handleCapport)
-	mux.HandleFunc("/api/v1/settings", s.handleAPIV1Settings)
 	mux.HandleFunc("/api/v1/settings.pb", s.handleAPIV1SettingsDownload)
 	mux.HandleFunc("/api/v1/descriptor.pb", s.handleAPIV1Descriptor)
-	mux.HandleFunc("/api/status", s.handleAPIStatus)
-	mux.HandleFunc("/api/sync-time", s.handleAPISyncTime)
-	mux.HandleFunc("/api/ping", s.handleAPIPing)
-	mux.HandleFunc("/api/theme", s.handleAPITheme)
-	mux.HandleFunc("/api/session", s.handleAPISession)
-	mux.HandleFunc("/api/disconnect", s.handleAPIDisconnect)
+	mux.HandleFunc("/api/v1/cartridges/", s.handleCartridgeCover)
 	mux.HandleFunc("/", s.handleRootOrPortal)
 	return mux
 }
@@ -41,79 +49,6 @@ func clientIPFromReq(r *http.Request) string {
 		return host
 	}
 	return r.RemoteAddr
-}
-
-func wantsProtobuf(r *http.Request) bool {
-	if strings.EqualFold(r.URL.Query().Get("format"), "pb") {
-		return true
-	}
-	return strings.Contains(strings.ToLower(r.Header.Get("Accept")), contentTypeProtobuf)
-}
-
-func isProtobufBody(r *http.Request) bool {
-	ct := strings.ToLower(r.Header.Get("Content-Type"))
-	return strings.Contains(ct, contentTypeProtobuf) || strings.Contains(ct, "application/octet-stream")
-}
-
-func (s *Session) writeSettingsResponse(w http.ResponseWriter, r *http.Request, ds *settingspb.DeviceSettings) {
-	redacted := settings.Redacted(ds)
-	w.Header().Set("Cache-Control", "no-store")
-	if wantsProtobuf(r) {
-		raw, err := settings.MarshalBinary(redacted)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", contentTypeProtobuf)
-		_, _ = w.Write(raw)
-		return
-	}
-	raw, err := settings.MarshalJSON(redacted)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_, _ = w.Write(raw)
-}
-
-// handleAPIV1Settings serves GET/PUT/POST for canonical gaymboiii.v1.DeviceSettings
-// in either binary protobuf (application/x-protobuf) or canonical ProtoJSON (application/json).
-func (s *Session) handleAPIV1Settings(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeToken(r) {
-		http.Error(w, "invalid token", http.StatusForbidden)
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		s.noteClientContact(clientIPFromReq(r), true, "")
-		s.writeSettingsResponse(w, r, s.hooks.Settings.RedactedSnapshot())
-	case http.MethodPut, http.MethodPost:
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 256*1024))
-		if err != nil {
-			http.Error(w, "read body failed", http.StatusBadRequest)
-			return
-		}
-		var incoming *settingspb.DeviceSettings
-		if isProtobufBody(r) {
-			incoming, err = settings.UnmarshalBinary(raw)
-		} else {
-			incoming, err = settings.UnmarshalJSON(raw)
-		}
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		updated, err := s.hooks.Settings.Replace(incoming)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		s.applySettingsSideEffects(updated, clientIPFromReq(r), fmt.Sprintf("SAVED REV %d", updated.Revision))
-		s.writeSettingsResponse(w, r, updated)
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
 }
 
 // handleAPIV1SettingsDownload downloads the raw deterministic binary protobuf file (.pb).
@@ -138,19 +73,61 @@ func (s *Session) handleAPIV1SettingsDownload(w http.ResponseWriter, r *http.Req
 	_, _ = w.Write(raw)
 }
 
-// handleAPIV1Descriptor serves the compiled FileDescriptorProto for gaymboiii.v1.DeviceSettings.
+// handleAPIV1Descriptor serves a FileDescriptorSet for the full gaymboiii.v1 schema
+// (settings.proto, cartridge.proto, and parent.proto) for tools like buf curl.
 func (s *Session) handleAPIV1Descriptor(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeToken(r) {
 		http.Error(w, "invalid token", http.StatusForbidden)
 		return
 	}
-	fdp := protodesc.ToFileDescriptorProto(settingspb.File_gaymboiii_v1_settings_proto)
-	raw, err := proto.Marshal(fdp)
+	fds := &descriptorpb.FileDescriptorSet{
+		File: []*descriptorpb.FileDescriptorProto{
+			protodesc.ToFileDescriptorProto(settingspb.File_gaymboiii_v1_settings_proto),
+			protodesc.ToFileDescriptorProto(settingspb.File_gaymboiii_v1_cartridge_proto),
+			protodesc.ToFileDescriptorProto(settingspb.File_gaymboiii_v1_parent_proto),
+		},
+	}
+	raw, err := proto.Marshal(fds)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", contentTypeProtobuf)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(raw)
+}
+
+// handleCartridgeCover serves GET /api/v1/cartridges/<id>/cover.png for <img> rendering in the portal.
+func (s *Session) handleCartridgeCover(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeToken(r) {
+		http.Error(w, "invalid token", http.StatusForbidden)
+		return
+	}
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.hooks.Cartridges == nil {
+		http.Error(w, "cartridge store unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/cartridges/"), "/")
+	parts := strings.Split(rest, "/")
+	if len(parts) != 2 || parts[1] != "cover.png" || !cartridge.IsValidID(parts[0]) {
+		http.NotFound(w, r)
+		return
+	}
+	inst, ok, err := s.hooks.Cartridges.Get(parts[0])
+	if err != nil || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	raw, err := os.ReadFile(inst.CoverPath)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(raw)
 }
@@ -216,249 +193,6 @@ func (s *Session) handleRootOrPortal(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusFound)
 	escaped := html.EscapeString(target)
 	_, _ = fmt.Fprintf(w, `<!doctype html><html><head><meta http-equiv="refresh" content="0;url=%s"><title>GAYMBOIII Parent Connect</title></head><body><a href="%s">Open GAYMBOIII Parent Portal</a></body></html>`, escaped, escaped)
-}
-
-func (s *Session) handleAPIStatus(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeToken(r) {
-		http.Error(w, "invalid token", http.StatusForbidden)
-		return
-	}
-	s.noteClientContact(clientIPFromReq(r), true, "")
-	snap := s.Snapshot()
-	ds := s.hooks.Settings.RedactedSnapshot()
-	battPct, charging := -1, false
-	if s.hooks.Battery != nil {
-		battPct, charging = s.hooks.Battery()
-	}
-	theme := string(settings.ThemeIDFromProto(ds.Display.Theme))
-	if s.hooks.Theme != nil {
-		if t := s.hooks.Theme(); t != "" {
-			theme = t
-		}
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"device":            "RG35XX Pro (GAYMBOIII)",
-		"state":             snap.State.String(),
-		"ssid":              snap.SSID,
-		"client_ip":         snap.ClientIP,
-		"battery_pct":       battPct,
-		"charging":          charging,
-		"theme":             theme,
-		"revision":          ds.Revision,
-		"console_unix":      time.Now().Unix(),
-		"console_time":      s.formattedConsoleTime(),
-		"console_tz":        snap.Timezone,
-		"session_remaining": int(snap.SessionRemaining.Seconds()),
-		"last_event":        snap.LastEvent,
-		"idle_remaining":    int(s.idleRemaining().Seconds()),
-	})
-}
-
-func (s *Session) handleAPISyncTime(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !s.authorizeToken(r) {
-		http.Error(w, "invalid token", http.StatusForbidden)
-		return
-	}
-	var body struct {
-		UnixSec      int64  `json:"unix_sec"`
-		TZOffsetMin  int    `json:"tz_offset_min"` // JS getTimezoneOffset(): minutes behind UTC (e.g. PST = 480)
-		TimezoneName string `json:"timezone"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
-		return
-	}
-	if body.UnixSec < 1700000000 || body.UnixSec > 4102444800 {
-		http.Error(w, "unix_sec out of range", http.StatusBadRequest)
-		return
-	}
-
-	var syncErr error
-	if s.hooks.OnClockSync != nil {
-		syncErr = s.hooks.OnClockSync(body.UnixSec, body.TimezoneName)
-	} else {
-		syncErr = applySystemClock(body.UnixSec)
-	}
-
-	_, _ = s.hooks.Settings.Update(func(ds *settingspb.DeviceSettings) {
-		ds.Clock.Timezone = strings.TrimSpace(body.TimezoneName)
-		ds.Clock.TzOffsetMinutes = int32(body.TZOffsetMin)
-		ds.Clock.LastSyncedUnixSec = body.UnixSec
-	})
-
-	s.mu.Lock()
-	s.clockSynced = true
-	s.clockOffsetSec = body.UnixSec - time.Now().Unix()
-	s.tzOffsetMin = body.TZOffsetMin
-	if tz := strings.TrimSpace(body.TimezoneName); tz != "" {
-		s.timezone = tz
-	}
-	s.lastEvent = "CLOCK SYNCED!"
-	s.lastActivity = time.Now()
-	s.mu.Unlock()
-
-	if s.hooks.OnPing != nil {
-		s.hooks.OnPing()
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	resp := map[string]any{
-		"ok":           syncErr == nil,
-		"console_time": s.formattedConsoleTime(),
-		"console_tz":   s.Snapshot().Timezone,
-	}
-	if syncErr != nil {
-		resp["note"] = syncErr.Error()
-	}
-	_ = json.NewEncoder(w).Encode(resp)
-}
-
-func (s *Session) handleAPIPing(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !s.authorizeToken(r) {
-		http.Error(w, "invalid token", http.StatusForbidden)
-		return
-	}
-	s.noteClientContact(clientIPFromReq(r), true, "PING FROM PHONE!")
-	if s.hooks.OnPing != nil {
-		s.hooks.OnPing()
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
-}
-
-func (s *Session) handleAPITheme(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !s.authorizeToken(r) {
-		http.Error(w, "invalid token", http.StatusForbidden)
-		return
-	}
-	var body struct {
-		Theme string `json:"theme"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
-		return
-	}
-	theme := strings.ToLower(strings.TrimSpace(body.Theme))
-	switch theme {
-	case "purple", "ruby", "teal", "stealth":
-	default:
-		http.Error(w, "unknown theme", http.StatusBadRequest)
-		return
-	}
-	updated, _ := s.hooks.Settings.Update(func(ds *settingspb.DeviceSettings) {
-		ds.Display.Theme = settings.ThemeProtoFromID(artwork.ThemeID(theme))
-	})
-	if updated != nil {
-		s.applySettingsSideEffects(updated, clientIPFromReq(r), "COLOR -> "+strings.ToUpper(theme))
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "theme": theme})
-}
-
-func (s *Session) handleAPISession(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !s.authorizeToken(r) {
-		http.Error(w, "invalid token", http.StatusForbidden)
-		return
-	}
-	var body struct {
-		AddMinutes int  `json:"add_minutes"`
-		Clear      bool `json:"clear"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
-		return
-	}
-
-	var rem time.Duration
-	var expUnix int64
-	var evt string
-	s.mu.Lock()
-	now := time.Now()
-	if body.Clear {
-		s.sessionEnd = time.Time{}
-		rem = 0
-		expUnix = 0
-		evt = "TIMER CLEARED"
-	} else {
-		if body.AddMinutes < 1 || body.AddMinutes > 240 {
-			s.mu.Unlock()
-			http.Error(w, "add_minutes must be 1..240", http.StatusBadRequest)
-			return
-		}
-		base := now
-		if s.sessionEnd.After(now) {
-			base = s.sessionEnd
-		}
-		s.sessionEnd = base.Add(time.Duration(body.AddMinutes) * time.Minute)
-		rem = s.sessionEnd.Sub(now)
-		expUnix = s.sessionEnd.Unix()
-		evt = fmt.Sprintf("+%d MIN ADDED", body.AddMinutes)
-	}
-	s.lastEvent = evt
-	s.lastActivity = now
-	s.state = StatePortalActive
-	s.mu.Unlock()
-
-	_, _ = s.hooks.Settings.Update(func(ds *settingspb.DeviceSettings) {
-		ds.PlayTime.ActiveSession.ExpiresUnixSec = expUnix
-		if body.Clear {
-			ds.PlayTime.ActiveSession.UnlimitedToday = false
-			ds.PlayTime.ActiveSession.LockedNow = false
-		}
-	})
-
-	if s.hooks.OnSessionUpdate != nil {
-		s.hooks.OnSessionUpdate(rem)
-	}
-	if s.hooks.OnPing != nil {
-		s.hooks.OnPing()
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":                true,
-		"session_remaining": int(rem.Seconds()),
-	})
-}
-
-func (s *Session) handleAPIDisconnect(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !s.authorizeToken(r) {
-		http.Error(w, "invalid token", http.StatusForbidden)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
-
-	// Flush HTTP response cleanly before tearing down SoftAP/Wi-Fi.
-	go func() {
-		time.Sleep(350 * time.Millisecond)
-		s.Stop()
-		if s.hooks.OnDisconnect != nil {
-			s.hooks.OnDisconnect()
-		}
-	}()
 }
 
 func (s *Session) authorizeToken(r *http.Request) bool {
@@ -606,6 +340,13 @@ const portalHTMLTemplate = `<!doctype html>
   }
   .title-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .title-name { font-weight: 700; font-size: 0.92rem; }
+  .cart-row { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,0.03); border: 1px solid rgba(168,110,255,0.22); border-radius: 10px; padding: 9px; margin-bottom: 8px; }
+  .cart-cover { width: 64px; height: 48px; border-radius: 6px; border: 1px solid var(--border); image-rendering: pixelated; background: #090414; flex: 0 0 auto; }
+  .cart-info { flex: 1 1 auto; min-width: 0; }
+  .cart-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+  .pub-row { background: rgba(255,255,255,0.03); border: 1px solid rgba(168,110,255,0.22); border-radius: 10px; padding: 9px; margin-bottom: 8px; font-size: 0.8rem; }
+  .pub-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem; color: var(--muted); word-break: break-all; margin: 4px 0; }
+  .btn-sm { min-height: 32px; padding: 5px 10px; font-size: 0.76rem; flex: 0 0 auto; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #toast {
     min-height: 22px;
@@ -635,7 +376,7 @@ const portalHTMLTemplate = `<!doctype html>
     <div class="pill" id="connPill"><span class="dot"></span>CONNECTED</div>
   </header>
 
-  <div id="toast">Protobuf DeviceSettings link active</div>
+  <div id="toast">Connect RPC (gaymboiii.v1.ParentService) active</div>
 
   <div class="card">
     <h2>Console Status <span id="stRev">REV 0</span></h2>
@@ -717,15 +458,42 @@ const portalHTMLTemplate = `<!doctype html>
   </div>
 
   <div class="card">
+    <h2>Cartridges <span id="cartCount">0</span></h2>
+    <div id="cartList" class="sub">Loading installed cartridges...</div>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" onclick="document.getElementById('upCartFile').click()">Install .gbcart.tar.gz</button>
+      <input type="file" id="upCartFile" accept=".gz,.tgz,.gbcart.tar.gz,application/gzip,application/octet-stream" style="display:none" onchange="uploadCartridge(this)">
+    </div>
+    <div class="sub">Sent as Connect binary protobuf (<code>InstallCartridge</code>), verified via Ed25519 keyring, and hot-loaded live.</div>
+  </div>
+
+  <div class="card">
+    <h2>Trusted Publishers Keyring</h2>
+    <div id="pubList" class="sub">Loading publishers...</div>
+    <details style="margin-top:8px">
+      <summary class="sub" style="cursor:pointer">+ Add trusted publisher key</summary>
+      <div style="margin-top:8px">
+        <div class="grid2 field">
+          <div><label>Publisher ID</label><input type="text" id="newPubId" placeholder="friend-studio"></div>
+          <div><label>Name</label><input type="text" id="newPubName" placeholder="Friend Studio"></div>
+        </div>
+        <div class="field"><label>Ed25519 Public Key (64 hex chars)</label><input type="text" id="newPubKey" placeholder="64 lowercase hex chars"></div>
+        <div class="field"><label>Catalog URL (optional)</label><input type="text" id="newPubCat" placeholder="https://..."></div>
+        <button onclick="addPublisher()">Add Publisher &amp; Save</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
     <h2>Titles &amp; Per-Game Limits</h2>
     <div id="titlesList" class="sub">Loading installed titles...</div>
   </div>
 
   <div class="card">
     <div class="row">
-      <button class="primary" onclick="saveSettings()">Save Settings (Protobuf)</button>
+      <button class="primary" onclick="saveSettings()">Save Settings (Connect RPC)</button>
     </div>
-    <div class="sub">Saves atomically to <code>gaymboiii-settings.pb</code> and applies live.</div>
+    <div class="sub">Saves atomically to <code>MUOS/gaymboiii/config/settings.pb</code> and applies live.</div>
   </div>
 
   <div class="card">
@@ -751,11 +519,11 @@ const portalHTMLTemplate = `<!doctype html>
 
 <script>
 const TOKEN = "__TOKEN__";
-const q = "?t=" + encodeURIComponent(TOKEN);
+const RPC_BASE = "/gaymboiii.v1.ParentService/";
 let currentSettings = null;
 let selectedTheme = "COLOR_THEME_PURPLE";
 
-document.getElementById("dlPbLink").href = "/api/v1/settings.pb" + q;
+document.getElementById("dlPbLink").href = "/api/v1/settings.pb?t=" + encodeURIComponent(TOKEN);
 
 function toast(msg, isErr) {
   const el = document.getElementById("toast");
@@ -780,20 +548,76 @@ function timeToMin(v) {
   return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
 }
 
-async function api(path, method, body) {
-  const opts = { method: method || "GET" };
-  if (body !== undefined) {
-    opts.headers = { "Content-Type": "application/json" };
-    opts.body = JSON.stringify(body);
-  }
-  const r = await fetch(path + q, opts);
-  if (!r.ok) throw new Error(await r.text());
+async function parseConnectError(r) {
+  const txt = await r.text();
+  try {
+    const j = JSON.parse(txt);
+    if (j && j.message) return j.message;
+  } catch (_) {}
+  return txt || ("HTTP " + r.status);
+}
+
+async function rpc(method, payload) {
+  const r = await fetch(RPC_BASE + method, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Connect-Protocol-Version": "1",
+      "X-Parent-Token": TOKEN
+    },
+    body: JSON.stringify(payload || {})
+  });
+  if (!r.ok) throw new Error(await parseConnectError(r));
   return r.json();
+}
+
+function encodeVarint(n) {
+  const out = [];
+  let v = n >>> 0;
+  while (v >= 0x80) { out.push((v & 0x7f) | 0x80); v >>>= 7; }
+  out.push(v);
+  return out;
+}
+
+function encodeBytesProto(bytesField1, optionalStrField2) {
+  const b1 = new Uint8Array(bytesField1);
+  const parts = [new Uint8Array([0x0a, ...encodeVarint(b1.length)]), b1];
+  if (optionalStrField2) {
+    const b2 = new TextEncoder().encode(optionalStrField2);
+    parts.push(new Uint8Array([0x12, ...encodeVarint(b2.length)]), b2);
+  }
+  const total = parts.reduce((acc, a) => acc + a.length, 0);
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { buf.set(p, off); off += p.length; }
+  return buf;
+}
+
+async function rpcBinary(method, protoBytes) {
+  const r = await fetch(RPC_BASE + method, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/proto",
+      "Connect-Protocol-Version": "1",
+      "X-Parent-Token": TOKEN
+    },
+    body: protoBytes
+  });
+  if (!r.ok) throw new Error(await parseConnectError(r));
+  return r.arrayBuffer();
 }
 
 function pickTheme(t) {
   selectedTheme = t;
   document.querySelectorAll(".swatch").forEach(b => b.classList.toggle("active", b.dataset.theme === t));
+}
+
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function fmtCategory(c) {
+  return String(c || "arcade").replace(/^CARTRIDGE_CATEGORY_/, "").toLowerCase();
 }
 
 function renderTitles(titles) {
@@ -808,7 +632,7 @@ function renderTitles(titles) {
     div.className = "title-row";
     div.innerHTML =
       '<div class="title-top">' +
-        '<span class="title-name">' + (tp.title || tp.id) + '</span>' +
+        '<span class="title-name">' + escHtml(tp.title || tp.id) + '</span>' +
         '<label class="chk"><input type="checkbox" data-ti="' + idx + '" data-f="enabled"' + (tp.enabled ? ' checked' : '') + '> Enabled</label>' +
       '</div>' +
       '<div class="grid2">' +
@@ -819,7 +643,32 @@ function renderTitles(titles) {
   });
 }
 
+function renderPublishers(pubs) {
+  const box = document.getElementById("pubList");
+  if (!pubs || pubs.length === 0) {
+    box.textContent = "Built-in official publisher key active.";
+    return;
+  }
+  box.innerHTML = "";
+  pubs.forEach((p, idx) => {
+    const div = document.createElement("div");
+    div.className = "pub-row";
+    const rmBtn = p.builtin ? "" : '<button class="danger btn-sm" onclick="removePublisher(' + idx + ')">Remove</button>';
+    div.innerHTML =
+      '<div class="title-top">' +
+        '<span class="title-name">' + escHtml(p.name || p.id) + (p.builtin ? ' <span class="sub">(Built-in)</span>' : '') + '</span>' +
+        '<div class="row" style="gap:6px">' +
+          '<label class="chk"><input type="checkbox" data-pi="' + idx + '"' + (p.enabled ? ' checked' : '') + '> Trusted</label>' +
+          rmBtn +
+        '</div>' +
+      '</div>' +
+      '<div class="pub-key">' + escHtml(p.ed25519PubkeyHex) + '</div>';
+    box.appendChild(div);
+  });
+}
+
 function populateForm(ds) {
+  ds = ds || {};
   currentSettings = ds;
   document.getElementById("stRev").textContent = "REV " + (ds.revision || 0);
   pickTheme((ds.display && ds.display.theme) || "COLOR_THEME_PURPLE");
@@ -849,12 +698,13 @@ function populateForm(ds) {
   document.getElementById("inCatalogUrl").value = (net.updatePolicy && net.updatePolicy.catalogUrl) || "";
 
   renderTitles(ds.titles || []);
+  renderPublishers((net.updatePolicy && net.updatePolicy.publishers) || []);
   document.getElementById("protoPreview").textContent = JSON.stringify(ds, null, 2);
 }
 
 async function loadSettings() {
-  const ds = await api("/api/v1/settings", "GET");
-  populateForm(ds);
+  const res = await rpc("GetSettings", {});
+  populateForm(res.settings);
 }
 
 function collectSettings() {
@@ -886,7 +736,14 @@ function collectSettings() {
   };
   ds.network.updatePolicy = ds.network.updatePolicy || {};
   ds.network.updatePolicy.catalogUrl = document.getElementById("inCatalogUrl").value.trim();
-
+  if (Array.isArray(ds.network.updatePolicy.publishers)) {
+    document.querySelectorAll("[data-pi]").forEach(el => {
+      const idx = parseInt(el.dataset.pi, 10);
+      if (ds.network.updatePolicy.publishers[idx]) {
+        ds.network.updatePolicy.publishers[idx].enabled = el.checked;
+      }
+    });
+  }
   if (Array.isArray(ds.titles)) {
     document.querySelectorAll("[data-ti]").forEach(el => {
       const idx = parseInt(el.dataset.ti, 10);
@@ -901,36 +758,118 @@ function collectSettings() {
 
 async function saveSettings() {
   try {
-    const saved = await api("/api/v1/settings", "PUT", collectSettings());
-    populateForm(saved);
-    toast("Saved DeviceSettings protobuf (rev " + saved.revision + ")!");
+    const res = await rpc("UpdateSettings", { settings: collectSettings() });
+    populateForm(res.settings);
+    toast("Saved DeviceSettings via Connect RPC (rev " + (res.settings.revision || 0) + ")!");
   } catch (e) { toast("Save failed: " + e.message, true); }
+}
+
+async function addPublisher() {
+  const id = document.getElementById("newPubId").value.trim().toLowerCase();
+  const name = document.getElementById("newPubName").value.trim() || id;
+  const key = document.getElementById("newPubKey").value.trim().toLowerCase();
+  const cat = document.getElementById("newPubCat").value.trim();
+  if (!id || !/^[0-9a-f]{64}$/.test(key)) {
+    toast("Enter a publisher ID and valid 64-char hex Ed25519 public key.", true);
+    return;
+  }
+  const ds = collectSettings();
+  ds.network.updatePolicy.publishers = ds.network.updatePolicy.publishers || [];
+  ds.network.updatePolicy.publishers.push({ id: id, name: name, ed25519PubkeyHex: key, catalogUrl: cat, enabled: true, builtin: false });
+  try {
+    const res = await rpc("UpdateSettings", { settings: ds });
+    populateForm(res.settings);
+    document.getElementById("newPubId").value = "";
+    document.getElementById("newPubName").value = "";
+    document.getElementById("newPubKey").value = "";
+    document.getElementById("newPubCat").value = "";
+    toast("Added trusted publisher " + name + "!");
+  } catch (e) { toast("Add publisher failed: " + e.message, true); }
+}
+
+async function removePublisher(idx) {
+  const ds = collectSettings();
+  if (!ds.network || !ds.network.updatePolicy || !Array.isArray(ds.network.updatePolicy.publishers)) return;
+  if (ds.network.updatePolicy.publishers[idx] && ds.network.updatePolicy.publishers[idx].builtin) return;
+  ds.network.updatePolicy.publishers.splice(idx, 1);
+  try {
+    const res = await rpc("UpdateSettings", { settings: ds });
+    populateForm(res.settings);
+    toast("Removed publisher from keyring.");
+  } catch (e) { toast("Remove failed: " + e.message, true); }
+}
+
+async function loadCartridges() {
+  const box = document.getElementById("cartList");
+  try {
+    const res = await rpc("ListCartridges", {});
+    const items = res.cartridges || [];
+    document.getElementById("cartCount").textContent = String(items.length);
+    if (items.length === 0) {
+      box.textContent = "No cartridges installed yet. Upload a signed .gbcart.tar.gz below.";
+      return;
+    }
+    box.innerHTML = "";
+    items.forEach(c => {
+      const m = c.manifest || {};
+      const kb = Math.ceil((parseInt(c.totalBytes, 10) || 0) / 1024);
+      const div = document.createElement("div");
+      div.className = "cart-row";
+      div.innerHTML =
+        '<img class="cart-cover" src="' + escHtml(c.coverUrl) + '" alt="' + escHtml(m.title) + '">' +
+        '<div class="cart-info">' +
+          '<div class="title-name">' + escHtml(m.title) + ' <span class="sub">v' + escHtml(m.version) + '</span></div>' +
+          '<div class="cart-meta">' + escHtml(fmtCategory(m.category)) + ' &middot; ' + kb + ' KB &middot; ' + escHtml(m.publisherId) + '</div>' +
+        '</div>' +
+        '<button class="danger btn-sm" onclick="uninstallCartridge(\'' + escHtml(m.id) + '\', \'' + escHtml(m.title) + '\')">Remove</button>';
+      box.appendChild(div);
+    });
+  } catch (e) {
+    box.textContent = "Cartridge store not available.";
+  }
+}
+
+async function uploadCartridge(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+  toast("Uploading & verifying " + file.name + " via Connect binary protobuf...");
+  try {
+    const buf = await file.arrayBuffer();
+    await rpcBinary("InstallCartridge", encodeBytesProto(buf, file.name));
+    toast("Installed " + file.name + "!");
+    await Promise.all([loadCartridges(), loadSettings()]);
+  } catch (e) { toast("Install rejected: " + e.message, true); }
+  input.value = "";
+}
+
+async function uninstallCartridge(id, title) {
+  if (!confirm("Remove " + title + " from GAYMBOIII? (Save data will be kept.)")) return;
+  try {
+    await rpc("UninstallCartridge", { id: id, deleteSaves: false });
+    toast("Removed " + title + " (saves preserved).");
+    await Promise.all([loadCartridges(), loadSettings()]);
+  } catch (e) { toast("Remove failed: " + e.message, true); }
 }
 
 async function uploadPB(input) {
   if (!input.files || !input.files[0]) return;
   try {
     const buf = await input.files[0].arrayBuffer();
-    const r = await fetch("/api/v1/settings" + q, {
-      method: "PUT",
-      headers: { "Content-Type": "application/x-protobuf" },
-      body: buf
-    });
-    if (!r.ok) throw new Error(await r.text());
-    const saved = await r.json();
-    populateForm(saved);
-    toast("Uploaded binary .pb (rev " + saved.revision + ")!");
+    await rpcBinary("ImportSettingsBinary", encodeBytesProto(buf));
+    await loadSettings();
+    toast("Imported binary .pb via Connect RPC!");
   } catch (e) { toast("Upload failed: " + e.message, true); }
   input.value = "";
 }
 
 async function refreshStatus() {
   try {
-    const s = await api("/api/status", "GET");
+    const s = await rpc("GetStatus", {});
+    const batt = s.batteryPct != null ? s.batteryPct : -1;
     document.getElementById("stBatt").textContent =
-      s.battery_pct >= 0 ? (s.charging ? "+" : "") + s.battery_pct + "%" : "N/A";
-    document.getElementById("stTimer").textContent = fmtTimer(s.session_remaining);
-    document.getElementById("stClock").textContent = s.console_time || "--";
+      batt >= 0 ? (s.charging ? "+" : "") + batt + "%" : "N/A";
+    document.getElementById("stTimer").textContent = fmtTimer(s.sessionRemainingSec);
+    document.getElementById("stClock").textContent = s.consoleTime || "--";
     document.getElementById("stTheme").textContent = (s.theme || "--").toUpperCase();
   } catch (e) {
     document.getElementById("connPill").textContent = "OFFLINE";
@@ -941,12 +880,12 @@ async function syncTime() {
   const d = new Date();
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
   try {
-    const r = await api("/api/sync-time", "POST", {
-      unix_sec: Math.floor(d.getTime() / 1000),
-      tz_offset_min: d.getTimezoneOffset(),
+    const r = await rpc("SyncClock", {
+      unixSec: String(Math.floor(d.getTime() / 1000)),
+      tzOffsetMinutes: d.getTimezoneOffset(),
       timezone: tz
     });
-    toast("Clock synced: " + (r.console_time || "OK"));
+    toast("Clock synced: " + (r.consoleTime || "OK"));
     await loadSettings();
     refreshStatus();
   } catch (e) { toast("Sync failed: " + e.message, true); }
@@ -954,15 +893,15 @@ async function syncTime() {
 
 async function pingConsole() {
   try {
-    await api("/api/ping", "POST", {});
+    await rpc("Ping", {});
     toast("Ping sent — listen for chime on GAYMBOIII!");
   } catch (e) { toast("Ping failed: " + e.message, true); }
 }
 
 async function addSession(mins) {
   try {
-    const r = await api("/api/session", "POST", { add_minutes: mins });
-    toast("Added +" + mins + " min (" + fmtTimer(r.session_remaining) + " left)");
+    const r = await rpc("AdjustSession", { addMinutes: mins, clear: false });
+    toast("Added +" + mins + " min (" + fmtTimer(r.sessionRemainingSec) + " left)");
     await loadSettings();
     refreshStatus();
   } catch (e) { toast("Timer update failed: " + e.message, true); }
@@ -970,7 +909,7 @@ async function addSession(mins) {
 
 async function clearSession() {
   try {
-    await api("/api/session", "POST", { clear: true });
+    await rpc("AdjustSession", { clear: true });
     toast("Session timer cleared");
     await loadSettings();
     refreshStatus();
@@ -979,13 +918,13 @@ async function clearSession() {
 
 async function disconnect() {
   try {
-    await api("/api/disconnect", "POST", {});
+    await rpc("Disconnect", {});
     document.getElementById("connPill").textContent = "DISCONNECTED";
     toast("Wi-Fi turned off. You can close this window.");
   } catch (e) { toast("Disconnect sent."); }
 }
 
-loadSettings().then(refreshStatus);
+loadSettings().then(() => { refreshStatus(); loadCartridges(); });
 setInterval(refreshStatus, 2500);
 </script>
 </body>

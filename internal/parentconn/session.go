@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/settings"
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
@@ -46,15 +47,17 @@ func (st State) String() string {
 
 // Hooks connects the Parent Connect web portal to live runtime controls.
 type Hooks struct {
-	Settings          *settings.Store
-	Battery           func() (pct int, charging bool)
-	Theme             func() string
-	SetTheme          func(id string)
-	OnSettingsApplied func(ds *settingspb.DeviceSettings)
-	OnPing            func()
-	OnClockSync       func(unixSec int64, tz string) error
-	OnSessionUpdate   func(remaining time.Duration)
-	OnDisconnect      func()
+	Settings            *settings.Store
+	Cartridges          *cartridge.Store
+	Battery             func() (pct int, charging bool)
+	Theme               func() string
+	SetTheme            func(id string)
+	OnSettingsApplied   func(ds *settingspb.DeviceSettings)
+	OnCartridgesChanged func()
+	OnPing              func()
+	OnClockSync         func(unixSec int64, tz string) error
+	OnSessionUpdate     func(remaining time.Duration)
+	OnDisconnect        func()
 }
 
 // Snapshot is an immutable view of the active session safe to render at 60 FPS.

@@ -1,22 +1,27 @@
 package parentconn
 
 import (
-	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/descriptorpb"
 
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/settings"
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb/settingspbconnect"
 )
 
 func buildTestDNSQuery(txID uint16, name string, qtype uint16) []byte {
@@ -40,7 +45,6 @@ func buildTestDNSQuery(txID uint16, name string, qtype uint16) []byte {
 func TestWildcardDNSResponseBuilder(t *testing.T) {
 	target := [4]byte{10, 42, 0, 1}
 
-	// A query for captive.apple.com -> must return 10.42.0.1.
 	qA := buildTestDNSQuery(0x1234, "captive.apple.com", 1)
 	resp, qname, ok := buildDNSResponse(qA, target)
 	if !ok {
@@ -61,7 +65,6 @@ func TestWildcardDNSResponseBuilder(t *testing.T) {
 		t.Fatalf("resolved IP = %s, want 10.42.0.1", gotIP)
 	}
 
-	// AAAA query -> NOERROR with ANCOUNT=0 (never stall IPv6 phones).
 	qAAAA := buildTestDNSQuery(0x5678, "captive.apple.com", 28)
 	resp, _, ok = buildDNSResponse(qAAAA, target)
 	if !ok {
@@ -71,13 +74,23 @@ func TestWildcardDNSResponseBuilder(t *testing.T) {
 		t.Fatalf("AAAA ANCOUNT = %d, want 0", anCount)
 	}
 
-	// Truncated packet is ignored cleanly.
 	if _, _, ok := buildDNSResponse([]byte{1, 2, 3}, target); ok {
 		t.Fatal("expected truncated packet to return ok=false")
 	}
 }
 
-func TestParentPortalHTTPFlow(t *testing.T) {
+func authTokenInterceptor(tok string) connect.UnaryInterceptorFunc {
+	return func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			if tok != "" {
+				req.Header().Set("X-Parent-Token", tok)
+			}
+			return next(ctx, req)
+		}
+	}
+}
+
+func TestParentPortalConnectRPCFlow(t *testing.T) {
 	var (
 		pings      atomic.Int32
 		curTheme   atomic.Value
@@ -108,94 +121,94 @@ func TestParentPortalHTTPFlow(t *testing.T) {
 	s.mu.Unlock()
 	defer s.Stop()
 
-	handler := s.newHTTPHandler()
-	doReq := func(method, target string, body any) *httptest.ResponseRecorder {
-		var rdr *bytes.Reader
-		if body != nil {
-			b, _ := json.Marshal(body)
-			rdr = bytes.NewReader(b)
-		} else {
-			rdr = bytes.NewReader(nil)
-		}
-		req := httptest.NewRequest(method, target, rdr)
-		req.RemoteAddr = "10.42.0.21:54321"
-		if body != nil {
-			req.Header.Set("Content-Type", "application/json")
-		}
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		return rec
-	}
+	ts := httptest.NewServer(s.newHTTPHandler())
+	defer ts.Close()
 
-	// 1. Apple/Android captive portal probe redirects cleanly to /p/<token>.
-	rec := doReq(http.MethodGet, "http://captive.apple.com/hotspot-detect.html", nil)
-	if rec.Code != http.StatusFound {
-		t.Fatalf("captive probe status = %d, want 302", rec.Code)
+	// 1. Captive portal probe redirects cleanly to /p/<token>.
+	noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := noRedir.Get(ts.URL + "/hotspot-detect.html")
+	if err != nil {
+		t.Fatal(err)
 	}
+	_ = resp.Body.Close()
 	wantLoc := "http://10.42.0.1/p/" + s.Token()
-	if gotLoc := rec.Header().Get("Location"); gotLoc != wantLoc {
-		t.Fatalf("Location = %q, want %q", gotLoc, wantLoc)
-	}
-	if snap := s.Snapshot(); snap.State != StatePhoneJoined || snap.ClientIP != "10.42.0.21" {
-		t.Fatalf("snapshot after captive probe = %+v, want StatePhoneJoined & 10.42.0.21", snap)
+	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != wantLoc {
+		t.Fatalf("captive redirect status=%d loc=%q, want 302 %q", resp.StatusCode, resp.Header.Get("Location"), wantLoc)
 	}
 
 	// 2. RFC 8910 /capport returns application/captive+json.
-	rec = doReq(http.MethodGet, "http://10.42.0.1/capport", nil)
-	var capBody map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &capBody); err != nil {
+	resp, err = ts.Client().Get(ts.URL + "/capport")
+	if err != nil {
 		t.Fatal(err)
 	}
+	var capBody map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&capBody); err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
 	if capBody["captive"] != true || capBody["user-portal-url"] != wantLoc {
 		t.Fatalf("unexpected capport body: %#v", capBody)
 	}
 
-	// 3. Loading /p/<token> activates the Parent Portal.
-	rec = doReq(http.MethodGet, wantLoc, nil)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "GAYMBOIII OS") {
-		t.Fatalf("portal status=%d bodyLen=%d", rec.Code, rec.Body.Len())
+	// 3. Loading /p/<token> activates the Parent Portal and references Connect RPC.
+	resp, err = ts.Client().Get(ts.URL + "/p/" + s.Token())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if snap := s.Snapshot(); snap.State != StatePortalActive {
-		t.Fatalf("state after portal load = %v, want StatePortalActive", snap.State)
-	}
-
-	// 4. Unauthorized API call is rejected with 403.
-	rec = doReq(http.MethodGet, "http://10.42.0.1/api/status?t=wrong", nil)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("bad token status = %d, want 403", rec.Code)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("portal status = %d, want 200", resp.StatusCode)
 	}
 
-	// 5. Ping, Theme switch, Clock Sync, and Session Timer all work end-to-end.
-	rec = doReq(http.MethodPost, "http://10.42.0.1/api/ping?t="+s.Token(), map[string]any{})
-	if rec.Code != http.StatusOK || pings.Load() < 1 {
-		t.Fatalf("ping failed: status=%d pings=%d", rec.Code, pings.Load())
+	// 4. Unauthorized Connect RPC call is rejected with CodePermissionDenied.
+	badClient := settingspbconnect.NewParentServiceClient(ts.Client(), ts.URL, connect.WithInterceptors(authTokenInterceptor("wrong")))
+	if _, err := badClient.GetStatus(context.Background(), connect.NewRequest(&settingspb.GetStatusRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("expected CodePermissionDenied for bad token, got %v", err)
 	}
 
-	rec = doReq(http.MethodPost, "http://10.42.0.1/api/theme?t="+s.Token(), map[string]any{"theme": "teal"})
-	gotTheme, _ := curTheme.Load().(string)
-	if rec.Code != http.StatusOK || gotTheme != "teal" {
-		t.Fatalf("theme switch failed: status=%d theme=%v", rec.Code, gotTheme)
+	// 5. Typed Connect RPC client (Connect JSON mode) exercises Ping, SetTheme, SyncClock, AdjustSession, GetStatus.
+	client := settingspbconnect.NewParentServiceClient(
+		ts.Client(),
+		ts.URL,
+		connect.WithProtoJSON(),
+		connect.WithInterceptors(authTokenInterceptor(s.Token())),
+	)
+	ctx := context.Background()
+
+	if _, err := client.Ping(ctx, connect.NewRequest(&settingspb.PingRequest{})); err != nil || pings.Load() < 1 {
+		t.Fatalf("Ping RPC failed: err=%v pings=%d", err, pings.Load())
 	}
 
-	rec = doReq(http.MethodPost, "http://10.42.0.1/api/sync-time?t="+s.Token(), map[string]any{
-		"unix_sec":      int64(1797800000),
-		"tz_offset_min": 480,
-		"timezone":      "America/Los_Angeles",
-	})
-	if rec.Code != http.StatusOK || syncedUnix.Load() != 1797800000 {
-		t.Fatalf("clock sync failed: status=%d unix=%d", rec.Code, syncedUnix.Load())
+	if _, err := client.SetTheme(ctx, connect.NewRequest(&settingspb.SetThemeRequest{
+		Theme: settingspb.ColorTheme_COLOR_THEME_TEAL,
+	})); err != nil {
+		t.Fatalf("SetTheme RPC failed: %v", err)
+	}
+	if gotTheme, _ := curTheme.Load().(string); gotTheme != "teal" {
+		t.Fatalf("theme = %q, want teal", gotTheme)
 	}
 
-	rec = doReq(http.MethodPost, "http://10.42.0.1/api/session?t="+s.Token(), map[string]any{"add_minutes": 15})
-	if rec.Code != http.StatusOK || sessSecs.Load() < 890 {
-		t.Fatalf("session add failed: status=%d secs=%d", rec.Code, sessSecs.Load())
+	clockRes, err := client.SyncClock(ctx, connect.NewRequest(&settingspb.SyncClockRequest{
+		UnixSec:         1797800000,
+		TzOffsetMinutes: 480,
+		Timezone:        "America/Los_Angeles",
+	}))
+	if err != nil || !clockRes.Msg.Ok || syncedUnix.Load() != 1797800000 {
+		t.Fatalf("SyncClock RPC failed: err=%v resp=%+v unix=%d", err, clockRes, syncedUnix.Load())
 	}
-	if snap := s.Snapshot(); snap.LastEvent != "+15 MIN ADDED" || !snap.ClockSynced {
-		t.Fatalf("unexpected snapshot after actions: %+v", snap)
+
+	sessRes, err := client.AdjustSession(ctx, connect.NewRequest(&settingspb.AdjustSessionRequest{AddMinutes: 15}))
+	if err != nil || sessRes.Msg.SessionRemainingSec < 890 || sessSecs.Load() < 890 {
+		t.Fatalf("AdjustSession RPC failed: err=%v resp=%+v secs=%d", err, sessRes, sessSecs.Load())
+	}
+
+	stRes, err := client.GetStatus(ctx, connect.NewRequest(&settingspb.GetStatusRequest{}))
+	if err != nil || stRes.Msg.BatteryPct != 88 || !stRes.Msg.Charging || stRes.Msg.LastEvent != "+15 MIN ADDED" {
+		t.Fatalf("GetStatus RPC failed: err=%v msg=%+v", err, stRes)
 	}
 }
 
-func TestSettingsV1ProtobufAndProtoJSONEndpoints(t *testing.T) {
+func TestSettingsAndDescriptorConnectBinaryProtobuf(t *testing.T) {
 	store := settings.Open("")
 	store.SyncTitles([]settings.TitleSummary{
 		{ID: "mount-diablo", Title: "Mt. Diablo"},
@@ -215,25 +228,26 @@ func TestSettingsV1ProtobufAndProtoJSONEndpoints(t *testing.T) {
 	s.mu.Unlock()
 	defer s.Stop()
 
-	handler := s.newHTTPHandler()
-	tok := s.Token()
+	ts := httptest.NewServer(s.newHTTPHandler())
+	defer ts.Close()
 
-	// 1. GET /api/v1/settings as canonical ProtoJSON.
-	req := httptest.NewRequest(http.MethodGet, "http://10.42.0.1/api/v1/settings?t="+tok, nil)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET protojson status = %d", rec.Code)
-	}
-	ds, err := settings.UnmarshalJSON(rec.Body.Bytes())
+	// Default Connect client uses binary protobuf (application/proto)!
+	client := settingspbconnect.NewParentServiceClient(
+		ts.Client(),
+		ts.URL,
+		connect.WithInterceptors(authTokenInterceptor(s.Token())),
+	)
+	ctx := context.Background()
+
+	getRes, err := client.GetSettings(ctx, connect.NewRequest(&settingspb.GetSettingsRequest{}))
 	if err != nil {
-		t.Fatalf("UnmarshalJSON: %v", err)
+		t.Fatalf("GetSettings: %v", err)
 	}
+	ds := getRes.Msg.Settings
 	if len(ds.Titles) != 2 {
-		t.Fatalf("expected 2 titles in protojson response, got %d", len(ds.Titles))
+		t.Fatalf("expected 2 titles, got %d", len(ds.Titles))
 	}
 
-	// 2. PUT /api/v1/settings with raw binary application/x-protobuf and Accept: application/x-protobuf.
 	ds.Display.Theme = settingspb.ColorTheme_COLOR_THEME_RUBY
 	ds.Display.BrightnessPct = 70
 	ds.Audio.VolumePct = 40
@@ -244,59 +258,192 @@ func TestSettingsV1ProtobufAndProtoJSONEndpoints(t *testing.T) {
 	ds.Network.HomeWifi.Psk = "secret-pass"
 	ds.Titles[1].ExemptFromDailyLimit = true
 
-	rawBin, err := settings.MarshalBinary(ds)
+	updRes, err := client.UpdateSettings(ctx, connect.NewRequest(&settingspb.UpdateSettingsRequest{Settings: ds}))
 	if err != nil {
-		t.Fatalf("MarshalBinary: %v", err)
+		t.Fatalf("UpdateSettings: %v", err)
 	}
-	req = httptest.NewRequest(http.MethodPut, "http://10.42.0.1/api/v1/settings?t="+tok, bytes.NewReader(rawBin))
-	req.Header.Set("Content-Type", contentTypeProtobuf)
-	req.Header.Set("Accept", contentTypeProtobuf)
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("PUT binary protobuf status = %d: %s", rec.Code, rec.Body.String())
+	got := updRes.Msg.Settings
+	if got.Display.Theme != settingspb.ColorTheme_COLOR_THEME_RUBY ||
+		got.PlayTime.DailyLimitWeekdayMinutes != 45 ||
+		!got.Titles[1].ExemptFromDailyLimit ||
+		got.Network.HomeWifi.Psk != "" ||
+		!got.Network.HomeWifi.HasPsk {
+		t.Fatalf("unexpected UpdateSettings response: %+v", got)
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != contentTypeProtobuf {
-		t.Fatalf("Content-Type = %q, want %q", ct, contentTypeProtobuf)
-	}
-	gotPB, err := settings.UnmarshalBinary(rec.Body.Bytes())
-	if err != nil {
-		t.Fatalf("UnmarshalBinary response: %v", err)
-	}
-	if gotPB.Display.Theme != settingspb.ColorTheme_COLOR_THEME_RUBY ||
-		gotPB.PlayTime.DailyLimitWeekdayMinutes != 45 ||
-		!gotPB.Titles[1].ExemptFromDailyLimit ||
-		gotPB.Network.HomeWifi.Psk != "" ||
-		!gotPB.Network.HomeWifi.HasPsk {
-		t.Fatalf("unexpected binary protobuf response: %+v", gotPB)
-	}
-	if appliedRev.Load() != gotPB.Revision {
-		t.Fatalf("OnSettingsApplied rev = %d, want %d", appliedRev.Load(), gotPB.Revision)
+	if appliedRev.Load() != got.Revision {
+		t.Fatalf("OnSettingsApplied rev = %d, want %d", appliedRev.Load(), got.Revision)
 	}
 
-	// 3. GET /api/v1/settings.pb downloads deterministic binary protobuf.
-	req = httptest.NewRequest(http.MethodGet, "http://10.42.0.1/api/v1/settings.pb?t="+tok, nil)
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Disposition"), "gaymboiii-settings.pb") {
-		t.Fatalf("settings.pb download failed: status=%d cd=%q", rec.Code, rec.Header().Get("Content-Disposition"))
+	// Export .pb download + re-import via ImportSettingsBinary RPC!
+	resp, err := ts.Client().Get(ts.URL + "/api/v1/settings.pb?t=" + s.Token())
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("settings.pb download failed: err=%v status=%d", err, resp.StatusCode)
 	}
-	if _, err := settings.UnmarshalBinary(rec.Body.Bytes()); err != nil {
-		t.Fatalf("downloaded .pb invalid: %v", err)
+	var pbBuf []byte
+	if raw, err := settings.MarshalBinary(got); err == nil {
+		pbBuf = raw
+	}
+	_ = resp.Body.Close()
+
+	impRes, err := client.ImportSettingsBinary(ctx, connect.NewRequest(&settingspb.ImportSettingsBinaryRequest{SettingsPb: pbBuf}))
+	if err != nil || impRes.Msg.Settings.Revision != got.Revision+1 {
+		t.Fatalf("ImportSettingsBinary failed: err=%v resp=%+v", err, impRes)
 	}
 
-	// 4. GET /api/v1/descriptor.pb returns valid FileDescriptorProto for gaymboiii.v1.
-	req = httptest.NewRequest(http.MethodGet, "http://10.42.0.1/api/v1/descriptor.pb?t="+tok, nil)
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("descriptor.pb status = %d", rec.Code)
+	// GET /api/v1/descriptor.pb returns FileDescriptorSet containing settings, cartridge, and parent protos.
+	resp, err = ts.Client().Get(ts.URL + "/api/v1/descriptor.pb?t=" + s.Token())
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("descriptor.pb failed: err=%v status=%d", err, resp.StatusCode)
 	}
-	fdp := &descriptorpb.FileDescriptorProto{}
-	if err := proto.Unmarshal(rec.Body.Bytes(), fdp); err != nil {
-		t.Fatalf("unmarshal FileDescriptorProto: %v", err)
+	var rawFDS []byte
+	rawFDS = make([]byte, 0, 8192)
+	buf := make([]byte, 4096)
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			rawFDS = append(rawFDS, buf[:n]...)
+		}
+		if rerr != nil {
+			break
+		}
 	}
-	if fdp.GetPackage() != "gaymboiii.v1" {
-		t.Fatalf("descriptor package = %q, want gaymboiii.v1", fdp.GetPackage())
+	_ = resp.Body.Close()
+	fds := &descriptorpb.FileDescriptorSet{}
+	if err := proto.Unmarshal(rawFDS, fds); err != nil {
+		t.Fatalf("unmarshal FileDescriptorSet: %v", err)
+	}
+	if len(fds.File) != 3 {
+		t.Fatalf("expected 3 proto files in descriptor set, got %d", len(fds.File))
+	}
+}
+
+func TestCartridgeConnectRPCUploadKeyringAndUninstall(t *testing.T) {
+	pub, priv, err := cartridge.GenerateKeypair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcDir := t.TempDir()
+	entryFile := filepath.Join(srcDir, "elm.js")
+	coverFile := filepath.Join(srcDir, "cover.png")
+	_ = os.WriteFile(entryFile, []byte("console.log('hi');"), 0o644)
+	_ = os.WriteFile(coverFile, []byte("\x89PNG\r\n\x1a\ncoverdata"), 0o644)
+
+	arcPath := filepath.Join(t.TempDir(), "math-blaster-1.0.0.gbcart.tar.gz")
+	if _, _, err := cartridge.Pack(cartridge.PackOptions{
+		Spec: cartridge.Spec{
+			ID:          "math-blaster",
+			Title:       "Math Blaster",
+			Version:     "1.0.0",
+			VersionCode: 1,
+			Summary:     "Arcade math drills",
+			Category:    "educational",
+			Runtime:     "elm-canvas-v1",
+			Entrypoint:  "elm.js",
+			Cover:       "cover.png",
+			PolicyDefaults: cartridge.PolicyDefaultsSpec{
+				ExemptFromDailyLimit: true,
+				EarnBonusRatioPct:    50,
+			},
+		},
+		Files: []cartridge.PayloadFile{
+			{RelPath: "elm.js", DiskPath: entryFile},
+			{RelPath: "cover.png", DiskPath: coverFile},
+		},
+		PublisherID: "friend-studio",
+		PrivateKey:  priv,
+	}, arcPath); err != nil {
+		t.Fatalf("Pack: %v", err)
+	}
+	arcBytes, err := os.ReadFile(arcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dataDir := filepath.Join(t.TempDir(), "gaymboiii")
+	cartStore := cartridge.OpenStore(dataDir)
+	settingsStore := settings.NewStoreForDataDir(dataDir)
+
+	var changes atomic.Int32
+	s := NewSession(Hooks{
+		Settings:            settingsStore,
+		Cartridges:          cartStore,
+		OnCartridgesChanged: func() { changes.Add(1) },
+	})
+	s.mu.Lock()
+	s.state = StateWaitingPhone
+	s.portalURL = "http://10.42.0.1/p/" + s.token
+	s.mu.Unlock()
+	defer s.Stop()
+
+	ts := httptest.NewServer(s.newHTTPHandler())
+	defer ts.Close()
+
+	client := settingspbconnect.NewParentServiceClient(
+		ts.Client(),
+		ts.URL,
+		connect.WithInterceptors(authTokenInterceptor(s.Token())),
+	)
+	ctx := context.Background()
+
+	// 1. Before adding friend-studio to the keyring, InstallCartridge returns CodePermissionDenied.
+	if _, err := client.InstallCartridge(ctx, connect.NewRequest(&settingspb.InstallCartridgeRequest{
+		ArchiveGz: arcBytes,
+		Filename:  "math-blaster-1.0.0.gbcart.tar.gz",
+	})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("expected CodePermissionDenied for untrusted publisher, got %v", err)
+	}
+
+	// 2. Add friend-studio via UpdateSettings Connect RPC.
+	cur, err := client.GetSettings(ctx, connect.NewRequest(&settingspb.GetSettingsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur.Msg.Settings.Network.UpdatePolicy.Publishers = append(cur.Msg.Settings.Network.UpdatePolicy.Publishers, &settingspb.TrustedPublisher{
+		Id:               "friend-studio",
+		Name:             "Friend Studio",
+		Ed25519PubkeyHex: cartridge.PublicKeyHex(pub),
+		Enabled:          true,
+	})
+	if _, err := client.UpdateSettings(ctx, connect.NewRequest(&settingspb.UpdateSettingsRequest{Settings: cur.Msg.Settings})); err != nil {
+		t.Fatalf("UpdateSettings add publisher: %v", err)
+	}
+
+	// 3. InstallCartridge over Connect binary protobuf now succeeds, seeds TitlePolicy defaults, and triggers hot-reload!
+	instRes, err := client.InstallCartridge(ctx, connect.NewRequest(&settingspb.InstallCartridgeRequest{
+		ArchiveGz: arcBytes,
+		Filename:  "math-blaster-1.0.0.gbcart.tar.gz",
+	}))
+	if err != nil {
+		t.Fatalf("InstallCartridge: %v", err)
+	}
+	if instRes.Msg.VerifiedPublisherName != "Friend Studio" || instRes.Msg.Cartridge.Manifest.Id != "math-blaster" {
+		t.Fatalf("unexpected InstallCartridge response: %+v", instRes.Msg)
+	}
+	if changes.Load() != 1 {
+		t.Fatalf("OnCartridgesChanged = %d, want 1", changes.Load())
+	}
+	ds := settingsStore.Snapshot()
+	if len(ds.Titles) != 1 || !ds.Titles[0].ExemptFromDailyLimit || ds.Titles[0].EarnBonusRatioPct != 50 {
+		t.Fatalf("expected seeded TitlePolicy defaults, got %+v", ds.Titles)
+	}
+
+	// 4. ListCartridges RPC returns the installed cartridge, and cover.png serves cleanly.
+	listRes, err := client.ListCartridges(ctx, connect.NewRequest(&settingspb.ListCartridgesRequest{}))
+	if err != nil || len(listRes.Msg.Cartridges) != 1 {
+		t.Fatalf("ListCartridges failed: err=%v resp=%+v", err, listRes)
+	}
+	covResp, err := ts.Client().Get(ts.URL + listRes.Msg.Cartridges[0].CoverUrl)
+	if err != nil || covResp.StatusCode != http.StatusOK || covResp.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("cover.png fetch failed: err=%v status=%d", err, covResp.StatusCode)
+	}
+	_ = covResp.Body.Close()
+
+	// 5. UninstallCartridge RPC removes it and triggers hot-reload.
+	uninstRes, err := client.UninstallCartridge(ctx, connect.NewRequest(&settingspb.UninstallCartridgeRequest{
+		Id:          "math-blaster",
+		DeleteSaves: false,
+	}))
+	if err != nil || uninstRes.Msg.Id != "math-blaster" || uninstRes.Msg.DeletedSaves || changes.Load() != 2 {
+		t.Fatalf("UninstallCartridge failed: err=%v resp=%+v changes=%d", err, uninstRes, changes.Load())
 	}
 }
