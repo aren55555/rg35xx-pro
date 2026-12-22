@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package gaymboiii.v1;
+
+option go_package = "github.com/aren55555/rg35xx-pro/internal/settingspb;settingspb";
+
+// DeviceSettings is the single canonical, protobuf-serializable configuration of
+// a GAYMBOIII handheld. It is persisted on-device as binary protobuf
+// (/mnt/mmc/MUOS/config/gaymboiii-settings.pb) and exchanged over the Parent
+// Connect HTTP API as binary protobuf (application/x-protobuf) or canonical
+// ProtoJSON (application/json).
+message DeviceSettings {
+  // Monotonic schema version (currently 1).
+  uint32 schema_version = 1;
+  // Monotonic revision incremented on every saved mutation.
+  uint64 revision = 2;
+  // Unix timestamp (seconds) of the last saved change.
+  int64 updated_at_unix_sec = 3;
+
+  DisplaySettings display = 10;
+  AudioSettings audio = 11;
+  ClockSettings clock = 12;
+  PlayTimePolicy play_time = 13;
+  NetworkPolicy network = 14;
+  repeated TitlePolicy titles = 15;
+  ParentSecurity parent_security = 16;
+}
+
+enum ColorTheme {
+  COLOR_THEME_UNSPECIFIED = 0;
+  COLOR_THEME_PURPLE = 1;
+  COLOR_THEME_RUBY = 2;
+  COLOR_THEME_TEAL = 3;
+  COLOR_THEME_STEALTH = 4;
+}
+
+message DisplaySettings {
+  ColorTheme theme = 1;
+  // Screen brightness percentage, clamped to 10..100.
+  uint32 brightness_pct = 2;
+}
+
+message AudioSettings {
+  // Speaker/headphone volume percentage, clamped to 0..100.
+  uint32 volume_pct = 1;
+  bool muted = 2;
+}
+
+message ClockSettings {
+  // IANA timezone name (e.g. "America/Los_Angeles").
+  string timezone = 1;
+  // Minutes behind UTC (matches JS Date.getTimezoneOffset(), e.g. PST = 480).
+  int32 tz_offset_minutes = 2;
+  // Unix timestamp (seconds) when the console clock was last synced from a phone.
+  int64 last_synced_unix_sec = 3;
+}
+
+message BedtimeWindow {
+  bool enabled = 1;
+  // Minute of day (0..1439) when quiet hours begin (e.g. 20:00 = 1200).
+  uint32 start_minute_of_day = 2;
+  // Minute of day (0..1439) when quiet hours end (e.g. 07:00 = 420).
+  uint32 end_minute_of_day = 3;
+}
+
+message ActiveSession {
+  // Unix timestamp (seconds) when the active parent-granted session expires (0 = none).
+  int64 expires_unix_sec = 1;
+  // If true, daily play-time limits are bypassed for the remainder of today.
+  bool unlimited_today = 2;
+  // If true, console is immediately locked until a parent unlocks or extends it.
+  bool locked_now = 3;
+}
+
+message PlayTimePolicy {
+  // Daily play-time allowance Mon-Fri in minutes (0 = unlimited).
+  uint32 daily_limit_weekday_minutes = 1;
+  // Daily play-time allowance Sat-Sun in minutes (0 = unlimited).
+  uint32 daily_limit_weekend_minutes = 2;
+  BedtimeWindow bedtime = 3;
+  ActiveSession active_session = 4;
+}
+
+enum NetworkMode {
+  NETWORK_MODE_UNSPECIFIED = 0;
+  // Default: Wi-Fi stays unloaded except during explicit Parent Connect SoftAP sessions.
+  NETWORK_MODE_OFFLINE_ONLY = 1;
+  // Allow LAN-only firewall (RFC1918, zero WAN) for local handheld-to-handheld co-op.
+  NETWORK_MODE_LAN_COOP = 2;
+  // Allow parent-initiated OTA title updates over home Wi-Fi to pinned hosts only.
+  NETWORK_MODE_PARENT_OTA = 3;
+}
+
+message WifiProfile {
+  string ssid = 1;
+  // WPA2/WPA3 passphrase (redacted in GET responses; preserved if omitted when has_psk=true).
+  string psk = 2;
+  // True when a passphrase is saved on-device even when psk is redacted on reads.
+  bool has_psk = 3;
+}
+
+message UpdatePolicy {
+  // Pinned catalog manifest URL for parent-controlled title updates.
+  string catalog_url = 1;
+  // Hex-encoded Ed25519 public key used to verify catalog and bundle signatures.
+  string pinned_pubkey_hex = 2;
+  bool auto_check_on_parent_connect = 3;
+}
+
+message NetworkPolicy {
+  NetworkMode mode = 1;
+  bool bluetooth_controllers_enabled = 2;
+  WifiProfile home_wifi = 3;
+  UpdatePolicy update_policy = 4;
+}
+
+message TitlePolicy {
+  // Stable game ID matching config/games.toml (e.g. "mount-diablo", "times-table").
+  string id = 1;
+  // Display title shown in Parent Portal & Library.
+  string title = 2;
+  // Whether this title is visible and launchable in the Library.
+  bool enabled = 3;
+  // Per-title daily cap in minutes (0 = inherit global daily limit).
+  uint32 daily_limit_minutes = 4;
+  // If true, playing this title (e.g. educational/math) does not consume global daily allowance.
+  bool exempt_from_daily_limit = 5;
+  // Optional: percentage of minutes played in this title credited as bonus arcade time (0 = off).
+  uint32 earn_bonus_ratio_pct = 6;
+}
+
+message ParentSecurity {
+  bool pin_enabled = 1;
+  // Salted hash of the parent PIN (stored on-device; always redacted in API reads).
+  string pin_hash = 2;
+}

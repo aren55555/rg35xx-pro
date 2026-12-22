@@ -1,0 +1,6 @@
+version: v2
+plugins:
+  - local: .build/bin/protoc-gen-go
+    out: internal/settingspb
+    opt:
+      - module=github.com/aren55555/rg35xx-pro/internal/settingspb

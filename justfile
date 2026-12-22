@@ -25,6 +25,13 @@ doctor: setup
     {{mise}} colima version
     {{mise}} limactl --version
 
+# Lint and regenerate Go protobuf bindings from proto/gaymboiii/v1/settings.proto (100% offline via GOMODCACHE)
+proto:
+    mkdir -p .build/bin
+    GOPROXY=off {{mise}} go build -o .build/bin/protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go
+    buf lint
+    buf generate
+
 # Lint all Go packages and validate config/ TOML files
 check:
     {{mise}} golangci-lint run {{lint_sdl_tags}} ./...

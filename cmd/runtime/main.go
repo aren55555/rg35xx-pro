@@ -14,6 +14,7 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
+	"github.com/aren55555/rg35xx-pro/internal/settings"
 	"github.com/aren55555/rg35xx-pro/internal/simhost"
 	"github.com/aren55555/rg35xx-pro/internal/smoke"
 )
@@ -126,8 +127,12 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 	}
 	defer host.Close()
 
+	settingsStore := settings.NewDefaultStore()
 	themes := newThemeStore()
 	defer themes.Close()
+	if ds := settingsStore.Snapshot(); ds.Revision > 0 {
+		themes.Set(settings.ThemeIDFromProto(ds.Display.Theme))
+	}
 	volHUD := newVolumeHUD(host)
 	defer volHUD.Close()
 	volHUD.SetThemeStore(themes)
@@ -136,10 +141,16 @@ func runLauncher(gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames
 	defer menu.Close()
 	menu.SetUISynth(uiSynth)
 	menu.SetThemeStore(themes)
+	menu.SetSettingsStore(settingsStore)
 	menu.SetLibraryMode(true, true)
 	menu.refreshHardwareStatus()
 
 	entries := discoverLibraryEntries(gamesDir, fallbackGame)
+	summaries := make([]settings.TitleSummary, 0, len(entries))
+	for _, e := range entries {
+		summaries = append(summaries, settings.TitleSummary{ID: e.ID, Title: e.Title})
+	}
+	settingsStore.SyncTitles(summaries)
 	lib := newLibraryUI(entries)
 	lib.SyncButtons(host.PollInput())
 
@@ -286,8 +297,12 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	}
 	defer host.Close()
 
+	settingsStore := settings.NewDefaultStore()
 	themes := newThemeStore()
 	defer themes.Close()
+	if ds := settingsStore.Snapshot(); ds.Revision > 0 {
+		themes.Set(settings.ThemeIDFromProto(ds.Display.Theme))
+	}
 	volHUD := newVolumeHUD(host)
 	defer volHUD.Close()
 	volHUD.SetThemeStore(themes)
@@ -296,6 +311,7 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	defer menu.Close()
 	menu.SetUISynth(uiSynth)
 	menu.SetThemeStore(themes)
+	menu.SetSettingsStore(settingsStore)
 
 	_, err = runElmSession(host, isSim, volHUD, menu, uiSynth, rend, gamePath, "MT. DIABLO", elmCfg, maxFrames, kiosk)
 	return err

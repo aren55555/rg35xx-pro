@@ -17,6 +17,8 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
+	"github.com/aren55555/rg35xx-pro/internal/settings"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
 type sysMenuAction uint8
@@ -38,15 +40,17 @@ const (
 	menuColor
 	menuVolume
 	menuBrightness
+	menuParentConnect
 	menuSleep
 	menuPowerOff
 )
 
 type sysMenu struct {
-	hwProv  hwStateProvider
-	volHUD  *volumeHUD
-	uiSynth *audio.Synth
-	themes  *themeStore
+	hwProv   hwStateProvider
+	volHUD   *volumeHUD
+	uiSynth  *audio.Synth
+	themes   *themeStore
+	settings *settings.Store
 
 	hasLibrary bool // true when launched from GAYMBOIII Library (shows BACK TO LIBRARY in-game)
 	inLibrary  bool // true when opened directly on the Game Library Browser screen
@@ -66,7 +70,8 @@ type sysMenu struct {
 	open           bool
 	selected       sysMenuItem
 	confirming     sysMenuItem // 0 = not confirming; otherwise menuRestart, menuLibrary, or menuPowerOff
-	statusFooter   string      // optional one-shot footer banner (e.g. "SHUTTING DOWN...")
+	parentConn     parentConnectModal
+	statusFooter   string // optional one-shot footer banner (e.g. "SHUTTING DOWN...")
 	rawBackdrop    []byte
 	pausedBackdrop []byte
 
@@ -130,8 +135,9 @@ func newSysMenu(host runtimeHost, volHUD *volumeHUD) *sysMenu {
 	return m
 }
 
-// Close stops the serialized hardware adjustment worker cleanly.
+// Close stops the serialized hardware adjustment worker and any active Parent Connect AP cleanly.
 func (m *sysMenu) Close() {
+	m.parentConn.Close()
 	m.closeOnce.Do(func() {
 		close(m.stopCh)
 		<-m.doneCh
@@ -187,6 +193,27 @@ func (m *sysMenu) SetThemeStore(ts *themeStore) {
 	m.themes = ts
 }
 
+func (m *sysMenu) SetSettingsStore(st *settings.Store) {
+	m.settings = st
+}
+
+// ApplyProtoSettings applies live hardware settings received from a DeviceSettings protobuf
+// (e.g. saved from the Parent Connect Web UI or uploaded as a .pb file).
+func (m *sysMenu) ApplyProtoSettings(ds *settingspb.DeviceSettings) {
+	if ds == nil {
+		return
+	}
+	if ds.Display != nil {
+		if m.themes != nil {
+			m.themes.Set(settings.ThemeIDFromProto(ds.Display.Theme))
+		}
+		m.setBrightness(int(ds.Display.BrightnessPct), false)
+	}
+	if ds.Audio != nil {
+		m.setVolume(int(ds.Audio.VolumePct), ds.Audio.Muted, false)
+	}
+}
+
 func (m *sysMenu) palette() artwork.ThemePalette {
 	if m != nil && m.themes != nil {
 		return m.themes.Palette()
@@ -207,10 +234,10 @@ func (m *sysMenu) playUI(cue string) {
 
 func (m *sysMenu) visibleItems() []sysMenuItem {
 	if m.inLibrary {
-		return []sysMenuItem{menuResume, menuColor, menuVolume, menuBrightness, menuSleep, menuPowerOff}
+		return []sysMenuItem{menuResume, menuColor, menuVolume, menuBrightness, menuParentConnect, menuSleep, menuPowerOff}
 	}
 	if m.hasLibrary {
-		return []sysMenuItem{menuResume, menuRestart, menuLibrary, menuVolume, menuBrightness, menuSleep, menuPowerOff}
+		return []sysMenuItem{menuResume, menuRestart, menuLibrary, menuVolume, menuBrightness, menuParentConnect, menuSleep, menuPowerOff}
 	}
 	return []sysMenuItem{menuResume, menuRestart, menuVolume, menuBrightness, menuSleep, menuPowerOff}
 }
@@ -223,6 +250,12 @@ func (m *sysMenu) Open() bool {
 // Returns an action if the user confirmed Restart, Sleep, or Power Off.
 func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now time.Time) sysMenuAction {
 	if m.checkMenuTap(in, now) {
+		if m.parentConn.Active() {
+			m.parentConn.Close()
+			m.playUI("ui_back")
+			m.syncPrevButtons(in)
+			return sysActionNone
+		}
 		if m.open {
 			m.close()
 			m.playUI("ui_back")
@@ -257,6 +290,20 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 	}
 
 	defer m.syncPrevButtons(in)
+
+	// Parent Connect QR modal owns input while active; B/M stops AP & returns to System Menu.
+	if m.parentConn.Active() {
+		if bEdge {
+			m.parentConn.Close()
+			m.playUI("ui_back")
+			return sysActionNone
+		}
+		if aEdge || leftEdge || rightEdge {
+			m.parentConn.ToggleQRMode()
+			m.playUI("ui_tick")
+		}
+		return sysActionNone
+	}
 
 	// Inline confirmation dialog for destructive actions (Restart / Back to Library / Power Off).
 	if m.confirming != 0 {
@@ -319,8 +366,9 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 		switch m.selected {
 		case menuColor:
 			if m.themes != nil {
-				m.themes.Step(delta)
+				pal := m.themes.Step(delta)
 				m.rebakeBackdrop()
+				m.persistThemeSetting(pal.ID)
 			}
 			m.lastNavAt = now
 			m.playUI("ui_tick")
@@ -342,8 +390,9 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 			m.playUI("ui_back")
 		case menuColor:
 			if m.themes != nil {
-				m.themes.Step(1)
+				pal := m.themes.Step(1)
 				m.rebakeBackdrop()
+				m.persistThemeSetting(pal.ID)
 			}
 			m.playUI("ui_tick")
 		case menuRestart:
@@ -352,6 +401,9 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 		case menuLibrary:
 			m.confirming = menuLibrary
 			m.playUI("ui_move")
+		case menuParentConnect:
+			m.parentConn.Open(m)
+			m.playUI("select")
 		case menuSleep:
 			m.close()
 			m.playUI("ui_back")
@@ -439,6 +491,7 @@ func (m *sysMenu) rebakeBackdrop() {
 }
 
 func (m *sysMenu) close() {
+	m.parentConn.Close()
 	m.open = false
 	m.confirming = 0
 }
@@ -470,17 +523,36 @@ func (m *sysMenu) refreshHardwareStatus() {
 	}
 }
 
+func (m *sysMenu) persistThemeSetting(id artwork.ThemeID) {
+	if m.settings == nil {
+		return
+	}
+	_, _ = m.settings.Update(func(ds *settingspb.DeviceSettings) {
+		ds.Display.Theme = settings.ThemeProtoFromID(id)
+	})
+}
+
 func (m *sysMenu) adjustVolume(deltaPct int) {
 	curPct, _ := m.currentVolume()
 	nextPct := clampPct(curPct + deltaPct)
+	m.setVolume(nextPct, nextPct == 0, true)
+}
+
+func (m *sysMenu) setVolume(pct int, muted, persist bool) {
+	nextPct := clampPct(pct)
+	effectiveMuted := muted || nextPct == 0
 	if m.volHUD != nil {
-		m.volHUD.SetLevel(nextPct, nextPct == 0, false)
+		m.volHUD.SetLevel(nextPct, effectiveMuted, false)
 	}
 	maxVol := 100
 	if m.volHUD != nil {
 		maxVol = m.volHUD.readMaxVolume()
 	}
-	rawVal := int(math.Round(float64(nextPct) * float64(maxVol) / 100.0))
+	appliedPct := nextPct
+	if effectiveMuted {
+		appliedPct = 0
+	}
+	rawVal := int(math.Round(float64(appliedPct) * float64(maxVol) / 100.0))
 	m.applyMu.Lock()
 	m.pendingVolRaw = rawVal
 	m.hasPendingVol = true
@@ -489,10 +561,20 @@ func (m *sysMenu) adjustVolume(deltaPct int) {
 	case m.applyCh <- struct{}{}:
 	default:
 	}
+	if persist && m.settings != nil {
+		_, _ = m.settings.Update(func(ds *settingspb.DeviceSettings) {
+			ds.Audio.VolumePct = uint32(nextPct)
+			ds.Audio.Muted = effectiveMuted
+		})
+	}
 }
 
 func (m *sysMenu) adjustBrightness(deltaPct int) {
-	nextPct := clampBrightPct(m.brightnessPct + deltaPct)
+	m.setBrightness(m.brightnessPct+deltaPct, true)
+}
+
+func (m *sysMenu) setBrightness(pct int, persist bool) {
+	nextPct := clampBrightPct(pct)
 	m.brightnessPct = nextPct
 	rawVal := int(math.Round(float64(nextPct) * float64(m.maxBrightRaw) / 100.0))
 	if rawVal < 16 {
@@ -505,6 +587,11 @@ func (m *sysMenu) adjustBrightness(deltaPct int) {
 	select {
 	case m.applyCh <- struct{}{}:
 	default:
+	}
+	if persist && m.settings != nil {
+		_, _ = m.settings.Update(func(ds *settingspb.DeviceSettings) {
+			ds.Display.BrightnessPct = uint32(nextPct)
+		})
 	}
 }
 
@@ -559,6 +646,10 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	if !m.open || c == nil {
 		return
 	}
+	if m.parentConn.Active() {
+		m.parentConn.Draw(c, m)
+		return
+	}
 	pal := m.palette()
 
 	// Restore pre-dimmed desaturated paused backdrop.
@@ -597,6 +688,8 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 			rows = append(rows, menuRow{menuVolume, "VOLUME", true, volPct, formatVolLabel(volPct, volMuted)})
 		case menuBrightness:
 			rows = append(rows, menuRow{menuBrightness, "BRIGHTNESS", true, m.brightnessPct, fmt.Sprintf("%d%%", m.brightnessPct)})
+		case menuParentConnect:
+			rows = append(rows, menuRow{menuParentConnect, "PARENT CONNECT", false, 0, ""})
 		case menuSleep:
 			rows = append(rows, menuRow{menuSleep, "SLEEP", false, 0, ""})
 		case menuPowerOff:
