@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package gaymboiii.v1;
+
+option go_package = "github.com/aren55555/rg35xx-pro/internal/settingspb;settingspb";
+
+// CartridgeRuntime identifies how rg-runtime launches a cartridge entrypoint.
+enum CartridgeRuntime {
+  CARTRIDGE_RUNTIME_UNSPECIFIED = 0;
+  // Compiled Elm JS bundle executed by the embedded Node V8 host (elm-canvas-v1).
+  CARTRIDGE_RUNTIME_ELM_CANVAS_V1 = 1;
+  // Native linux/arm64 ELF binary speaking the GAYMBOIII runtime contract.
+  CARTRIDGE_RUNTIME_NATIVE_ARM64 = 2;
+}
+
+// CartridgeCategory classifies a cartridge for Library & Parent Portal grouping.
+enum CartridgeCategory {
+  CARTRIDGE_CATEGORY_UNSPECIFIED = 0;
+  CARTRIDGE_CATEGORY_ARCADE = 1;
+  CARTRIDGE_CATEGORY_EDUCATIONAL = 2;
+  CARTRIDGE_CATEGORY_PUZZLE = 3;
+  CARTRIDGE_CATEGORY_CREATIVE = 4;
+}
+
+// CartridgeFile records the verified digest and metadata of a single payload file
+// inside a .gbcart.tar.gz archive.
+message CartridgeFile {
+  // Clean relative slash path inside the cartridge (e.g. "elm.js", "cover.png").
+  string path = 1;
+  // Lowercase hex SHA-256 of the file contents.
+  string sha256 = 2;
+  uint64 size_bytes = 3;
+  // True for native ARM64 binaries or helper executables.
+  bool executable = 4;
+}
+
+// TitlePolicyDefaults suggests initial parental controls applied once when a
+// cartridge is first installed. Existing parent overrides are never overwritten.
+message TitlePolicyDefaults {
+  bool exempt_from_daily_limit = 1;
+  uint32 earn_bonus_ratio_pct = 2;
+  uint32 daily_limit_minutes = 3;
+}
+
+// CartridgeManifest is the canonical signed metadata stored at cartridge.pb
+// inside every .gbcart.tar.gz archive and installed cartridge directory.
+message CartridgeManifest {
+  // Manifest format version (currently 1).
+  uint32 format_version = 1;
+  // Stable lowercase slug matching ^[a-z0-9][a-z0-9-]*$ (e.g. "mount-diablo").
+  string id = 2;
+  // Display title shown on the Library shelf and Parent Portal.
+  string title = 3;
+  // Human-readable semver string (e.g. "1.0.0").
+  string version = 4;
+  // Monotonic positive integer version code for upgrade comparisons.
+  uint32 version_code = 5;
+  string summary = 6;
+  string author = 7;
+  CartridgeCategory category = 8;
+  repeated string tags = 9;
+
+  CartridgeRuntime runtime = 10;
+  // Minimum rg-runtime cartridge API level required (currently 1).
+  uint32 min_os_api = 11;
+  // Relative path to entrypoint inside the cartridge (e.g. "elm.js").
+  string entrypoint = 12;
+  // Relative path to 96x72 PNG cover art inside the cartridge (default "cover.png").
+  string cover_path = 13;
+  // Optional sort priority (lower sorts earlier; 0 = normal alphabetical).
+  int32 sort_weight = 14;
+
+  // Source provenance (informational).
+  string source_repo = 15;
+  string source_commit = 16;
+  int64 built_at_unix_sec = 17;
+
+  // Publisher identity matched against the device TrustedPublisher keyring.
+  string publisher_id = 18;
+  string publisher_pubkey_hex = 19;
+
+  // Suggested default parental policy applied on first install.
+  TitlePolicyDefaults policy_defaults = 20;
+
+  // Exhaustive, path-sorted inventory of every payload file in the cartridge.
+  repeated CartridgeFile files = 21;
+}
+
+// CartridgeCatalog is a signed static index of downloadable cartridges hosted on
+// GitHub Releases / GitHub Pages (or any static HTTPS origin).
+message CartridgeCatalog {
+  uint32 format_version = 1;
+  string publisher_id = 2;
+  string publisher_name = 3;
+  string publisher_pubkey_hex = 4;
+  int64 generated_at_unix_sec = 5;
+  repeated CatalogEntry entries = 6;
+}
+
+// CatalogEntry describes one downloadable .gbcart.tar.gz release in a catalog.
+message CatalogEntry {
+  CartridgeManifest manifest = 1;
+  // Direct HTTPS download URL to the .gbcart.tar.gz archive.
+  string download_url = 2;
+  // Lowercase hex SHA-256 of the outer .gbcart.tar.gz archive.
+  string archive_sha256 = 3;
+  uint64 archive_size_bytes = 4;
+  // Optional HTTPS URL to the 96x72 cover.png for web/phone catalog browsing.
+  string cover_url = 5;
+}

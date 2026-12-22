@@ -99,12 +99,31 @@ message WifiProfile {
   bool has_psk = 3;
 }
 
+// TrustedPublisher identifies an Ed25519 signing key trusted to install
+// cartridges (both elm-canvas-v1 and native-arm64) onto this handheld.
+message TrustedPublisher {
+  // Stable slug (e.g. "gaymboiii-official" or "friend-studio").
+  string id = 1;
+  // Human-readable label shown in the Parent Portal.
+  string name = 2;
+  // 64 lowercase hex characters (32-byte Ed25519 public key).
+  string ed25519_pubkey_hex = 3;
+  // Optional static catalog URL for this publisher.
+  string catalog_url = 4;
+  // Parent can temporarily disable a publisher without deleting it.
+  bool enabled = 5;
+  // True for the built-in publisher key compiled into rg-runtime (cannot be deleted).
+  bool builtin = 6;
+}
+
 message UpdatePolicy {
   // Pinned catalog manifest URL for parent-controlled title updates.
   string catalog_url = 1;
   // Hex-encoded Ed25519 public key used to verify catalog and bundle signatures.
   string pinned_pubkey_hex = 2;
   bool auto_check_on_parent_connect = 3;
+  // Keyring of trusted cartridge publishers (built-in key + optional parent-added keys).
+  repeated TrustedPublisher publishers = 4;
 }
 
 message NetworkPolicy {

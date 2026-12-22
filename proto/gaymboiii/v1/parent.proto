@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package gaymboiii.v1;
+
+import "gaymboiii/v1/cartridge.proto";
+import "gaymboiii/v1/settings.proto";
+
+option go_package = "github.com/aren55555/rg35xx-pro/internal/settingspb;settingspb";
+
+// ParentService is the Connect RPC API served by GAYMBOIII during Parent Connect
+// sessions. It supports Connect JSON (browser portal), Connect binary protobuf,
+// and gRPC-Web clients over the same HTTP handler.
+service ParentService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
+  rpc ImportSettingsBinary(ImportSettingsBinaryRequest) returns (ImportSettingsBinaryResponse);
+  rpc SyncClock(SyncClockRequest) returns (SyncClockResponse);
+  rpc Ping(PingRequest) returns (PingResponse);
+  rpc SetTheme(SetThemeRequest) returns (SetThemeResponse);
+  rpc AdjustSession(AdjustSessionRequest) returns (AdjustSessionResponse);
+  rpc Disconnect(DisconnectRequest) returns (DisconnectResponse);
+
+  rpc ListCartridges(ListCartridgesRequest) returns (ListCartridgesResponse);
+  rpc InstallCartridge(InstallCartridgeRequest) returns (InstallCartridgeResponse);
+  rpc UninstallCartridge(UninstallCartridgeRequest) returns (UninstallCartridgeResponse);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  string device = 1;
+  string state = 2;
+  string ssid = 3;
+  string client_ip = 4;
+  int32 battery_pct = 5;
+  bool charging = 6;
+  string theme = 7;
+  uint64 revision = 8;
+  int64 console_unix_sec = 9;
+  string console_time = 10;
+  string console_tz = 11;
+  uint32 session_remaining_sec = 12;
+  string last_event = 13;
+  uint32 idle_remaining_sec = 14;
+}
+
+message GetSettingsRequest {}
+
+message GetSettingsResponse {
+  DeviceSettings settings = 1;
+}
+
+message UpdateSettingsRequest {
+  DeviceSettings settings = 1;
+}
+
+message UpdateSettingsResponse {
+  DeviceSettings settings = 1;
+}
+
+message ImportSettingsBinaryRequest {
+  bytes settings_pb = 1;
+}
+
+message ImportSettingsBinaryResponse {
+  DeviceSettings settings = 1;
+}
+
+message SyncClockRequest {
+  int64 unix_sec = 1;
+  int32 tz_offset_minutes = 2;
+  string timezone = 3;
+}
+
+message SyncClockResponse {
+  bool ok = 1;
+  string console_time = 2;
+  string console_tz = 3;
+  string note = 4;
+}
+
+message PingRequest {}
+
+message PingResponse {
+  bool ok = 1;
+}
+
+message SetThemeRequest {
+  ColorTheme theme = 1;
+}
+
+message SetThemeResponse {
+  ColorTheme theme = 1;
+}
+
+message AdjustSessionRequest {
+  uint32 add_minutes = 1;
+  bool clear = 2;
+}
+
+message AdjustSessionResponse {
+  uint32 session_remaining_sec = 1;
+}
+
+message DisconnectRequest {}
+
+message DisconnectResponse {
+  bool ok = 1;
+}
+
+message InstalledCartridge {
+  CartridgeManifest manifest = 1;
+  uint64 total_bytes = 2;
+  bool enabled = 3;
+  string cover_url = 4;
+}
+
+message ListCartridgesRequest {}
+
+message ListCartridgesResponse {
+  repeated InstalledCartridge cartridges = 1;
+}
+
+message InstallCartridgeRequest {
+  bytes archive_gz = 1;
+  string filename = 2;
+}
+
+message InstallCartridgeResponse {
+  InstalledCartridge cartridge = 1;
+  string verified_publisher_name = 2;
+}
+
+message UninstallCartridgeRequest {
+  string id = 1;
+  bool delete_saves = 2;
+}
+
+message UninstallCartridgeResponse {
+  string id = 1;
+  bool deleted_saves = 2;
+}

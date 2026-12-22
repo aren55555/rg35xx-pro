@@ -4,3 +4,7 @@ plugins:
     out: internal/settingspb
     opt:
       - module=github.com/aren55555/rg35xx-pro/internal/settingspb
+  - local: .build/bin/protoc-gen-connect-go
+    out: internal/settingspb
+    opt:
+      - module=github.com/aren55555/rg35xx-pro/internal/settingspb

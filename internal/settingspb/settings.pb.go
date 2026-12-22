@@ -681,6 +681,98 @@ func (x *WifiProfile) GetHasPsk() bool {
 	return false
 }
 
+// TrustedPublisher identifies an Ed25519 signing key trusted to install
+// cartridges (both elm-canvas-v1 and native-arm64) onto this handheld.
+type TrustedPublisher struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable slug (e.g. "gaymboiii-official" or "friend-studio").
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Human-readable label shown in the Parent Portal.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// 64 lowercase hex characters (32-byte Ed25519 public key).
+	Ed25519PubkeyHex string `protobuf:"bytes,3,opt,name=ed25519_pubkey_hex,json=ed25519PubkeyHex,proto3" json:"ed25519_pubkey_hex,omitempty"`
+	// Optional static catalog URL for this publisher.
+	CatalogUrl string `protobuf:"bytes,4,opt,name=catalog_url,json=catalogUrl,proto3" json:"catalog_url,omitempty"`
+	// Parent can temporarily disable a publisher without deleting it.
+	Enabled bool `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// True for the built-in publisher key compiled into rg-runtime (cannot be deleted).
+	Builtin       bool `protobuf:"varint,6,opt,name=builtin,proto3" json:"builtin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrustedPublisher) Reset() {
+	*x = TrustedPublisher{}
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrustedPublisher) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrustedPublisher) ProtoMessage() {}
+
+func (x *TrustedPublisher) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrustedPublisher.ProtoReflect.Descriptor instead.
+func (*TrustedPublisher) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *TrustedPublisher) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TrustedPublisher) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TrustedPublisher) GetEd25519PubkeyHex() string {
+	if x != nil {
+		return x.Ed25519PubkeyHex
+	}
+	return ""
+}
+
+func (x *TrustedPublisher) GetCatalogUrl() string {
+	if x != nil {
+		return x.CatalogUrl
+	}
+	return ""
+}
+
+func (x *TrustedPublisher) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *TrustedPublisher) GetBuiltin() bool {
+	if x != nil {
+		return x.Builtin
+	}
+	return false
+}
+
 type UpdatePolicy struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Pinned catalog manifest URL for parent-controlled title updates.
@@ -688,13 +780,15 @@ type UpdatePolicy struct {
 	// Hex-encoded Ed25519 public key used to verify catalog and bundle signatures.
 	PinnedPubkeyHex          string `protobuf:"bytes,2,opt,name=pinned_pubkey_hex,json=pinnedPubkeyHex,proto3" json:"pinned_pubkey_hex,omitempty"`
 	AutoCheckOnParentConnect bool   `protobuf:"varint,3,opt,name=auto_check_on_parent_connect,json=autoCheckOnParentConnect,proto3" json:"auto_check_on_parent_connect,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Keyring of trusted cartridge publishers (built-in key + optional parent-added keys).
+	Publishers    []*TrustedPublisher `protobuf:"bytes,4,rep,name=publishers,proto3" json:"publishers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdatePolicy) Reset() {
 	*x = UpdatePolicy{}
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[8]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -706,7 +800,7 @@ func (x *UpdatePolicy) String() string {
 func (*UpdatePolicy) ProtoMessage() {}
 
 func (x *UpdatePolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[8]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -719,7 +813,7 @@ func (x *UpdatePolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePolicy.ProtoReflect.Descriptor instead.
 func (*UpdatePolicy) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{8}
+	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdatePolicy) GetCatalogUrl() string {
@@ -743,6 +837,13 @@ func (x *UpdatePolicy) GetAutoCheckOnParentConnect() bool {
 	return false
 }
 
+func (x *UpdatePolicy) GetPublishers() []*TrustedPublisher {
+	if x != nil {
+		return x.Publishers
+	}
+	return nil
+}
+
 type NetworkPolicy struct {
 	state                       protoimpl.MessageState `protogen:"open.v1"`
 	Mode                        NetworkMode            `protobuf:"varint,1,opt,name=mode,proto3,enum=gaymboiii.v1.NetworkMode" json:"mode,omitempty"`
@@ -755,7 +856,7 @@ type NetworkPolicy struct {
 
 func (x *NetworkPolicy) Reset() {
 	*x = NetworkPolicy{}
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[9]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +868,7 @@ func (x *NetworkPolicy) String() string {
 func (*NetworkPolicy) ProtoMessage() {}
 
 func (x *NetworkPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[9]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +881,7 @@ func (x *NetworkPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkPolicy.ProtoReflect.Descriptor instead.
 func (*NetworkPolicy) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{9}
+	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *NetworkPolicy) GetMode() NetworkMode {
@@ -831,7 +932,7 @@ type TitlePolicy struct {
 
 func (x *TitlePolicy) Reset() {
 	*x = TitlePolicy{}
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[10]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +944,7 @@ func (x *TitlePolicy) String() string {
 func (*TitlePolicy) ProtoMessage() {}
 
 func (x *TitlePolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[10]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +957,7 @@ func (x *TitlePolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TitlePolicy.ProtoReflect.Descriptor instead.
 func (*TitlePolicy) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{10}
+	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TitlePolicy) GetId() string {
@@ -912,7 +1013,7 @@ type ParentSecurity struct {
 
 func (x *ParentSecurity) Reset() {
 	*x = ParentSecurity{}
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[11]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -924,7 +1025,7 @@ func (x *ParentSecurity) String() string {
 func (*ParentSecurity) ProtoMessage() {}
 
 func (x *ParentSecurity) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_settings_proto_msgTypes[11]
+	mi := &file_gaymboiii_v1_settings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -937,7 +1038,7 @@ func (x *ParentSecurity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParentSecurity.ProtoReflect.Descriptor instead.
 func (*ParentSecurity) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{11}
+	return file_gaymboiii_v1_settings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ParentSecurity) GetPinEnabled() bool {
@@ -999,12 +1100,23 @@ const file_gaymboiii_v1_settings_proto_rawDesc = "" +
 	"\vWifiProfile\x12\x12\n" +
 	"\x04ssid\x18\x01 \x01(\tR\x04ssid\x12\x10\n" +
 	"\x03psk\x18\x02 \x01(\tR\x03psk\x12\x17\n" +
-	"\ahas_psk\x18\x03 \x01(\bR\x06hasPsk\"\x9b\x01\n" +
+	"\ahas_psk\x18\x03 \x01(\bR\x06hasPsk\"\xb9\x01\n" +
+	"\x10TrustedPublisher\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12,\n" +
+	"\x12ed25519_pubkey_hex\x18\x03 \x01(\tR\x10ed25519PubkeyHex\x12\x1f\n" +
+	"\vcatalog_url\x18\x04 \x01(\tR\n" +
+	"catalogUrl\x12\x18\n" +
+	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x18\n" +
+	"\abuiltin\x18\x06 \x01(\bR\abuiltin\"\xdb\x01\n" +
 	"\fUpdatePolicy\x12\x1f\n" +
 	"\vcatalog_url\x18\x01 \x01(\tR\n" +
 	"catalogUrl\x12*\n" +
 	"\x11pinned_pubkey_hex\x18\x02 \x01(\tR\x0fpinnedPubkeyHex\x12>\n" +
-	"\x1cauto_check_on_parent_connect\x18\x03 \x01(\bR\x18autoCheckOnParentConnect\"\xfb\x01\n" +
+	"\x1cauto_check_on_parent_connect\x18\x03 \x01(\bR\x18autoCheckOnParentConnect\x12>\n" +
+	"\n" +
+	"publishers\x18\x04 \x03(\v2\x1e.gaymboiii.v1.TrustedPublisherR\n" +
+	"publishers\"\xfb\x01\n" +
 	"\rNetworkPolicy\x12-\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x19.gaymboiii.v1.NetworkModeR\x04mode\x12B\n" +
 	"\x1dbluetooth_controllers_enabled\x18\x02 \x01(\bR\x1bbluetoothControllersEnabled\x126\n" +
@@ -1047,42 +1159,44 @@ func file_gaymboiii_v1_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_gaymboiii_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_gaymboiii_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_gaymboiii_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_gaymboiii_v1_settings_proto_goTypes = []any{
-	(ColorTheme)(0),         // 0: gaymboiii.v1.ColorTheme
-	(NetworkMode)(0),        // 1: gaymboiii.v1.NetworkMode
-	(*DeviceSettings)(nil),  // 2: gaymboiii.v1.DeviceSettings
-	(*DisplaySettings)(nil), // 3: gaymboiii.v1.DisplaySettings
-	(*AudioSettings)(nil),   // 4: gaymboiii.v1.AudioSettings
-	(*ClockSettings)(nil),   // 5: gaymboiii.v1.ClockSettings
-	(*BedtimeWindow)(nil),   // 6: gaymboiii.v1.BedtimeWindow
-	(*ActiveSession)(nil),   // 7: gaymboiii.v1.ActiveSession
-	(*PlayTimePolicy)(nil),  // 8: gaymboiii.v1.PlayTimePolicy
-	(*WifiProfile)(nil),     // 9: gaymboiii.v1.WifiProfile
-	(*UpdatePolicy)(nil),    // 10: gaymboiii.v1.UpdatePolicy
-	(*NetworkPolicy)(nil),   // 11: gaymboiii.v1.NetworkPolicy
-	(*TitlePolicy)(nil),     // 12: gaymboiii.v1.TitlePolicy
-	(*ParentSecurity)(nil),  // 13: gaymboiii.v1.ParentSecurity
+	(ColorTheme)(0),          // 0: gaymboiii.v1.ColorTheme
+	(NetworkMode)(0),         // 1: gaymboiii.v1.NetworkMode
+	(*DeviceSettings)(nil),   // 2: gaymboiii.v1.DeviceSettings
+	(*DisplaySettings)(nil),  // 3: gaymboiii.v1.DisplaySettings
+	(*AudioSettings)(nil),    // 4: gaymboiii.v1.AudioSettings
+	(*ClockSettings)(nil),    // 5: gaymboiii.v1.ClockSettings
+	(*BedtimeWindow)(nil),    // 6: gaymboiii.v1.BedtimeWindow
+	(*ActiveSession)(nil),    // 7: gaymboiii.v1.ActiveSession
+	(*PlayTimePolicy)(nil),   // 8: gaymboiii.v1.PlayTimePolicy
+	(*WifiProfile)(nil),      // 9: gaymboiii.v1.WifiProfile
+	(*TrustedPublisher)(nil), // 10: gaymboiii.v1.TrustedPublisher
+	(*UpdatePolicy)(nil),     // 11: gaymboiii.v1.UpdatePolicy
+	(*NetworkPolicy)(nil),    // 12: gaymboiii.v1.NetworkPolicy
+	(*TitlePolicy)(nil),      // 13: gaymboiii.v1.TitlePolicy
+	(*ParentSecurity)(nil),   // 14: gaymboiii.v1.ParentSecurity
 }
 var file_gaymboiii_v1_settings_proto_depIdxs = []int32{
 	3,  // 0: gaymboiii.v1.DeviceSettings.display:type_name -> gaymboiii.v1.DisplaySettings
 	4,  // 1: gaymboiii.v1.DeviceSettings.audio:type_name -> gaymboiii.v1.AudioSettings
 	5,  // 2: gaymboiii.v1.DeviceSettings.clock:type_name -> gaymboiii.v1.ClockSettings
 	8,  // 3: gaymboiii.v1.DeviceSettings.play_time:type_name -> gaymboiii.v1.PlayTimePolicy
-	11, // 4: gaymboiii.v1.DeviceSettings.network:type_name -> gaymboiii.v1.NetworkPolicy
-	12, // 5: gaymboiii.v1.DeviceSettings.titles:type_name -> gaymboiii.v1.TitlePolicy
-	13, // 6: gaymboiii.v1.DeviceSettings.parent_security:type_name -> gaymboiii.v1.ParentSecurity
+	12, // 4: gaymboiii.v1.DeviceSettings.network:type_name -> gaymboiii.v1.NetworkPolicy
+	13, // 5: gaymboiii.v1.DeviceSettings.titles:type_name -> gaymboiii.v1.TitlePolicy
+	14, // 6: gaymboiii.v1.DeviceSettings.parent_security:type_name -> gaymboiii.v1.ParentSecurity
 	0,  // 7: gaymboiii.v1.DisplaySettings.theme:type_name -> gaymboiii.v1.ColorTheme
 	6,  // 8: gaymboiii.v1.PlayTimePolicy.bedtime:type_name -> gaymboiii.v1.BedtimeWindow
 	7,  // 9: gaymboiii.v1.PlayTimePolicy.active_session:type_name -> gaymboiii.v1.ActiveSession
-	1,  // 10: gaymboiii.v1.NetworkPolicy.mode:type_name -> gaymboiii.v1.NetworkMode
-	9,  // 11: gaymboiii.v1.NetworkPolicy.home_wifi:type_name -> gaymboiii.v1.WifiProfile
-	10, // 12: gaymboiii.v1.NetworkPolicy.update_policy:type_name -> gaymboiii.v1.UpdatePolicy
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	10, // 10: gaymboiii.v1.UpdatePolicy.publishers:type_name -> gaymboiii.v1.TrustedPublisher
+	1,  // 11: gaymboiii.v1.NetworkPolicy.mode:type_name -> gaymboiii.v1.NetworkMode
+	9,  // 12: gaymboiii.v1.NetworkPolicy.home_wifi:type_name -> gaymboiii.v1.WifiProfile
+	11, // 13: gaymboiii.v1.NetworkPolicy.update_policy:type_name -> gaymboiii.v1.UpdatePolicy
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_gaymboiii_v1_settings_proto_init() }
@@ -1096,7 +1210,7 @@ func file_gaymboiii_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gaymboiii_v1_settings_proto_rawDesc), len(file_gaymboiii_v1_settings_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
