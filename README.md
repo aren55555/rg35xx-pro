@@ -94,6 +94,8 @@ just deploy-overlay                # Deploy Stage 5 offline lockdown + direct-bo
 
 ## Documentation
 
+- [Cartridge Specification (v1)](docs/cartridge-spec.md) & Starter Templates ([`templates/cartridge-elm/`](templates/cartridge-elm/), [`templates/cartridge-native/`](templates/cartridge-native/)) — Authoring, Ed25519 signing, `.gbcart.tar.gz` format, runtime contracts, and third-party catalog publishing
+- [Cartridge & Parent Fetch Architecture Plan](docs/plans/cartridges.md) — Signed cartridge store, Connect RPC `ParentService`, and `MUOS/gaymboiii/` layout
 - [Implementation Plan](PLAN.md) — Staged rollout (Stages 0–6 complete) & Post-Christmas V2 roadmap
 - [RG35XX Pro Device & muOS Environment Facts](docs/device-facts.md) — Live hardware recon (`glibc 2.44`, SDL 2.28.5, `muOS-Keys`, PipeWire, PMIC `axp2202`, radio drivers)
 - [Post-Christmas Native Elm/ARM64 Plan](docs/plans/native-elm-games.md) — Measured Cortex-A53 JS benchmarks + V2 paths (`shermes`, Elm→Go/C transpiler, Roc, dual-core render pipelining)

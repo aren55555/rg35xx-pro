@@ -394,3 +394,33 @@ func addTarEntry(t *testing.T, arcPath string, extraHdr *tar.Header, extraData [
 	_ = gzw.Close()
 	return out.Bytes()
 }
+
+func TestRepoAndTemplateCartridgeSpecsValid(t *testing.T) {
+	globs := []string{
+		"../../games/*/cartridge.toml",
+		"../../config/overrides/*/cartridge.toml",
+		"../../templates/*/cartridge.toml",
+	}
+	total := 0
+	for _, pat := range globs {
+		matches, err := filepath.Glob(pat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, specPath := range matches {
+			spec, err := LoadSpec(specPath)
+			if err != nil {
+				t.Errorf("LoadSpec(%s): %v", specPath, err)
+				continue
+			}
+			coverPath := filepath.Join(filepath.Dir(specPath), filepath.FromSlash(spec.Cover))
+			if info, err := os.Stat(coverPath); err != nil || info.IsDir() {
+				t.Errorf("%s references missing cover %s", specPath, coverPath)
+			}
+			total++
+		}
+	}
+	if total < 6 {
+		t.Fatalf("expected at least 6 cartridge.toml files (4 games + 2 templates), found %d", total)
+	}
+}

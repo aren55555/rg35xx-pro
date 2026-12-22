@@ -1,0 +1,21 @@
+id = "hello-native"
+title = "Hello Native"
+version = "0.1.0"
+version_code = 1
+summary = "Minimal native-arm64 SDL2 starter cartridge for GAYMBOIII."
+author = "Your Name"
+category = "arcade"
+tags = ["starter", "native", "sdl2"]
+runtime = "native-arm64"
+min_os_api = 1
+entrypoint = "bin/game"
+cover = "cover.png"
+sort_weight = 0
+
+[policy_defaults]
+exempt_from_daily_limit = false
+earn_bonus_ratio_pct = 0
+daily_limit_minutes = 0
+
+[build]
+assets = []
