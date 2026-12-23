@@ -106,8 +106,7 @@ rg35xx-pro/
     ├── decisions.md          # Architecture, runtime spike, and V1 scope decisions
     ├── sd-card-workflow.md   # macOS reader findings, OEM vs. Kingston cards, safety rules
     ├── device-facts.md       # Real RG35XX Pro + muOS environment facts (captured in Phase 1)
-    ├── oem-card-snapshot/    # Read-only metadata & diskutil plist fixtures of stock TF1 card
-    └── receipts/             # Purchase receipts
+    └── oem-card-snapshot/    # Read-only metadata & diskutil plist fixtures of stock TF1 card
 ```
 
 ### 5. Safety Guardrails (Enforced in Code + Tests)

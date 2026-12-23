@@ -8,5 +8,9 @@ elm-stuff/
 *.img.xz
 coverage.out
 
+# Private keys and personal receipts (never commit)
+docs/receipts/
+*.ed25519
+
 # macOS metadata
 .DS_Store

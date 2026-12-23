@@ -82,11 +82,11 @@ just deploy-overlay                # Deploy Stage 5 offline lockdown + direct-bo
 - **Storage:** Dual microSD slots (`TF1` OS, `TF2` optional), no internal eMMC
 - **I/O:** Mini-HDMI (720p TV output), Wi-Fi & Bluetooth 4.2 (disabled in V1), USB-C (5V charging; optional muOS ADB gadget mode for dev cards)
 
-| Item | Variant / Model | Qty | Ordered | Status | Subtotal | Receipt | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Anbernic RG35XX Pro | Transparent Teal (w/ stock 64GB card in TF1) | 1 | 2026-12-03 | Delivered (2026-12-06) | $74.97 | [Receipt](docs/receipts/2026-12-03-rg35xx-pro-teal.pdf) | Gift unit (`KC#2`); stock TF1 card untouched |
-| Anbernic RG35XX Pro | Black (w/ stock 64GB card in TF1) | 1 | 2026-12-06 | Delivered (2026-12-11) | $74.97 | [Receipt](docs/receipts/2026-12-06-rg35xx-pro-black.pdf) | Dev unit (`KC#1`, dotted); stock TF1 card untouched |
-| Kingston 64GB Canvas Select Plus microSDXC | `SDCS2/64GB` (A1, Class 10, UHS-I) | 2 | 2026-12-06 | Delivered (2026-12-11) | $53.98 | [Receipt](docs/receipts/2026-12-06-kingston-64gb-microsd-x2.pdf) | `KC#1` (dev) & `KC#2` (gift) |
+| Item | Variant / Model | Qty | Ordered | Status | Subtotal | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Anbernic RG35XX Pro | Transparent Teal (w/ stock 64GB card in TF1) | 1 | 2026-12-03 | Delivered (2026-12-06) | $74.97 | Gift unit (`KC#2`); stock TF1 card untouched |
+| Anbernic RG35XX Pro | Black (w/ stock 64GB card in TF1) | 1 | 2026-12-06 | Delivered (2026-12-11) | $74.97 | Dev unit (`KC#1`, dotted); stock TF1 card untouched |
+| Kingston 64GB Canvas Select Plus microSDXC | `SDCS2/64GB` (A1, Class 10, UHS-I) | 2 | 2026-12-06 | Delivered (2026-12-11) | $53.98 | `KC#1` (dev) & `KC#2` (gift) |
 
 *Total: $203.92 before tax ($222.78 with tax). Card reader on macOS: **SanDisk MobileMate Micro** (USB 2.0 via USB-C-to-USB-A adapter).*
 
