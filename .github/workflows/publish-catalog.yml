@@ -92,7 +92,7 @@ jobs:
       - name: Build Solid 2.0 web storefront
         run: |
           mise exec -- go run ./cmd/artwork --export-web-tokens=web/src/ui/themes.generated.ts
-          cp internal/artwork/fonts/Silkscreen-Regular.ttf web/src/ui/fonts/Silkscreen-Regular.ttf
+          cp internal/artwork/fonts/Silkscreen-Regular.woff2 web/src/ui/fonts/Silkscreen-Regular.woff2
           cd web && mise exec -- npm ci && mise exec -- npm run build:storefront
 
       - name: Generate signed RSS 2.0 game feed for GitHub Pages

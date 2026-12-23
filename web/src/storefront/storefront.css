@@ -75,10 +75,48 @@
 
 /* Footer hint bar (mirrors library bottom bar) */
 .gb-footer-bar {
-  margin-top: 16px;
+  margin-top: 18px;
   padding-top: 12px;
   border-top: 1px solid var(--card-ridge);
   text-align: center;
   font-size: 0.68rem;
   color: var(--muted);
+}
+
+/* Tucked-away low-profile disclosure for technical RSS & publisher metadata */
+.gb-tech-drawer {
+  margin-top: 8px;
+}
+
+.gb-tech-drawer > summary {
+  display: inline-block;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.72rem;
+  color: var(--muted);
+  opacity: 0.62;
+  padding: 4px 8px;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+
+.gb-tech-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gb-tech-drawer > summary:hover,
+.gb-tech-drawer[open] > summary {
+  opacity: 1;
+  color: var(--text-sec);
+}
+
+.gb-tech-body {
+  margin-top: 10px;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--card-border);
+  border-radius: 3px;
+  background: var(--dock);
 }

@@ -117,31 +117,14 @@ function StorefrontApp() {
             </OSPanel>
           }
         >
-          <OSPanel title={feed().title} badge="VERIFIED">
-            <p class="gb-help">
-              Every game below is signed for GAYMBOIII. Download a game to your phone, or open{" "}
-              <strong>Console Setup</strong> on your console to add games directly.
-            </p>
-            <div class="gb-row">
-              <button
-                type="button"
-                class="gb-btn primary"
-                onClick={() => copyText(absoluteFeedUrl(), "RSS feed link")}
-              >
-                <TbOutlineCopy size={17} />
-                <span>Copy RSS Feed Link</span>
-              </button>
-              <a class="gb-btn" href="feed.xml">
-                <TbOutlineRss size={17} />
-                <span>RSS Feed (XML)</span>
-              </a>
-            </div>
-          </OSPanel>
-
           <OSPanel
-            title="Available Games"
+            title={feed().title}
             badge={`${feed().items.length} ${feed().items.length === 1 ? "GAME" : "GAMES"}`}
           >
+            <p class="gb-help">
+              Download any cartridge to your phone, or open <strong>Console Setup</strong> on your
+              GAYMBOIII to add games directly.
+            </p>
             <Show when={categories().length > 2}>
               <div class="gb-filter-row" role="tablist" aria-label="Filter by category">
                 <For each={categories()}>
@@ -185,10 +168,25 @@ function StorefrontApp() {
             </div>
           </OSPanel>
 
-          <details class="gb-advanced">
-            <summary class="gb-pixel">Publisher &amp; RSS Details</summary>
-            <div class="gb-adv-body">
-              <div class="gb-adv-section">
+          <footer class="gb-footer-bar">
+            <div class="gb-pixel">GAYMBOIII · GAME LIBRARY</div>
+            <details class="gb-tech-drawer">
+              <summary>Feed &amp; publisher details</summary>
+              <div class="gb-tech-body">
+                <div class="gb-row" style={{ "margin-bottom": "12px" }}>
+                  <button
+                    type="button"
+                    class="gb-btn sm"
+                    onClick={() => copyText(absoluteFeedUrl(), "RSS feed link")}
+                  >
+                    <TbOutlineCopy size={15} />
+                    <span>Copy RSS Feed Link</span>
+                  </button>
+                  <a class="gb-btn sm" href="feed.xml">
+                    <TbOutlineRss size={15} />
+                    <span>RSS Feed (XML)</span>
+                  </a>
+                </div>
                 <div class="gb-field">
                   <label>Publisher ID</label>
                   <div class="gb-code-box gb-mono">{feed().publisherId || "unknown"}</div>
@@ -211,12 +209,8 @@ function StorefrontApp() {
                   <div class="gb-code-box gb-mono">{absoluteFeedUrl()}</div>
                 </div>
               </div>
-            </div>
-          </details>
-
-          <div class="gb-footer-bar gb-pixel">
-            GAYMBOIII · SIGNED RSS 2.0 CARTRIDGE FEED
-          </div>
+            </details>
+          </footer>
         </Loading>
       </Errored>
     </ConsoleShell>
