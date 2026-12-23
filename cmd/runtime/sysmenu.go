@@ -244,10 +244,7 @@ func (m *sysMenu) visibleItems() []sysMenuItem {
 	if m.inLibrary {
 		return []sysMenuItem{menuResume, menuColor, menuVolume, menuBrightness, menuParentConnect, menuSleep, menuPowerOff}
 	}
-	if m.hasLibrary {
-		return []sysMenuItem{menuResume, menuRestart, menuLibrary, menuVolume, menuBrightness, menuParentConnect, menuSleep, menuPowerOff}
-	}
-	return []sysMenuItem{menuResume, menuRestart, menuVolume, menuBrightness, menuSleep, menuPowerOff}
+	return []sysMenuItem{menuVolume, menuBrightness, menuRestart, menuLibrary}
 }
 
 func (m *sysMenu) Open() bool {
@@ -465,7 +462,12 @@ func (m *sysMenu) syncPrevButtons(in sdl.InputState) {
 
 func (m *sysMenu) openWithBackdrop(framePix []byte) {
 	m.open = true
-	m.selected = menuResume
+	items := m.visibleItems()
+	if len(items) > 0 {
+		m.selected = items[0]
+	} else {
+		m.selected = menuResume
+	}
 	m.confirming = 0
 	if len(framePix) > 0 {
 		if len(m.rawBackdrop) != len(framePix) {
@@ -686,7 +688,7 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		case menuRestart:
 			rows = append(rows, menuRow{menuRestart, "RESTART GAME", false, 0, ""})
 		case menuLibrary:
-			rows = append(rows, menuRow{menuLibrary, "BACK TO LIBRARY", false, 0, ""})
+			rows = append(rows, menuRow{menuLibrary, "QUIT GAME", false, 0, ""})
 		case menuColor:
 			rows = append(rows, menuRow{menuColor, "COLOR", false, 0, pal.Label})
 		case menuVolume:
@@ -742,7 +744,7 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		textCol := pal.TextSecondary
 		if selected {
 			textCol = pal.TextPrimary
-		} else if r.item == menuPowerOff {
+		} else if r.item == menuPowerOff || r.item == menuLibrary {
 			textCol = fb.RGB(238, 152, 174)
 		}
 
@@ -770,10 +772,10 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	}
 	if m.confirming != 0 {
 		c.FillRect(px+1, footerY, panelW-2, 17, pal.ConfirmBg)
-		prompt := "RESTART? [A] YES  [B] NO"
+		prompt := "RESTART GAME? [A] YES  [B] NO"
 		switch m.confirming {
 		case menuLibrary:
-			prompt = "BACK TO LIBRARY? [A] YES  [B] NO"
+			prompt = "QUIT GAME? [A] YES  [B] NO"
 		case menuPowerOff:
 			prompt = "POWER OFF? [A] YES  [B] NO"
 		}
