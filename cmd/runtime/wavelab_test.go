@@ -167,29 +167,30 @@ func TestWaveLabElmGameEndToEndAudioAndCharts(t *testing.T) {
 		t.Fatal("expected exact silence after muting Wave Lab")
 	}
 
-	// 5. Verify Game Library discovers all 4 playable games + 1 trailing COMING SOON slot.
+	// 5. Verify Game Library discovers Wave Lab among playable games + 1 trailing COMING SOON slot.
 	gamesDir := filepath.Join("..", "..", ".build", "games")
 	entries := discoverLibraryEntries(gamesDir)
-	if len(entries) != 5 {
-		t.Fatalf("expected 4 playable games + 1 trailing COMING SOON (5 total), got %d: %+v", len(entries), entries)
+	if len(entries) < 5 {
+		t.Fatalf("expected >= 4 playable games + 1 trailing COMING SOON (>= 5 total), got %d: %+v", len(entries), entries)
 	}
-	foundWave := false
-	for i := range 4 {
+	playableCount := len(entries) - 1
+	waveIdx := -1
+	for i := range playableCount {
 		if entries[i].ComingSoon {
 			t.Fatalf("slot %d unexpectedly ComingSoon: %+v", i, entries[i])
 		}
 		if entries[i].ID == "wave-lab" {
-			foundWave = true
+			waveIdx = i
 		}
 	}
-	if !foundWave || !entries[4].ComingSoon {
-		t.Fatalf("expected wave-lab in first 4 entries and trailing COMING SOON at index 4: %+v", entries)
+	if waveIdx < 0 || !entries[playableCount].ComingSoon {
+		t.Fatalf("expected wave-lab in playable entries and trailing COMING SOON at index %d: %+v", playableCount, entries)
 	}
 
 	if previewDir != "" {
 		lib := newLibraryUI(entries)
-		lib.selected = 3     // highlight Wave Lab cartridge!
-		lib.scrollOffset = 2 // show Times Table, Wave Lab (selected), and trailing COMING SOON!
+		lib.selected = waveIdx
+		lib.scrollOffset = max(0, waveIdx-1)
 		hwHost := &fakeHWHost{hw: simproto.HardwareState{BatteryPct: 92, Brightness: 204, VolumePct: 60}}
 		volHUD := newVolumeHUD(hwHost)
 		defer volHUD.Close()

@@ -30,3 +30,11 @@ path = "games/wave-lab"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "hodl-clicker"
+title = "HODL Clicker"
+path = "games/hodl-clicker"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true
