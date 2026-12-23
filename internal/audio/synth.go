@@ -590,6 +590,9 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 			if pb.pos < len(pb.pcm) {
 				mix += float64(pb.pcm[pb.pos]) * pb.gain
 				pb.pos++
+				if pb.loop && pb.pos >= len(pb.pcm) {
+					pb.pos = 0
+				}
 			}
 		}
 		if labActive {

@@ -54,3 +54,11 @@ path = "games/solar-system"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "more-cowbell"
+title = "More Cowbell"
+path = "games/more-cowbell"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true

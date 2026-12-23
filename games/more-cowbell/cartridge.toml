@@ -1,0 +1,19 @@
+id = "more-cowbell"
+title = "More Cowbell"
+version = "1.0.0"
+version_code = 1
+summary = "Spin the vinyl to a quantized 8-bit '(Don't Fear) The Reaper' groove and press any button for MORE COWBELL!"
+author = "GAYMBOIII"
+category = "creative"
+esrb_rating = "E"
+tags = ["music", "rhythm", "creative", "cowbell"]
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = true
+earn_bonus_ratio_pct = 25
+
+[build]
+assets = ["assets/*.wav"]

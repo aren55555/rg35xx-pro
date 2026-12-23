@@ -107,3 +107,37 @@ func TestDecodeMuLawSymmetry(t *testing.T) {
 		t.Fatalf("unexpected mu-law extremes: pos=%d neg=%d", pos, neg)
 	}
 }
+
+func TestSynthLoopingWAVSampleWrapsSeamlessly(t *testing.T) {
+	tmp := t.TempDir()
+	const sr = 16000
+	samples := make([]int16, sr/10) // 100ms steady 440Hz sine loop
+	for i := range samples {
+		samples[i] = int16(20000 * math.Sin(2*math.Pi*440*float64(i)/sr))
+	}
+	writeTestPCM16WAV(t, filepath.Join(tmp, "assets", "loop.wav"), sr, samples)
+
+	s := New(44100)
+	s.SetAssetDir(tmp)
+	if err := s.RegisterSample("bg", SampleDef{Path: "assets/loop.wav", Loop: true, Exclusive: true}); err != nil {
+		t.Fatalf("RegisterSample: %v", err)
+	}
+	s.Play("bg")
+	// Render 350ms (3.5x the 100ms loop length) and verify audio is still strong on the final 50ms!
+	for range 6 {
+		_ = s.RenderFrame(2205)
+	}
+	tail := s.RenderFrame(2205)
+	peak := int16(0)
+	for _, v := range tail {
+		if v < 0 {
+			v = -v
+		}
+		if v > peak {
+			peak = v
+		}
+	}
+	if peak < 2500 {
+		t.Fatalf("expected looping WAV sample to stay active past 3x loop length, got peak %d", peak)
+	}
+}

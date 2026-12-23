@@ -18,12 +18,14 @@ type SampleDef struct {
 	EndMs     float64 `json:"end_ms,omitempty"`    // optional slice end in milliseconds (0 = end of file)
 	Gain      float64 `json:"gain,omitempty"`      // linear gain (default 0.95, clamped 0..1.5)
 	Exclusive bool    `json:"exclusive,omitempty"` // true = stop any currently playing exclusive sample before starting
+	Loop      bool    `json:"loop,omitempty"`      // true = seamlessly wrap playback when reaching end of slice
 }
 
 type loadedSample struct {
 	pcm       []float32 // mono samples resampled to Synth.sampleRate
 	gain      float64
 	exclusive bool
+	loop      bool
 }
 
 type samplePlayback struct {
@@ -31,6 +33,7 @@ type samplePlayback struct {
 	pos       int
 	gain      float64
 	exclusive bool
+	loop      bool
 }
 
 // SetAssetDir configures the cartridge root directory used to resolve relative
@@ -90,6 +93,7 @@ func (s *Synth) RegisterSample(name string, def SampleDef) error {
 		pcm:       filePCM[startIdx:endIdx],
 		gain:      gain,
 		exclusive: def.Exclusive,
+		loop:      def.Loop,
 	}
 	return nil
 }
@@ -115,15 +119,20 @@ func (s *Synth) playSample(ls loadedSample) {
 		pos:       0,
 		gain:      ls.gain,
 		exclusive: ls.exclusive,
+		loop:      ls.loop,
 	})
 }
 
 func (s *Synth) advanceSamplesMuted(numSamples int) {
 	dst := s.activeSamples[:0]
 	for i := range s.activeSamples {
-		s.activeSamples[i].pos += numSamples
-		if s.activeSamples[i].pos < len(s.activeSamples[i].pcm) {
-			dst = append(dst, s.activeSamples[i])
+		pb := &s.activeSamples[i]
+		pb.pos += numSamples
+		if pb.loop && len(pb.pcm) > 0 {
+			pb.pos %= len(pb.pcm)
+			dst = append(dst, *pb)
+		} else if pb.pos < len(pb.pcm) {
+			dst = append(dst, *pb)
 		}
 	}
 	s.activeSamples = dst
@@ -132,7 +141,7 @@ func (s *Synth) advanceSamplesMuted(numSamples int) {
 func (s *Synth) pruneSamples() {
 	dst := s.activeSamples[:0]
 	for i := range s.activeSamples {
-		if s.activeSamples[i].pos < len(s.activeSamples[i].pcm) {
+		if s.activeSamples[i].loop || s.activeSamples[i].pos < len(s.activeSamples[i].pcm) {
 			dst = append(dst, s.activeSamples[i])
 		}
 	}
