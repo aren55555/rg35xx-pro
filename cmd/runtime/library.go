@@ -31,6 +31,7 @@ type libraryEntry struct {
 	ID             string
 	Title          string
 	Version        string
+	ESRBRating     string
 	Runtime        settingspb.CartridgeRuntime
 	CartridgeDir   string
 	BundlePath     string
@@ -63,6 +64,7 @@ func discoverCartridgeEntries(cartStore *cartridge.Store, ds *settingspb.DeviceS
 					ID:             m.Id,
 					Title:          m.Title,
 					Version:        m.Version,
+					ESRBRating:     cartridge.ESRBRatingString(m.EsrbRating),
 					Runtime:        m.Runtime,
 					CartridgeDir:   inst.Dir,
 					BundlePath:     inst.EntrypointPath,
@@ -146,6 +148,7 @@ func scanCartridgeSubdirs(dir string) []libraryEntry {
 			ID:             m.Id,
 			Title:          m.Title,
 			Version:        m.Version,
+			ESRBRating:     cartridge.ESRBRatingString(m.EsrbRating),
 			Runtime:        m.Runtime,
 			CartridgeDir:   subDir,
 			BundlePath:     bundlePath,
@@ -494,6 +497,16 @@ func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 		} else {
 			titleUp := strings.ToUpper(sel.Title)
 			c.DrawText(dockX+12, dockY+11, titleUp, pal.TextPrimary, 1)
+			if sel.ESRBRating != "" {
+				tag := "ESRB " + sel.ESRBRating
+				tx := dockX + 12 + len(titleUp)*6 + 8
+				tw := len(tag)*6 + 6
+				if tx+tw < dockX+dockW-90 {
+					c.FillRect(tx, dockY+8, tw, 13, pal.PillBg)
+					c.DrawRect(tx, dockY+8, tw, 13, pal.PillBorder)
+					c.DrawText(tx+3, dockY+11, tag, pal.PillText, 1)
+				}
+			}
 
 			// Glowing [A] PLAY CTA button pill.
 			const pillW, pillH = 74, 18

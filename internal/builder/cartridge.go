@@ -210,6 +210,7 @@ func loadGameCartridgeSpec(g config.GameSpec, srcDir, overrideDir string) (cartr
 		Title:       g.Title,
 		Version:     "0.1.0",
 		VersionCode: 1,
+		ESRBRating:  "RP",
 		Runtime:     g.Runtime,
 		MinOSAPI:    cartridge.CurrentOSAPI,
 		Entrypoint:  g.Entrypoint,

@@ -129,6 +129,65 @@ func (CartridgeCategory) EnumDescriptor() ([]byte, []int) {
 	return file_gaymboiii_v1_cartridge_proto_rawDescGZIP(), []int{1}
 }
 
+// AgeRating declares the required ESRB age rating for every cartridge.
+type AgeRating int32
+
+const (
+	AgeRating_AGE_RATING_UNSPECIFIED AgeRating = 0
+	AgeRating_AGE_RATING_E           AgeRating = 1 // ESRB E (Everyone)
+	AgeRating_AGE_RATING_E10         AgeRating = 2 // ESRB E10+ (Everyone 10+)
+	AgeRating_AGE_RATING_T           AgeRating = 3 // ESRB T (Teen)
+	AgeRating_AGE_RATING_M           AgeRating = 4 // ESRB M (Mature 17+)
+	AgeRating_AGE_RATING_RP          AgeRating = 5 // ESRB RP (Rating Pending)
+)
+
+// Enum value maps for AgeRating.
+var (
+	AgeRating_name = map[int32]string{
+		0: "AGE_RATING_UNSPECIFIED",
+		1: "AGE_RATING_E",
+		2: "AGE_RATING_E10",
+		3: "AGE_RATING_T",
+		4: "AGE_RATING_M",
+		5: "AGE_RATING_RP",
+	}
+	AgeRating_value = map[string]int32{
+		"AGE_RATING_UNSPECIFIED": 0,
+		"AGE_RATING_E":           1,
+		"AGE_RATING_E10":         2,
+		"AGE_RATING_T":           3,
+		"AGE_RATING_M":           4,
+		"AGE_RATING_RP":          5,
+	}
+)
+
+func (x AgeRating) Enum() *AgeRating {
+	p := new(AgeRating)
+	*p = x
+	return p
+}
+
+func (x AgeRating) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AgeRating) Descriptor() protoreflect.EnumDescriptor {
+	return file_gaymboiii_v1_cartridge_proto_enumTypes[2].Descriptor()
+}
+
+func (AgeRating) Type() protoreflect.EnumType {
+	return &file_gaymboiii_v1_cartridge_proto_enumTypes[2]
+}
+
+func (x AgeRating) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AgeRating.Descriptor instead.
+func (AgeRating) EnumDescriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_cartridge_proto_rawDescGZIP(), []int{2}
+}
+
 // CartridgeFile records the verified digest and metadata of a single payload file
 // inside a .gbcart.tar.gz archive.
 type CartridgeFile struct {
@@ -301,9 +360,12 @@ type CartridgeManifest struct {
 	// Suggested default parental policy applied on first install.
 	PolicyDefaults *TitlePolicyDefaults `protobuf:"bytes,20,opt,name=policy_defaults,json=policyDefaults,proto3" json:"policy_defaults,omitempty"`
 	// Exhaustive, path-sorted inventory of every payload file in the cartridge.
-	Files         []*CartridgeFile `protobuf:"bytes,21,rep,name=files,proto3" json:"files,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Files []*CartridgeFile `protobuf:"bytes,21,rep,name=files,proto3" json:"files,omitempty"`
+	// Required ESRB age rating (E, E10+, T, M, or RP) and optional content descriptors.
+	EsrbRating         AgeRating `protobuf:"varint,22,opt,name=esrb_rating,json=esrbRating,proto3,enum=gaymboiii.v1.AgeRating" json:"esrb_rating,omitempty"`
+	ContentDescriptors []string  `protobuf:"bytes,23,rep,name=content_descriptors,json=contentDescriptors,proto3" json:"content_descriptors,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CartridgeManifest) Reset() {
@@ -479,6 +541,20 @@ func (x *CartridgeManifest) GetPolicyDefaults() *TitlePolicyDefaults {
 func (x *CartridgeManifest) GetFiles() []*CartridgeFile {
 	if x != nil {
 		return x.Files
+	}
+	return nil
+}
+
+func (x *CartridgeManifest) GetEsrbRating() AgeRating {
+	if x != nil {
+		return x.EsrbRating
+	}
+	return AgeRating_AGE_RATING_UNSPECIFIED
+}
+
+func (x *CartridgeManifest) GetContentDescriptors() []string {
+	if x != nil {
+		return x.ContentDescriptors
 	}
 	return nil
 }
@@ -665,7 +741,7 @@ const file_gaymboiii_v1_cartridge_proto_rawDesc = "" +
 	"\x13TitlePolicyDefaults\x125\n" +
 	"\x17exempt_from_daily_limit\x18\x01 \x01(\bR\x14exemptFromDailyLimit\x12/\n" +
 	"\x14earn_bonus_ratio_pct\x18\x02 \x01(\rR\x11earnBonusRatioPct\x12.\n" +
-	"\x13daily_limit_minutes\x18\x03 \x01(\rR\x11dailyLimitMinutes\"\x9d\x06\n" +
+	"\x13daily_limit_minutes\x18\x03 \x01(\rR\x11dailyLimitMinutes\"\x88\a\n" +
 	"\x11CartridgeManifest\x12%\n" +
 	"\x0eformat_version\x18\x01 \x01(\rR\rformatVersion\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
@@ -694,7 +770,10 @@ const file_gaymboiii_v1_cartridge_proto_rawDesc = "" +
 	"\fpublisher_id\x18\x12 \x01(\tR\vpublisherId\x120\n" +
 	"\x14publisher_pubkey_hex\x18\x13 \x01(\tR\x12publisherPubkeyHex\x12J\n" +
 	"\x0fpolicy_defaults\x18\x14 \x01(\v2!.gaymboiii.v1.TitlePolicyDefaultsR\x0epolicyDefaults\x121\n" +
-	"\x05files\x18\x15 \x03(\v2\x1b.gaymboiii.v1.CartridgeFileR\x05files\"\x9e\x02\n" +
+	"\x05files\x18\x15 \x03(\v2\x1b.gaymboiii.v1.CartridgeFileR\x05files\x128\n" +
+	"\vesrb_rating\x18\x16 \x01(\x0e2\x17.gaymboiii.v1.AgeRatingR\n" +
+	"esrbRating\x12/\n" +
+	"\x13content_descriptors\x18\x17 \x03(\tR\x12contentDescriptors\"\x9e\x02\n" +
 	"\x10CartridgeCatalog\x12%\n" +
 	"\x0eformat_version\x18\x01 \x01(\rR\rformatVersion\x12!\n" +
 	"\fpublisher_id\x18\x02 \x01(\tR\vpublisherId\x12%\n" +
@@ -717,7 +796,14 @@ const file_gaymboiii_v1_cartridge_proto_rawDesc = "" +
 	"\x19CARTRIDGE_CATEGORY_ARCADE\x10\x01\x12\"\n" +
 	"\x1eCARTRIDGE_CATEGORY_EDUCATIONAL\x10\x02\x12\x1d\n" +
 	"\x19CARTRIDGE_CATEGORY_PUZZLE\x10\x03\x12\x1f\n" +
-	"\x1bCARTRIDGE_CATEGORY_CREATIVE\x10\x04B@Z>github.com/aren55555/rg35xx-pro/internal/settingspb;settingspbb\x06proto3"
+	"\x1bCARTRIDGE_CATEGORY_CREATIVE\x10\x04*\x84\x01\n" +
+	"\tAgeRating\x12\x1a\n" +
+	"\x16AGE_RATING_UNSPECIFIED\x10\x00\x12\x10\n" +
+	"\fAGE_RATING_E\x10\x01\x12\x12\n" +
+	"\x0eAGE_RATING_E10\x10\x02\x12\x10\n" +
+	"\fAGE_RATING_T\x10\x03\x12\x10\n" +
+	"\fAGE_RATING_M\x10\x04\x12\x11\n" +
+	"\rAGE_RATING_RP\x10\x05B@Z>github.com/aren55555/rg35xx-pro/internal/settingspb;settingspbb\x06proto3"
 
 var (
 	file_gaymboiii_v1_cartridge_proto_rawDescOnce sync.Once
@@ -731,29 +817,31 @@ func file_gaymboiii_v1_cartridge_proto_rawDescGZIP() []byte {
 	return file_gaymboiii_v1_cartridge_proto_rawDescData
 }
 
-var file_gaymboiii_v1_cartridge_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_gaymboiii_v1_cartridge_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_gaymboiii_v1_cartridge_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_gaymboiii_v1_cartridge_proto_goTypes = []any{
 	(CartridgeRuntime)(0),       // 0: gaymboiii.v1.CartridgeRuntime
 	(CartridgeCategory)(0),      // 1: gaymboiii.v1.CartridgeCategory
-	(*CartridgeFile)(nil),       // 2: gaymboiii.v1.CartridgeFile
-	(*TitlePolicyDefaults)(nil), // 3: gaymboiii.v1.TitlePolicyDefaults
-	(*CartridgeManifest)(nil),   // 4: gaymboiii.v1.CartridgeManifest
-	(*CartridgeCatalog)(nil),    // 5: gaymboiii.v1.CartridgeCatalog
-	(*CatalogEntry)(nil),        // 6: gaymboiii.v1.CatalogEntry
+	(AgeRating)(0),              // 2: gaymboiii.v1.AgeRating
+	(*CartridgeFile)(nil),       // 3: gaymboiii.v1.CartridgeFile
+	(*TitlePolicyDefaults)(nil), // 4: gaymboiii.v1.TitlePolicyDefaults
+	(*CartridgeManifest)(nil),   // 5: gaymboiii.v1.CartridgeManifest
+	(*CartridgeCatalog)(nil),    // 6: gaymboiii.v1.CartridgeCatalog
+	(*CatalogEntry)(nil),        // 7: gaymboiii.v1.CatalogEntry
 }
 var file_gaymboiii_v1_cartridge_proto_depIdxs = []int32{
 	1, // 0: gaymboiii.v1.CartridgeManifest.category:type_name -> gaymboiii.v1.CartridgeCategory
 	0, // 1: gaymboiii.v1.CartridgeManifest.runtime:type_name -> gaymboiii.v1.CartridgeRuntime
-	3, // 2: gaymboiii.v1.CartridgeManifest.policy_defaults:type_name -> gaymboiii.v1.TitlePolicyDefaults
-	2, // 3: gaymboiii.v1.CartridgeManifest.files:type_name -> gaymboiii.v1.CartridgeFile
-	6, // 4: gaymboiii.v1.CartridgeCatalog.entries:type_name -> gaymboiii.v1.CatalogEntry
-	4, // 5: gaymboiii.v1.CatalogEntry.manifest:type_name -> gaymboiii.v1.CartridgeManifest
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	4, // 2: gaymboiii.v1.CartridgeManifest.policy_defaults:type_name -> gaymboiii.v1.TitlePolicyDefaults
+	3, // 3: gaymboiii.v1.CartridgeManifest.files:type_name -> gaymboiii.v1.CartridgeFile
+	2, // 4: gaymboiii.v1.CartridgeManifest.esrb_rating:type_name -> gaymboiii.v1.AgeRating
+	7, // 5: gaymboiii.v1.CartridgeCatalog.entries:type_name -> gaymboiii.v1.CatalogEntry
+	5, // 6: gaymboiii.v1.CatalogEntry.manifest:type_name -> gaymboiii.v1.CartridgeManifest
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_gaymboiii_v1_cartridge_proto_init() }
@@ -766,7 +854,7 @@ func file_gaymboiii_v1_cartridge_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gaymboiii_v1_cartridge_proto_rawDesc), len(file_gaymboiii_v1_cartridge_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,

@@ -195,6 +195,7 @@ func renderCatalogHTML(cat *settingspb.CartridgeCatalog) string {
   .meta { flex:1 1 auto; min-width:0; }
   .title { font-weight:800; font-size:1rem; }
   .badge { display:inline-block; font-size:0.7rem; font-weight:700; text-transform:uppercase; padding:2px 7px; border-radius:999px; background:rgba(168,110,255,0.18); border:1px solid rgba(168,110,255,0.45); color:#d0b2ff; margin-left:6px; vertical-align:middle; }
+  .esrb { display:inline-block; font-size:0.7rem; font-weight:900; padding:2px 6px; border-radius:4px; background:#f3ecff; color:#0c061a; border:1px solid #d0b2ff; margin-left:6px; vertical-align:middle; letter-spacing:0.03em; }
   .desc { color:var(--mut); font-size:0.82rem; margin:4px 0 8px; }
   .dl { display:inline-block; padding:8px 12px; border-radius:9px; background:linear-gradient(135deg,#7c3aed,#a855f7); color:#fff; text-decoration:none; font-weight:700; font-size:0.82rem; }
   .pub { margin-top:16px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(168,110,255,0.22); border-radius:10px; font-size:0.75rem; color:var(--mut); word-break:break-all; }
@@ -208,10 +209,17 @@ func renderCatalogHTML(cat *settingspb.CartridgeCatalog) string {
 	for _, e := range cat.Entries {
 		m := e.Manifest
 		kb := (e.ArchiveSizeBytes + 1023) / 1024
+		desc := m.Summary
+		if len(m.ContentDescriptors) > 0 {
+			if desc != "" {
+				desc += " · "
+			}
+			desc += strings.Join(m.ContentDescriptors, ", ")
+		}
 		_, _ = fmt.Fprintf(&b, `  <div class="card">
     <img class="cover" src="%s" alt="%s">
     <div class="meta">
-      <div class="title">%s <span class="badge">%s</span></div>
+      <div class="title">%s <span class="esrb" title="ESRB Rating">ESRB %s</span> <span class="badge">%s</span></div>
       <div class="desc">%s</div>
       <a class="dl" href="%s" download>Download v%s (%d KB)</a>
     </div>
@@ -220,8 +228,9 @@ func renderCatalogHTML(cat *settingspb.CartridgeCatalog) string {
 			html.EscapeString(e.CoverUrl),
 			html.EscapeString(m.Title),
 			html.EscapeString(m.Title),
+			html.EscapeString(ESRBRatingString(m.EsrbRating)),
 			html.EscapeString(CategoryString(m.Category)),
-			html.EscapeString(m.Summary),
+			html.EscapeString(desc),
 			html.EscapeString(e.DownloadUrl),
 			html.EscapeString(m.Version),
 			kb,

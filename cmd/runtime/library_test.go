@@ -130,6 +130,7 @@ func TestDiscoverCartridgeEntriesPolicyFilteringAndHotReload(t *testing.T) {
 				Title:          title,
 				Version:        "1.0.0",
 				VersionCode:    1,
+				ESRBRating:     "E",
 				Runtime:        "elm-canvas-v1",
 				Entrypoint:     "elm.js",
 				Cover:          "cover.png",

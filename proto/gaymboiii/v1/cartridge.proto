@@ -22,6 +22,16 @@ enum CartridgeCategory {
   CARTRIDGE_CATEGORY_CREATIVE = 4;
 }
 
+// AgeRating declares the required ESRB age rating for every cartridge.
+enum AgeRating {
+  AGE_RATING_UNSPECIFIED = 0;
+  AGE_RATING_E = 1; // ESRB E (Everyone)
+  AGE_RATING_E10 = 2; // ESRB E10+ (Everyone 10+)
+  AGE_RATING_T = 3; // ESRB T (Teen)
+  AGE_RATING_M = 4; // ESRB M (Mature 17+)
+  AGE_RATING_RP = 5; // ESRB RP (Rating Pending)
+}
+
 // CartridgeFile records the verified digest and metadata of a single payload file
 // inside a .gbcart.tar.gz archive.
 message CartridgeFile {
@@ -84,6 +94,10 @@ message CartridgeManifest {
 
   // Exhaustive, path-sorted inventory of every payload file in the cartridge.
   repeated CartridgeFile files = 21;
+
+  // Required ESRB age rating (E, E10+, T, M, or RP) and optional content descriptors.
+  AgeRating esrb_rating = 22;
+  repeated string content_descriptors = 23;
 }
 
 // CartridgeCatalog is a signed static index of downloadable cartridges hosted on

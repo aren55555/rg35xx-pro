@@ -87,6 +87,7 @@ func TestPackInstallUpgradeUninstallAndCatalog(t *testing.T) {
 		Summary:     "Space arithmetic trainer.",
 		Author:      "Test Studio",
 		Category:    "educational",
+		ESRBRating:  "E",
 		Tags:        []string{"math", "space"},
 		Runtime:     "elm-canvas-v1",
 		Entrypoint:  "elm.js",
@@ -232,6 +233,7 @@ func TestSecurityRejections(t *testing.T) {
 		Title:       "Secure Game",
 		Version:     "1.0.0",
 		VersionCode: 1,
+		ESRBRating:  "E10+",
 		Runtime:     "native-arm64",
 		Entrypoint:  "bin/game",
 		Cover:       "cover.png",
@@ -422,5 +424,10 @@ func TestRepoAndTemplateCartridgeSpecsValid(t *testing.T) {
 	}
 	if total < 6 {
 		t.Fatalf("expected at least 6 cartridge.toml files (4 games + 2 templates), found %d", total)
+	}
+	// Missing esrb_rating must fail validation.
+	bad := Spec{ID: "no-rating", Title: "No Rating", Version: "1.0.0", VersionCode: 1, Runtime: "elm-canvas-v1", Entrypoint: "elm.js", Cover: "cover.png"}
+	if err := bad.Validate(); err == nil {
+		t.Fatal("expected error when esrb_rating is omitted")
 	}
 }

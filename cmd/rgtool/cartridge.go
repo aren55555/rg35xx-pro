@@ -137,7 +137,10 @@ func runCartridgeInspect(args []string, stdout, stderr io.Writer) error {
 	_, _ = fmt.Fprintf(stdout, "Cartridge: %s (%s)\n", manifest.Title, manifest.Id)
 	_, _ = fmt.Fprintf(stdout, "  Version:    %s (code=%d, format=%d, min_os_api=%d)\n", manifest.Version, manifest.VersionCode, manifest.FormatVersion, manifest.MinOsApi)
 	_, _ = fmt.Fprintf(stdout, "  Runtime:    %s (entrypoint=%s, cover=%s)\n", cartridge.RuntimeString(manifest.Runtime), manifest.Entrypoint, manifest.CoverPath)
-	_, _ = fmt.Fprintf(stdout, "  Category:   %s  SortWeight: %d\n", cartridge.CategoryString(manifest.Category), manifest.SortWeight)
+	_, _ = fmt.Fprintf(stdout, "  Category:   %s  ESRB: %s  SortWeight: %d\n", cartridge.CategoryString(manifest.Category), cartridge.ESRBRatingString(manifest.EsrbRating), manifest.SortWeight)
+	if len(manifest.ContentDescriptors) > 0 {
+		_, _ = fmt.Fprintf(stdout, "  Content:    %s\n", strings.Join(manifest.ContentDescriptors, ", "))
+	}
 	if manifest.Summary != "" {
 		_, _ = fmt.Fprintf(stdout, "  Summary:    %s\n", manifest.Summary)
 	}

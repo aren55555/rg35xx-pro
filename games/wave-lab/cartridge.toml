@@ -5,6 +5,7 @@ version_code = 1
 summary = "Interactive sound wave interference and chiptune synth lab."
 author = "GAYMBOIII"
 category = "creative"
+esrb_rating = "E"
 tags = ["audio", "science", "waves"]
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"

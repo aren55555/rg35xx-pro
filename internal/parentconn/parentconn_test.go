@@ -337,6 +337,7 @@ func TestCartridgeConnectRPCUploadKeyringAndUninstall(t *testing.T) {
 			VersionCode: 1,
 			Summary:     "Arcade math drills",
 			Category:    "educational",
+			ESRBRating:  "E",
 			Runtime:     "elm-canvas-v1",
 			Entrypoint:  "elm.js",
 			Cover:       "cover.png",

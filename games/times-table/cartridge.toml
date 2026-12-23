@@ -5,6 +5,7 @@ version_code = 1
 summary = "10x10 arcade multiplication mastery."
 author = "GAYMBOIII"
 category = "educational"
+esrb_rating = "E"
 tags = ["math", "multiplication"]
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"

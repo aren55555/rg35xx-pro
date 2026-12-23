@@ -5,6 +5,7 @@ version_code = 1
 summary = "Guess 40 world flags in rapid-fire arcade rounds."
 author = "GAYMBOIII"
 category = "educational"
+esrb_rating = "E"
 tags = ["geography", "flags"]
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"

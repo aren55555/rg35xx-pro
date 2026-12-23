@@ -344,6 +344,7 @@ const portalHTMLTemplate = `<!doctype html>
   .cart-cover { width: 64px; height: 48px; border-radius: 6px; border: 1px solid var(--border); image-rendering: pixelated; background: #090414; flex: 0 0 auto; }
   .cart-info { flex: 1 1 auto; min-width: 0; }
   .cart-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+  .esrb-tag { display: inline-block; font-size: 0.68rem; font-weight: 900; padding: 1px 5px; border-radius: 4px; background: var(--text); color: var(--bg); margin-left: 5px; vertical-align: middle; }
   .pub-row { background: rgba(255,255,255,0.03); border: 1px solid rgba(168,110,255,0.22); border-radius: 10px; padding: 9px; margin-bottom: 8px; font-size: 0.8rem; }
   .pub-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem; color: var(--muted); word-break: break-all; margin: 4px 0; }
   .btn-sm { min-height: 32px; padding: 5px 10px; font-size: 0.76rem; flex: 0 0 auto; }
@@ -630,6 +631,11 @@ function fmtCategory(c) {
   return String(c || "arcade").replace(/^CARTRIDGE_CATEGORY_/, "").toLowerCase();
 }
 
+function fmtESRB(r) {
+  const m = { AGE_RATING_E: "E", AGE_RATING_E10: "E10+", AGE_RATING_T: "T", AGE_RATING_M: "M", AGE_RATING_RP: "RP" };
+  return m[r] || "RP";
+}
+
 function renderTitles(titles) {
   const box = document.getElementById("titlesList");
   if (!titles || titles.length === 0) {
@@ -823,13 +829,14 @@ async function loadCartridges() {
     items.forEach(c => {
       const m = c.manifest || {};
       const kb = Math.ceil((parseInt(c.totalBytes, 10) || 0) / 1024);
+      const desc = Array.isArray(m.contentDescriptors) && m.contentDescriptors.length ? " &middot; " + escHtml(m.contentDescriptors.join(", ")) : "";
       const div = document.createElement("div");
       div.className = "cart-row";
       div.innerHTML =
         '<img class="cart-cover" src="' + escHtml(c.coverUrl) + '" alt="' + escHtml(m.title) + '">' +
         '<div class="cart-info">' +
-          '<div class="title-name">' + escHtml(m.title) + ' <span class="sub">v' + escHtml(m.version) + '</span></div>' +
-          '<div class="cart-meta">' + escHtml(fmtCategory(m.category)) + ' &middot; ' + kb + ' KB &middot; ' + escHtml(m.publisherId) + '</div>' +
+          '<div class="title-name">' + escHtml(m.title) + ' <span class="esrb-tag">ESRB ' + escHtml(fmtESRB(m.esrbRating)) + '</span> <span class="sub">v' + escHtml(m.version) + '</span></div>' +
+          '<div class="cart-meta">' + escHtml(fmtCategory(m.category)) + ' &middot; ' + kb + ' KB &middot; ' + escHtml(m.publisherId) + desc + '</div>' +
         '</div>' +
         '<button class="danger btn-sm" onclick="uninstallCartridge(\'' + escHtml(m.id) + '\', \'' + escHtml(m.title) + '\')">Remove</button>';
       box.appendChild(div);
@@ -894,12 +901,13 @@ async function discoverCartridges() {
         actionHtml = '<button class="primary btn-sm" onclick="installRemote(\'' + escHtml(item.catalogUrl) + '\', \'' + escHtml(m.id) + '\', \'' + escHtml(m.title) + '\')">Update</button>';
       }
       const div = document.createElement("div");
+      const desc = Array.isArray(m.contentDescriptors) && m.contentDescriptors.length ? " &middot; " + escHtml(m.contentDescriptors.join(", ")) : "";
       div.className = "cart-row";
       div.innerHTML =
         '<img class="cart-cover" src="' + escHtml(e.coverUrl) + '" alt="' + escHtml(m.title) + '">' +
         '<div class="cart-info">' +
-          '<div class="title-name">' + escHtml(m.title) + ' <span class="sub">v' + escHtml(m.version) + '</span></div>' +
-          '<div class="cart-meta">' + escHtml(fmtCategory(m.category)) + ' &middot; ' + kb + ' KB &middot; ' + escHtml(item.publisherName || item.publisherId) + '</div>' +
+          '<div class="title-name">' + escHtml(m.title) + ' <span class="esrb-tag">ESRB ' + escHtml(fmtESRB(m.esrbRating)) + '</span> <span class="sub">v' + escHtml(m.version) + '</span></div>' +
+          '<div class="cart-meta">' + escHtml(fmtCategory(m.category)) + ' &middot; ' + kb + ' KB &middot; ' + escHtml(item.publisherName || item.publisherId) + desc + '</div>' +
         '</div>' +
         actionHtml;
       box.appendChild(div);

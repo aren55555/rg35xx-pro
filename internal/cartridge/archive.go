@@ -92,6 +92,10 @@ func Pack(opts PackOptions, outPath string) (*settingspb.CartridgeManifest, Arch
 	if err != nil {
 		return nil, ArchiveDigest{}, err
 	}
+	esrb, err := ParseESRBRating(opts.Spec.ESRBRating)
+	if err != nil {
+		return nil, ArchiveDigest{}, err
+	}
 	entryPath, err := CleanPayloadPath(opts.Spec.Entrypoint)
 	if err != nil {
 		return nil, ArchiveDigest{}, fmt.Errorf("entrypoint: %w", err)
@@ -207,7 +211,9 @@ func Pack(opts PackOptions, outPath string) (*settingspb.CartridgeManifest, Arch
 			EarnBonusRatioPct:    opts.Spec.PolicyDefaults.EarnBonusRatioPct,
 			DailyLimitMinutes:    opts.Spec.PolicyDefaults.DailyLimitMinutes,
 		},
-		Files: pbFiles,
+		Files:              pbFiles,
+		EsrbRating:         esrb,
+		ContentDescriptors: append([]string(nil), opts.Spec.ContentDescriptors...),
 	}
 
 	manifestRaw, err := proto.MarshalOptions{Deterministic: true}.Marshal(manifest)
@@ -349,6 +355,9 @@ func ValidateManifest(m *settingspb.CartridgeManifest) error {
 	if m.Runtime != settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1 &&
 		m.Runtime != settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_NATIVE_ARM64 {
 		return fmt.Errorf("unsupported cartridge runtime %v", m.Runtime)
+	}
+	if m.EsrbRating == settingspb.AgeRating_AGE_RATING_UNSPECIFIED {
+		return errors.New("manifest esrb_rating is required")
 	}
 	entryClean, err := CleanPayloadPath(m.Entrypoint)
 	if err != nil || entryClean != m.Entrypoint {

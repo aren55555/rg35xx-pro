@@ -21,21 +21,23 @@ var (
 
 // Spec mirrors a self-describing cartridge.toml inside a game repository or override directory.
 type Spec struct {
-	ID             string             `toml:"id"`
-	Title          string             `toml:"title"`
-	Version        string             `toml:"version"`
-	VersionCode    uint32             `toml:"version_code"`
-	Summary        string             `toml:"summary"`
-	Author         string             `toml:"author"`
-	Category       string             `toml:"category"`
-	Tags           []string           `toml:"tags"`
-	Runtime        string             `toml:"runtime"`
-	MinOSAPI       uint32             `toml:"min_os_api"`
-	Entrypoint     string             `toml:"entrypoint"`
-	Cover          string             `toml:"cover"`
-	SortWeight     int32              `toml:"sort_weight"`
-	PolicyDefaults PolicyDefaultsSpec `toml:"policy_defaults"`
-	Build          BuildSpec          `toml:"build"`
+	ID                 string             `toml:"id"`
+	Title              string             `toml:"title"`
+	Version            string             `toml:"version"`
+	VersionCode        uint32             `toml:"version_code"`
+	Summary            string             `toml:"summary"`
+	Author             string             `toml:"author"`
+	Category           string             `toml:"category"`
+	ESRBRating         string             `toml:"esrb_rating"`
+	ContentDescriptors []string           `toml:"content_descriptors"`
+	Tags               []string           `toml:"tags"`
+	Runtime            string             `toml:"runtime"`
+	MinOSAPI           uint32             `toml:"min_os_api"`
+	Entrypoint         string             `toml:"entrypoint"`
+	Cover              string             `toml:"cover"`
+	SortWeight         int32              `toml:"sort_weight"`
+	PolicyDefaults     PolicyDefaultsSpec `toml:"policy_defaults"`
+	Build              BuildSpec          `toml:"build"`
 }
 
 // PolicyDefaultsSpec declares optional suggested parental controls applied on first install.
@@ -112,6 +114,9 @@ func (s Spec) Validate() error {
 		if _, err := ParseCategory(s.Category); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	if _, err := ParseESRBRating(s.ESRBRating); err != nil {
+		errs = append(errs, err)
 	}
 	if _, err := CleanPayloadPath(s.Entrypoint); err != nil {
 		errs = append(errs, fmt.Errorf("entrypoint: %w", err))
@@ -192,6 +197,42 @@ func CategoryString(c settingspb.CartridgeCategory) string {
 		return "creative"
 	default:
 		return "arcade"
+	}
+}
+
+// ParseESRBRating maps an ESRB rating string ("E", "E10+", "T", "M", "RP") to AgeRating.
+func ParseESRBRating(s string) (settingspb.AgeRating, error) {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "E", "AGE_RATING_E":
+		return settingspb.AgeRating_AGE_RATING_E, nil
+	case "E10+", "E10", "AGE_RATING_E10":
+		return settingspb.AgeRating_AGE_RATING_E10, nil
+	case "T", "AGE_RATING_T":
+		return settingspb.AgeRating_AGE_RATING_T, nil
+	case "M", "AGE_RATING_M":
+		return settingspb.AgeRating_AGE_RATING_M, nil
+	case "RP", "AGE_RATING_RP":
+		return settingspb.AgeRating_AGE_RATING_RP, nil
+	default:
+		return settingspb.AgeRating_AGE_RATING_UNSPECIFIED, fmt.Errorf("esrb_rating %q is required and must be one of E, E10+, T, M, RP", s)
+	}
+}
+
+// ESRBRatingString returns the canonical short ESRB badge label ("E", "E10+", "T", "M", "RP").
+func ESRBRatingString(r settingspb.AgeRating) string {
+	switch r {
+	case settingspb.AgeRating_AGE_RATING_E:
+		return "E"
+	case settingspb.AgeRating_AGE_RATING_E10:
+		return "E10+"
+	case settingspb.AgeRating_AGE_RATING_T:
+		return "T"
+	case settingspb.AgeRating_AGE_RATING_M:
+		return "M"
+	case settingspb.AgeRating_AGE_RATING_RP:
+		return "RP"
+	default:
+		return "RP"
 	}
 }
 
