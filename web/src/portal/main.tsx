@@ -741,6 +741,12 @@ function PortalApp() {
 
   let cartFileInput: HTMLInputElement | undefined;
   let pbFileInput: HTMLInputElement | undefined;
+  let scrollEl: HTMLElement | undefined;
+
+  function switchTab(next: TabID) {
+    setTab(next);
+    if (scrollEl) scrollEl.scrollTop = 0;
+  }
 
   const activeThemeLabel = () => findTheme(theme()).label;
   const showWifiBox = () => netMode() !== "NETWORK_MODE_OFFLINE_ONLY" || wifiSsid().trim() !== "";
@@ -749,6 +755,10 @@ function PortalApp() {
   return (
     <ConsoleShell
       badge="PARENT"
+      fixedViewport
+      scrollRef={(el) => {
+        scrollEl = el;
+      }}
       batteryPct={view() === "unlocked" ? batteryPct() : -1}
       charging={charging()}
       toast={toast()}
@@ -758,6 +768,11 @@ function PortalApp() {
           <span class="gb-dot" />
           <span>{connLabel()}</span>
         </span>
+      }
+      footerSlot={
+        <Show when={view() === "unlocked"}>
+          <ConsoleDockTabs tabs={TABS} active={tab()} onChange={switchTab} />
+        </Show>
       }
     >
       <Switch>
@@ -881,8 +896,6 @@ function PortalApp() {
         </Match>
 
         <Match when={view() === "unlocked"}>
-          <ConsoleDockTabs tabs={TABS} active={tab()} onChange={setTab} />
-
           <Switch>
             <Match when={tab() === "console"}>
               <OSPanel title="Look & Sound" badge={activeThemeLabel()}>

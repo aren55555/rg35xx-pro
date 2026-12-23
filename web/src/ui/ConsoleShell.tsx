@@ -5,6 +5,9 @@ export interface ConsoleShellProps {
   batteryPct?: number;
   charging?: boolean;
   rightSlot?: JSX.Element;
+  footerSlot?: JSX.Element;
+  fixedViewport?: boolean;
+  scrollRef?: (el: HTMLElement) => void;
   toast?: string;
   toastError?: boolean;
   children: JSX.Element;
@@ -29,37 +32,62 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const clampedBatt = () => Math.max(4, Math.min(100, props.batteryPct ?? 0));
   const lowBatt = () => (props.batteryPct ?? 100) <= 20;
 
+  const header = (
+    <header class="gb-topbar">
+      <div class="gb-topbar-inner">
+        <div class="gb-brand">
+          <PixelEmblemG />
+          <span class="gb-brand-name gb-pixel">GAYMBOIII</span>
+          <span class="gb-pill gb-pixel">{props.badge}</span>
+        </div>
+        <div class="gb-top-right">
+          <Show when={props.batteryPct !== undefined && props.batteryPct >= 0}>
+            <div class="gb-batt gb-mono">
+              <span>
+                {props.charging ? "+" : ""}
+                {props.batteryPct}%
+              </span>
+              <span class="gb-batt-icon">
+                <span
+                  class="gb-batt-fill"
+                  style={{
+                    width: `${clampedBatt()}%`,
+                    background: lowBatt() ? "var(--danger)" : "var(--ok)",
+                  }}
+                />
+              </span>
+            </div>
+          </Show>
+          {props.rightSlot}
+        </div>
+      </div>
+    </header>
+  );
+
+  if (props.fixedViewport) {
+    return (
+      <div class={`gb-shell-fixed${props.footerSlot ? " has-footer" : ""}`}>
+        {header}
+        <Show when={props.toast}>
+          <div class="gb-fixed-toast">
+            <div class={`gb-toast${props.toastError ? " err" : ""}`}>{props.toast}</div>
+          </div>
+        </Show>
+        <div class="gb-scroll-area" ref={props.scrollRef}>
+          <main class="gb-wrap">{props.children}</main>
+        </div>
+        <Show when={props.footerSlot}>
+          <footer class="gb-fixed-footer">
+            <div class="gb-fixed-footer-inner">{props.footerSlot}</div>
+          </footer>
+        </Show>
+      </div>
+    );
+  }
+
   return (
     <>
-      <header class="gb-topbar">
-        <div class="gb-topbar-inner">
-          <div class="gb-brand">
-            <PixelEmblemG />
-            <span class="gb-brand-name gb-pixel">GAYMBOIII</span>
-            <span class="gb-pill gb-pixel">{props.badge}</span>
-          </div>
-          <div class="gb-top-right">
-            <Show when={props.batteryPct !== undefined && props.batteryPct >= 0}>
-              <div class="gb-batt gb-mono">
-                <span>
-                  {props.charging ? "+" : ""}
-                  {props.batteryPct}%
-                </span>
-                <span class="gb-batt-icon">
-                  <span
-                    class="gb-batt-fill"
-                    style={{
-                      width: `${clampedBatt()}%`,
-                      background: lowBatt() ? "var(--danger)" : "var(--ok)",
-                    }}
-                  />
-                </span>
-              </div>
-            </Show>
-            {props.rightSlot}
-          </div>
-        </div>
-      </header>
+      {header}
       <main class="gb-wrap">
         <Show when={props.toast !== undefined}>
           <div class={`gb-toast${props.toastError ? " err" : ""}`}>{props.toast}</div>
