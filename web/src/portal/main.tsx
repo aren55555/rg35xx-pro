@@ -4,9 +4,9 @@ import {
   TbOutlineBellRinging,
   TbOutlineClock,
   TbOutlineDeviceGamepad2,
-  TbOutlineDeviceNintendo,
   TbOutlineDownload,
   TbOutlinePower,
+  TbOutlineSettings,
   TbOutlineShieldLock,
   TbOutlineUpload,
 } from "solid-icons/tb";
@@ -43,11 +43,11 @@ import {
 } from "./rpc";
 
 type ViewMode = "loading" | "setup" | "locked" | "unlocked";
-type TabID = "console" | "time" | "games" | "safety";
+type TabID = "settings" | "time" | "games" | "safety";
 type NetMode = "NETWORK_MODE_OFFLINE_ONLY" | "NETWORK_MODE_LAN_COOP" | "NETWORK_MODE_PARENT_OTA";
 
 const TABS: readonly DockTab<TabID>[] = [
-  { id: "console", icon: () => <TbOutlineDeviceNintendo size={20} />, label: "Console" },
+  { id: "settings", icon: () => <TbOutlineSettings size={20} />, label: "Settings" },
   { id: "time", icon: () => <TbOutlineClock size={20} />, label: "Time" },
   { id: "games", icon: () => <TbOutlineDeviceGamepad2 size={20} />, label: "Games" },
   { id: "safety", icon: () => <TbOutlineShieldLock size={20} />, label: "Safety" },
@@ -125,7 +125,7 @@ function PortalApp() {
   applyThemeToDocument(initialTheme);
 
   const [view, setView] = createSignal<ViewMode>("loading");
-  const [tab, setTab] = createSignal<TabID>("console");
+  const [tab, setTab] = createSignal<TabID>("settings");
   const [connState, setConnState] = createSignal<"ok" | "saving" | "danger" | "">("ok");
   const [connLabel, setConnLabel] = createSignal("LIVE");
   const [toast, setToast] = createSignal("");
@@ -897,7 +897,7 @@ function PortalApp() {
 
         <Match when={view() === "unlocked"}>
           <Switch>
-            <Match when={tab() === "console"}>
+            <Match when={tab() === "settings"}>
               <OSPanel title="Look & Sound" badge={activeThemeLabel()}>
                 <div class="gb-slider-head" style={{ "margin-bottom": "8px" }}>
                   <span class="gb-slider-label">Console Color</span>
