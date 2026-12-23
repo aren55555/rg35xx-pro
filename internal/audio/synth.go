@@ -69,11 +69,12 @@ type SynthLabSpec struct {
 	Gain    float64 `json:"gain"`   // linear amplitude (default 0.34, clamped 0..0.6)
 }
 
-// Bank bundles custom background songs, SFX cues, and optional SynthLab
+// Bank bundles custom background songs, SFX cues, WAV sample clips, and optional SynthLab
 // continuous dual-wave state registered by an Elm game via Ports.audio or in Go.
 type Bank struct {
 	Songs    map[string]SongDef   `json:"songs,omitempty"`
 	SFX      map[string][]SFXStep `json:"sfx,omitempty"`
+	Samples  map[string]SampleDef `json:"samples,omitempty"`
 	SynthLab *SynthLabSpec        `json:"synth_lab,omitempty"`
 }
 
@@ -159,9 +160,13 @@ type Synth struct {
 	noiseBuf    []float64
 	voices      []voice
 	lastPlay    map[string]float64
-	customSongs map[string]SongDef
-	customSFX   map[string][]SFXStep
-	pcmBuf      []int16
+	customSongs   map[string]SongDef
+	customSFX     map[string][]SFXStep
+	assetDir      string
+	wavCache      map[string][]float32
+	customSamples map[string]loadedSample
+	activeSamples []samplePlayback
+	pcmBuf        []int16
 
 	profile     Profile
 	outHPState  float64
@@ -203,8 +208,10 @@ func New(sampleRate int) *Synth {
 		noiseBuf:    noise,
 		voices:      make([]voice, 0, 64),
 		lastPlay:    make(map[string]float64, 32),
-		customSongs: make(map[string]SongDef),
-		customSFX:   make(map[string][]SFXStep),
+		customSongs:   make(map[string]SongDef),
+		customSFX:     make(map[string][]SFXStep),
+		wavCache:      make(map[string][]float32),
+		customSamples: make(map[string]loadedSample),
 	}
 }
 
@@ -280,17 +287,24 @@ func (s *Synth) SetSynthLab(spec SynthLabSpec) {
 	s.labGainTarget = min(0.60, g)
 }
 
-// RegisterBank registers all songs, SFX definitions, and optional SynthLab state from a game Bank.
-func (s *Synth) RegisterBank(bank Bank) {
+// RegisterBank registers all songs, SFX definitions, WAV samples, and optional SynthLab state from a game Bank.
+func (s *Synth) RegisterBank(bank Bank) error {
 	for name, sg := range bank.Songs {
 		s.RegisterSong(name, sg)
 	}
 	for name, steps := range bank.SFX {
 		s.RegisterSFX(name, steps)
 	}
+	var firstErr error
+	for name, smp := range bank.Samples {
+		if err := s.RegisterSample(name, smp); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
 	if bank.SynthLab != nil {
 		s.SetSynthLab(*bank.SynthLab)
 	}
+	return firstErr
 }
 
 // RegisterBankJSON decodes a JSON Bank payload (such as from Elm's Ports.audio) and registers it.
@@ -299,8 +313,7 @@ func (s *Synth) RegisterBankJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &bank); err != nil {
 		return fmt.Errorf("decode audio bank: %w", err)
 	}
-	s.RegisterBank(bank)
-	return nil
+	return s.RegisterBank(bank)
 }
 
 // SetMuted toggles audio output while keeping sequencer timing consistent.
@@ -340,6 +353,11 @@ func (s *Synth) Play(name string) {
 		return
 	}
 	s.lastPlay[name] = s.nowSec
+
+	if ls, ok := s.customSamples[name]; ok {
+		s.playSample(ls)
+		return
+	}
 
 	if steps, ok := s.customSFX[name]; ok {
 		s.playCustomSFX(steps)
@@ -536,6 +554,7 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 		clear(s.pcmBuf)
 		s.nowSec += frameDur
 		s.pruneVoices()
+		s.advanceSamplesMuted(numSamples)
 		return s.pcmBuf
 	}
 
@@ -565,6 +584,13 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 				continue
 			}
 			mix += v.sample(age, dt, s.noiseBuf, spec.PulseDuty)
+		}
+		for si := range s.activeSamples {
+			pb := &s.activeSamples[si]
+			if pb.pos < len(pb.pcm) {
+				mix += float64(pb.pcm[pb.pos]) * pb.gain
+				pb.pos++
+			}
 		}
 		if labActive {
 			if s.labGainCur < s.labGainTarget {
@@ -597,6 +623,7 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 
 	s.nowSec += frameDur
 	s.pruneVoices()
+	s.pruneSamples()
 	return s.pcmBuf
 }
 

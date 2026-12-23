@@ -430,6 +430,7 @@ func runElmSession(
 			rend.BakeSprites(sheet)
 		}
 		s := audio.New(host.SampleRate())
+		s.SetAssetDir(filepath.Dir(gamePath))
 		for _, bankRaw := range e.DrainAudioBanks() {
 			if err := s.RegisterBankJSON(bankRaw); err != nil {
 				fmt.Fprintf(os.Stderr, "rg-runtime audio bank warning: %v\n", err)

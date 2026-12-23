@@ -1,0 +1,19 @@
+id = "hear-and-count"
+title = "Hear & Count"
+version = "1.0.0"
+version_code = 1
+summary = "Listen to spoken numbers from 0 to 100 and pick the matching number from 2 to 4 choices."
+author = "GAYMBOIII"
+category = "educational"
+esrb_rating = "E"
+tags = ["counting", "numbers", "audio", "math"]
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = true
+earn_bonus_ratio_pct = 50
+
+[build]
+assets = ["assets/numbers.wav"]

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/config"
 )
 
@@ -197,6 +198,33 @@ func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, ga
 	); coverSrc != "" {
 		if raw, err := os.ReadFile(coverSrc); err == nil {
 			_ = os.WriteFile(filepath.Join(outGameDir, "cover.png"), raw, 0o644)
+		}
+	}
+
+	// Copy any declared [build].assets from cartridge.toml into .build/games/<id>/ for local runs & tests.
+	if spec, err := cartridge.LoadSpec(filepath.Join(srcDir, "cartridge.toml")); err == nil {
+		for _, pattern := range spec.Build.Assets {
+			matches, globErr := filepath.Glob(filepath.Join(srcDir, filepath.FromSlash(pattern)))
+			if globErr != nil {
+				continue
+			}
+			for _, m := range matches {
+				info, statErr := os.Stat(m)
+				if statErr != nil || info.IsDir() {
+					continue
+				}
+				rel, relErr := filepath.Rel(srcDir, m)
+				if relErr != nil {
+					continue
+				}
+				dst := filepath.Join(outGameDir, rel)
+				if mkErr := os.MkdirAll(filepath.Dir(dst), 0o755); mkErr != nil {
+					continue
+				}
+				if raw, readErr := os.ReadFile(m); readErr == nil {
+					_ = os.WriteFile(dst, raw, 0o644)
+				}
+			}
 		}
 	}
 

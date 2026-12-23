@@ -38,3 +38,11 @@ path = "games/hodl-clicker"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "hear-and-count"
+title = "Hear & Count"
+path = "games/hear-and-count"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true
