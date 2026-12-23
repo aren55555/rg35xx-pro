@@ -63,16 +63,17 @@
 .gb-cart-btn-row {
   display: flex;
   align-items: stretch;
+  justify-content: center;
   gap: 6px;
   width: 100%;
 }
 
-.gb-cart-play-btn {
+.gb-cart-btn-row .gb-btn.gb-cart-play-btn {
   flex: 1 1 auto;
 }
 
-.gb-cart-dl-icon {
-  flex: 0 0 36px;
+.gb-cart-btn-row .gb-btn.gb-cart-dl-icon {
+  flex: 0 0 38px;
   padding: 6px;
 }
 
