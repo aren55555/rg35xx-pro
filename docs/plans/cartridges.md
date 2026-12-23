@@ -315,3 +315,22 @@ Zero rework to the cartridge layer:
 3. Add the **Cartridges** (upload/install/uninstall + covers) and **Trusted Publishers** keyring UI to the Parent Portal web page.
 4. Add `gaymboiii-tool cartridge catalog` + a tiny static GitHub Pages HTML catalog template so parents can download `.gbcart.tar.gz` files cleanly from Safari/Chrome on a phone and push them over SoftAP.
 5. Verify end-to-end on the **Black dev RG35XX Pro**: upload a freshly packed `.gbcart.tar.gz` from a phone (and via `curl`) over SoftAP and watch it appear live on the handheld Library shelf.
+
+---
+
+## 9. Future Tasks (Indie Cartridge Portability & Seamless Discovery)
+
+Tracked backlog items for making GAYMBOIII cartridges fully indie-ready and removing Wi-Fi/setup friction:
+
+1. **Save Persistence Port for `elm-canvas-v1`:**
+   - Wire a `saveState` outgoing port + `savedState` init flag in `internal/elmhost/host.go` backed atomically by `<saveDir>/state.json` (size-capped, e.g. 64 KB) so Elm cartridges can persist high scores, unlocks, and progress across sessions.
+2. **Sandbox `elm-canvas-v1` Execution:**
+   - Run third-party `elm.js` bundles inside an isolated Node `vm.Context` without `require`, `process`, or `fs` in scope so community cartridges are isolated even beyond Ed25519 publisher trust.
+3. **Fix `native-arm64` KMSDRM / SDL2 Handoff:**
+   - Suspend/release `rg-runtime`'s SDL2 video master and audio device before `exec.Command` in `launchNativeCartridge` (`cmd/runtime/main.go`) and re-acquire cleanly on child exit so native ARM64 SDL2 cartridges work on real Linux KMSDRM hardware without contention.
+4. **Indie Local Play-Testing Loop:**
+   - Publish prebuilt `gaymboiii-tool` + `rg-runtime` GitHub Release binaries (macOS/Linux) and/or ship a browser-based `elm-canvas-v1` player (usable both via `gaymboiii-tool cartridge play` and for instant previews on `https://games.arenpatel.com/`).
+5. **`wasm-canvas-v1` Portable Runtime (`wazero`):**
+   - Add a pure-Go WebAssembly cartridge runtime (`384×240` framebuffer, 12-button gamepad, chiptune synth, save state ABI) so outside developers in Rust, C, Zig, TinyGo, or AssemblyScript can ship 100% portable, sandboxed, 60 FPS cartridges that retain the GAYMBOIII OS `(M)` menu, Volume HUD, and play-time enforcement.
+6. **Seamless Feed Discovery & Transfer to Console Setup:**
+   - Revisit zero-friction feed onboarding (Home Wi-Fi single-QR + curated Community Directory RSS feed inside Console Setup, and/or split-route SoftAP + phone cellular relay so Console Setup can fetch `https://` feeds directly from the phone without switching tabs or copy-pasting).
