@@ -4,9 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "npm run build:portal && npm run build:storefront",
+    "build": "npm run build:portal && npm run build:storefront && npm run build:sim",
     "build:portal": "vite build -c vite.portal.config.ts",
     "build:storefront": "vite build -c vite.storefront.config.ts",
+    "build:sim": "vite build -c vite.sim.config.ts && rm -f ../internal/cartridge/simdist/*.css",
     "typecheck": "tsc --noEmit",
     "dev:portal": "vite -c vite.portal.config.ts",
     "dev:storefront": "vite -c vite.storefront.config.ts"

@@ -103,6 +103,39 @@ body {
   text-decoration: none;
 }
 
+.gb-nav-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 3px;
+  border: 2px solid var(--pill-border);
+  background: var(--pill-bg);
+  color: var(--text);
+  font-size: 0.68rem;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 rgba(2, 1, 6, 0.5);
+}
+
+.gb-nav-back:hover {
+  border-color: var(--row-sel-border);
+  background: var(--row-sel);
+}
+
+.gb-nav-back:active {
+  transform: translate(1px, 1px);
+}
+
+.gb-nav-title {
+  font-size: 0.78rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .gb-emblem {
   width: 26px;
   height: 26px;

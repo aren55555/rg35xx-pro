@@ -39,6 +39,7 @@ export interface PhysicalCartridgeProps {
   descriptors?: string[];
   coverUrl: string;
   dimmed?: boolean;
+  onSelect?: () => void;
   actionSlot?: JSX.Element;
 }
 
@@ -67,7 +68,11 @@ export function PhysicalCartridge(props: PhysicalCartridgeProps) {
             <span class="gb-phys-ribs" />
           </div>
 
-          <div class="gb-phys-well">
+          <div
+            class="gb-phys-well"
+            style={props.onSelect ? { cursor: "pointer" } : undefined}
+            onClick={() => props.onSelect?.()}
+          >
             <img class="gb-phys-cover" src={props.coverUrl} alt={props.title} loading="lazy" />
           </div>
 

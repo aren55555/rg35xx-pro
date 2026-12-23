@@ -60,6 +60,46 @@
   padding: 0 4px;
 }
 
+.gb-cart-btn-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.gb-cart-play-btn {
+  flex: 1 1 auto;
+}
+
+.gb-cart-dl-icon {
+  flex: 0 0 36px;
+  padding: 6px;
+}
+
+.gb-play-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.gb-play-meta {
+  width: 100%;
+  max-width: 440px;
+  padding: 12px;
+  border-radius: 3px;
+  border: 2px solid var(--card-border);
+  background: var(--panel);
+  box-shadow: 3px 3px 0 rgba(2, 1, 6, 0.55);
+}
+
+.gb-play-meta-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .gb-phys-ver {
   text-align: center;
   margin-top: 6px;

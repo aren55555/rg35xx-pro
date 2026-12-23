@@ -84,6 +84,12 @@ func TestRemoteCatalogDiscoverAndInstall(t *testing.T) {
 	if !bytes.Contains(feedRaw, []byte("<generator>gaymboiii-tool (149d048)</generator>")) {
 		t.Fatalf("expected <generator> with short tool SHA in feed.xml:\n%s", string(feedRaw))
 	}
+	if _, err := os.Stat(filepath.Join(hostDir, "cartridges", "star-runner"+ArchiveExtension)); err != nil {
+		t.Fatalf("expected mirrored playable cartridge archive in catalog: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(hostDir, "sim", "rg35xx-pro-sim.js")); err != nil {
+		t.Fatalf("expected reusable browser simulator bundle in catalog: %v", err)
+	}
 
 	srv := httptest.NewServer(http.FileServer(http.Dir(hostDir)))
 	defer srv.Close()

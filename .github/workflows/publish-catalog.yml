@@ -89,11 +89,11 @@ jobs:
               .build/cartridges/*.gbcart.tar.gz
           fi
 
-      - name: Build Solid 2.0 web storefront
+      - name: Build Solid 2.0 web storefront and reusable RG35XX Pro browser simulator
         run: |
           mise exec -- go run ./cmd/artwork --export-web-tokens=web/src/ui/themes.generated.ts
           cp internal/artwork/fonts/Silkscreen-Regular.woff2 web/src/ui/fonts/Silkscreen-Regular.woff2
-          cd web && mise exec -- npm ci && mise exec -- npm run build:storefront
+          cd web && mise exec -- npm ci && mise exec -- npm run build:storefront && mise exec -- npm run build:sim
 
       - name: Generate signed RSS 2.0 game feed for GitHub Pages
         env:

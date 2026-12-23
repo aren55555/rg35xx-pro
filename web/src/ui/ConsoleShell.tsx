@@ -4,6 +4,7 @@ export interface ConsoleShellProps {
   badge: string;
   batteryPct?: number;
   charging?: boolean;
+  leftSlot?: JSX.Element;
   rightSlot?: JSX.Element;
   footerSlot?: JSX.Element;
   fixedViewport?: boolean;
@@ -36,9 +37,18 @@ export function ConsoleShell(props: ConsoleShellProps) {
     <header class="gb-topbar">
       <div class="gb-topbar-inner">
         <div class="gb-brand">
-          <PixelEmblemG />
-          <span class="gb-brand-name gb-pixel">GAYMBOIII</span>
-          <span class="gb-pill gb-pixel">{props.badge}</span>
+          <Show
+            when={props.leftSlot}
+            fallback={
+              <>
+                <PixelEmblemG />
+                <span class="gb-brand-name gb-pixel">GAYMBOIII</span>
+                <span class="gb-pill gb-pixel">{props.badge}</span>
+              </>
+            }
+          >
+            {props.leftSlot}
+          </Show>
         </div>
         <div class="gb-top-right">
           <Show when={props.batteryPct !== undefined && props.batteryPct >= 0}>

@@ -1,0 +1,510 @@
+/* ============================================================================
+   Reusable Browser RG35XX Pro Handheld Simulator
+   Mirrors the physical vertical RG35XX Pro layout & GAYMBOIII colorway tokens
+   ============================================================================ */
+
+.gb-sim-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.gb-sim-device {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  border-radius: 22px 22px 34px 34px;
+  padding: 12px 14px 18px;
+  background: linear-gradient(165deg, var(--card-sel) 0%, var(--card) 42%, var(--panel) 100%);
+  border: 2px solid var(--panel-border);
+  box-shadow:
+    inset 1px 2px 0 var(--panel-sheen),
+    inset -2px -4px 0 rgba(2, 1, 6, 0.58),
+    0 12px 32px rgba(2, 1, 6, 0.72),
+    5px 6px 0 rgba(2, 1, 6, 0.65);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Top hardware bar: PWR LED, model wordmark, quick sound/reset buttons */
+.gb-sim-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 2px;
+}
+
+.gb-sim-led-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.58rem;
+  color: var(--pill-text);
+  letter-spacing: 0.08em;
+}
+
+.gb-sim-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.gb-sim-led.loading {
+  background: var(--slider-hi);
+  box-shadow: 0 0 8px var(--slider-hi);
+}
+
+.gb-sim-led.error {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+.gb-sim-model {
+  font-size: 0.62rem;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+}
+
+.gb-sim-hw-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gb-sim-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid var(--card-border);
+  background: var(--dock);
+  color: var(--text-sec);
+  font-size: 0.6rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.gb-sim-mini-btn:hover {
+  border-color: var(--row-sel-border);
+  color: var(--text);
+}
+
+.gb-sim-mini-btn.active {
+  background: var(--row-sel);
+  border-color: var(--row-sel-border);
+  color: var(--text);
+}
+
+/* Glossy 3.5" 4:3 IPS Screen Bezel */
+.gb-sim-bezel {
+  background: #07050c;
+  border-radius: 12px;
+  padding: 10px 10px 8px;
+  border: 2px solid var(--card-ridge);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.9),
+    0 1px 0 var(--panel-sheen);
+  margin-bottom: 12px;
+}
+
+.gb-sim-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #040308;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gb-sim-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.gb-sim-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, transparent 40%, transparent 100%);
+}
+
+.gb-sim-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+  background: rgba(8, 5, 18, 0.88);
+  color: var(--text);
+}
+
+.gb-sim-audio-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--cta-border);
+  background: rgba(16, 9, 34, 0.92);
+  color: var(--text);
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+
+.gb-sim-bezel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 0 2px;
+  font-size: 0.54rem;
+  color: rgba(255, 255, 255, 0.45);
+  letter-spacing: 0.1em;
+}
+
+/* Shoulder Trigger Strip (L1 / R1) */
+.gb-sim-shoulders {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.gb-sim-shoulder-btn {
+  flex: 0 0 88px;
+  height: 28px;
+  border-radius: 6px;
+  border: 2px solid var(--card-border);
+  background: var(--dock);
+  color: var(--text-sec);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: 0 3px 0 rgba(2, 1, 6, 0.7);
+}
+
+.gb-sim-shoulder-btn.pressed,
+.gb-sim-shoulder-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(2, 1, 6, 0.7);
+  background: var(--row-sel);
+  border-color: var(--row-sel-border);
+  color: var(--text);
+}
+
+/* Main Control Deck: D-Pad | Menu | ABXY */
+.gb-sim-deck {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 12px;
+}
+
+/* Tactile Cross D-Pad */
+.gb-sim-dpad {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  flex: 0 0 118px;
+  touch-action: none;
+}
+
+.gb-sim-dpad-arm {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--card-border);
+  background: linear-gradient(180deg, var(--dock) 0%, #0b0716 100%);
+  color: var(--text-sec);
+  font-size: 0.72rem;
+  cursor: pointer;
+  touch-action: none;
+  padding: 0;
+  box-shadow: 0 3px 0 rgba(2, 1, 6, 0.78);
+}
+
+.gb-sim-dpad-arm.pressed,
+.gb-sim-dpad-arm:active {
+  background: var(--row-sel);
+  border-color: var(--row-sel-border);
+  color: var(--text);
+}
+
+.gb-sim-dpad-up {
+  top: 0;
+  left: 39px;
+  width: 40px;
+  height: 42px;
+  border-radius: 7px 7px 0 0;
+  border-bottom: none;
+}
+
+.gb-sim-dpad-down {
+  bottom: 0;
+  left: 39px;
+  width: 40px;
+  height: 42px;
+  border-radius: 0 0 7px 7px;
+  border-top: none;
+}
+
+.gb-sim-dpad-left {
+  top: 39px;
+  left: 0;
+  width: 42px;
+  height: 40px;
+  border-radius: 7px 0 0 7px;
+  border-right: none;
+}
+
+.gb-sim-dpad-right {
+  top: 39px;
+  right: 0;
+  width: 42px;
+  height: 40px;
+  border-radius: 0 7px 7px 0;
+  border-left: none;
+}
+
+.gb-sim-dpad-center {
+  position: absolute;
+  top: 39px;
+  left: 39px;
+  width: 40px;
+  height: 40px;
+  background: #0d0818;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.gb-sim-dpad-center::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.65));
+}
+
+/* Center Menu / Reset Button */
+.gb-sim-center-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.gb-sim-menu-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--card-border);
+  background: var(--dock);
+  color: var(--pill-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 3px 0 rgba(2, 1, 6, 0.75);
+}
+
+.gb-sim-menu-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(2, 1, 6, 0.75);
+}
+
+.gb-sim-caption {
+  font-size: 0.52rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ABXY Diamond (RG35XX Pro layout: X top, Y left, A right, B bottom) */
+.gb-sim-abxy {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  flex: 0 0 118px;
+  touch-action: none;
+}
+
+.gb-sim-face-btn {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid var(--card-border);
+  background: radial-gradient(circle at 35% 30%, var(--card-sel), var(--dock));
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow:
+    inset 0 1px 1px var(--panel-sheen),
+    0 3px 0 rgba(2, 1, 6, 0.8);
+}
+
+.gb-sim-face-btn.pressed,
+.gb-sim-face-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(2, 1, 6, 0.8);
+  background: var(--cta);
+  border-color: var(--cta-border);
+}
+
+.gb-sim-btn-x {
+  top: 2px;
+  left: 40px;
+}
+
+.gb-sim-btn-y {
+  top: 40px;
+  left: 2px;
+}
+
+.gb-sim-btn-a {
+  top: 40px;
+  right: 2px;
+  border-color: var(--cta-border);
+}
+
+.gb-sim-btn-b {
+  bottom: 2px;
+  left: 40px;
+}
+
+/* Bottom Row: SELECT | Speaker Grille | START */
+.gb-sim-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 14px 0;
+}
+
+.gb-sim-pill-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.gb-sim-pill-btn {
+  width: 48px;
+  height: 15px;
+  border-radius: 999px;
+  border: 2px solid var(--card-border);
+  background: var(--dock);
+  cursor: pointer;
+  touch-action: none;
+  transform: rotate(-14deg);
+  box-shadow: 0 3px 0 rgba(2, 1, 6, 0.75);
+}
+
+.gb-sim-pill-btn.pressed,
+.gb-sim-pill-btn:active {
+  transform: rotate(-14deg) translateY(2px);
+  box-shadow: 0 1px 0 rgba(2, 1, 6, 0.75);
+  background: var(--row-sel);
+  border-color: var(--row-sel-border);
+}
+
+.gb-sim-speaker {
+  display: grid;
+  grid-template-columns: repeat(5, 5px);
+  gap: 4px;
+  opacity: 0.55;
+}
+
+.gb-sim-speaker span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Compact Keyboard / Controller Legend */
+.gb-sim-legend {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--dock);
+  border: 1px solid var(--card-border);
+  font-size: 0.7rem;
+  color: var(--text-sec);
+}
+
+.gb-sim-legend kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--card-border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.66rem;
+}
+
+.gb-sim-gp-badge {
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--pill-border);
+  background: var(--pill-bg);
+  color: var(--pill-text);
+  font-size: 0.62rem;
+}
+
+.gb-sim-gp-badge.connected {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+@media (max-width: 420px) {
+  .gb-sim-device {
+    padding: 10px 10px 16px;
+    border-radius: 18px 18px 26px 26px;
+  }
+
+  .gb-sim-dpad,
+  .gb-sim-abxy {
+    transform: scale(0.94);
+  }
+}

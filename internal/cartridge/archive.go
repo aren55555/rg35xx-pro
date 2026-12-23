@@ -24,6 +24,8 @@ import (
 )
 
 const (
+	// ArchiveExtension is the canonical filename suffix for signed GAYMBOIII cartridges.
+	ArchiveExtension = ".gbcart.tar.gz"
 	// DefaultMaxCompressedBytes caps uploaded/installed .gbcart.tar.gz archive size (64 MiB).
 	DefaultMaxCompressedBytes int64 = 64 << 20
 	// DefaultMaxUncompressedBytes caps total extracted payload bytes (128 MiB).

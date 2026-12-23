@@ -17,6 +17,9 @@ import (
 //go:embed storefrontdist/index.html
 var storefrontHTML []byte
 
+//go:embed simdist/rg35xx-pro-sim.js
+var simBundleJS []byte
+
 // CatalogOptions configures static RSS 2.0 cartridge feed generation.
 type CatalogOptions struct {
 	ArchivePaths  []string
@@ -75,6 +78,14 @@ func BuildCatalog(opts CatalogOptions) (*settingspb.CartridgeCatalog, error) {
 	if err := os.MkdirAll(coversDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create catalog covers dir: %w", err)
 	}
+	cartsDir := filepath.Join(opts.OutDir, "cartridges")
+	if err := os.MkdirAll(cartsDir, 0o755); err != nil {
+		return nil, fmt.Errorf("create catalog cartridges dir: %w", err)
+	}
+	simDir := filepath.Join(opts.OutDir, "sim")
+	if err := os.MkdirAll(simDir, 0o755); err != nil {
+		return nil, fmt.Errorf("create catalog sim dir: %w", err)
+	}
 
 	baseURL := strings.TrimRight(strings.TrimSpace(opts.BaseURL), "/")
 	coverBase := strings.TrimRight(strings.TrimSpace(opts.CoverBaseURL), "/")
@@ -104,6 +115,16 @@ func BuildCatalog(opts CatalogOptions) (*settingspb.CartridgeCatalog, error) {
 		coverFileName := manifest.Id + ".png"
 		if err := os.WriteFile(filepath.Join(coversDir, coverFileName), coverBytes, 0o644); err != nil {
 			return nil, fmt.Errorf("write cover %s: %w", coverFileName, err)
+		}
+
+		// Mirror the verified cartridge archive into OutDir/cartridges/<id>.gbcart.tar.gz so
+		// the browser RG35XX Pro simulator can fetch and boot it same-origin without CORS issues.
+		arcRaw, err := os.ReadFile(arcPath)
+		if err != nil {
+			return nil, fmt.Errorf("read cartridge archive %s: %w", arcPath, err)
+		}
+		if err := os.WriteFile(filepath.Join(cartsDir, manifest.Id+ArchiveExtension), arcRaw, 0o644); err != nil {
+			return nil, fmt.Errorf("write mirrored cartridge %s: %w", manifest.Id, err)
 		}
 
 		fileName := filepath.Base(arcPath)
@@ -164,6 +185,9 @@ func BuildCatalog(opts CatalogOptions) (*settingspb.CartridgeCatalog, error) {
 		return nil, err
 	}
 	if err := os.WriteFile(filepath.Join(opts.OutDir, "index.html"), storefrontHTML, 0o644); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(simDir, "rg35xx-pro-sim.js"), simBundleJS, 0o644); err != nil {
 		return nil, err
 	}
 	return cat, nil
