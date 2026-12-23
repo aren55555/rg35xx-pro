@@ -1,22 +1,39 @@
 module Astronomy exposing
     ( BodyPos
     , CivilDateTime
+    , MoonDef
+    , MoonPhaseInfo
     , PlanetDef
     , civilFromEpochSec
     , computeMoonLonRad
+    , computeMoonPhase
     , computePlanetPos
+    , earthRotationRad
     , formatDate
     , formatDelta
     , formatFixed1
     , formatFixed2
     , formatTimeUtc
+    , moonAngleRad
     , orbitSampleAU
     , planets
     )
 
-{-| NASA JPL J2000.0 Mean Keplerian Orbital Elements for all 8 planets + Earth's Moon,
-Newton-Raphson Kepler solver, and exact Gregorian civil date/time math from Unix epoch.
+{-| NASA JPL J2000.0 Mean Keplerian Orbital Elements for all 8 planets,
+major natural satellites (moons) for every planet, Earth's rotation angle,
+lunar synodic phase/illumination math, and exact Gregorian civil calendar math.
 -}
+
+
+type alias MoonDef =
+    { name : String
+    , shortName : String
+    , periodDays : Float -- Positive = prograde (CCW), Negative = retrograde (CW, e.g. Triton)
+    , l0Deg : Float -- Approximate longitude at J2000.0
+    , orbitFrac : Float -- Relative display orbit radius fraction (0.28..0.95)
+    , radiusPx : Float
+    , color : String
+    }
 
 
 type alias PlanetDef =
@@ -35,6 +52,8 @@ type alias PlanetDef =
     , hasRings : Bool
     , isInner : Bool
     , fact : String
+    , totalMoons : Int
+    , moons : List MoonDef
     }
 
 
@@ -43,6 +62,15 @@ type alias BodyPos =
     , yAU : Float
     , rAU : Float
     , lonDeg : Float
+    }
+
+
+type alias MoonPhaseInfo =
+    { elongationDeg : Float -- 0 = New, 90 = First Qtr, 180 = Full, 270 = Last Qtr
+    , elongationRad : Float
+    , illumPct : Int -- 0..100% illuminated disk
+    , ageDays : Float -- 0..29.53 synodic days since New Moon
+    , status : String -- e.g. "FULL MOON", "WAXING CRESCENT"
     }
 
 
@@ -55,7 +83,7 @@ type alias CivilDateTime =
     }
 
 
-{-| All 8 planets in order from the Sun (NASA JPL J2000.0 elements).
+{-| All 8 planets in order from the Sun (NASA JPL J2000.0 elements) + real major moons.
 -}
 planets : List PlanetDef
 planets =
@@ -74,6 +102,8 @@ planets =
       , hasRings = False
       , isInner = True
       , fact = "FASTEST: 47 KM/SEC"
+      , totalMoons = 0
+      , moons = []
       }
     , { id = 1
       , name = "VENUS"
@@ -90,6 +120,8 @@ planets =
       , hasRings = False
       , isInner = True
       , fact = "SPINS BACKWARDS!"
+      , totalMoons = 0
+      , moons = []
       }
     , { id = 2
       , name = "EARTH"
@@ -106,6 +138,17 @@ planets =
       , hasRings = False
       , isInner = True
       , fact = "YOU ARE HERE!"
+      , totalMoons = 1
+      , moons =
+            [ { name = "MOON"
+              , shortName = "MOON"
+              , periodDays = 27.32166
+              , l0Deg = 218.316
+              , orbitFrac = 0.78
+              , radiusPx = 7.0
+              , color = "#DCE3F0"
+              }
+            ]
       }
     , { id = 3
       , name = "MARS"
@@ -122,6 +165,25 @@ planets =
       , hasRings = False
       , isInner = True
       , fact = "TALLEST VOLCANO!"
+      , totalMoons = 2
+      , moons =
+            [ { name = "PHOBOS"
+              , shortName = "PHO"
+              , periodDays = 0.31891
+              , l0Deg = 92.0
+              , orbitFrac = 0.48
+              , radiusPx = 3.0
+              , color = "#C7B5A7"
+              }
+            , { name = "DEIMOS"
+              , shortName = "DEI"
+              , periodDays = 1.26244
+              , l0Deg = 210.0
+              , orbitFrac = 0.84
+              , radiusPx = 2.4
+              , color = "#B0A296"
+              }
+            ]
       }
     , { id = 4
       , name = "JUPITER"
@@ -138,6 +200,41 @@ planets =
       , hasRings = False
       , isInner = False
       , fact = "GIANT WITH 95 MOONS"
+      , totalMoons = 95
+      , moons =
+            [ { name = "IO"
+              , shortName = "IO"
+              , periodDays = 1.76914
+              , l0Deg = 106.0
+              , orbitFrac = 0.42
+              , radiusPx = 3.0
+              , color = "#FFE259"
+              }
+            , { name = "EUROPA"
+              , shortName = "EUR"
+              , periodDays = 3.55118
+              , l0Deg = 175.0
+              , orbitFrac = 0.58
+              , radiusPx = 2.8
+              , color = "#D4F0FF"
+              }
+            , { name = "GANYMEDE"
+              , shortName = "GAN"
+              , periodDays = 7.15455
+              , l0Deg = 120.0
+              , orbitFrac = 0.76
+              , radiusPx = 3.8
+              , color = "#C9B9A6"
+              }
+            , { name = "CALLISTO"
+              , shortName = "CAL"
+              , periodDays = 16.68902
+              , l0Deg = 84.0
+              , orbitFrac = 0.94
+              , radiusPx = 3.4
+              , color = "#968A82"
+              }
+            ]
       }
     , { id = 5
       , name = "SATURN"
@@ -154,6 +251,57 @@ planets =
       , hasRings = True
       , isInner = False
       , fact = "ICY RINGS 282K KM"
+      , totalMoons = 146
+      , moons =
+            [ { name = "MIMAS"
+              , shortName = "MIM"
+              , periodDays = 0.94242
+              , l0Deg = 15.0
+              , orbitFrac = 0.42
+              , radiusPx = 2.0
+              , color = "#C9D1DE"
+              }
+            , { name = "ENCELADUS"
+              , shortName = "ENC"
+              , periodDays = 1.37022
+              , l0Deg = 135.0
+              , orbitFrac = 0.52
+              , radiusPx = 2.5
+              , color = "#F0FBFF"
+              }
+            , { name = "TETHYS"
+              , shortName = "TET"
+              , periodDays = 1.8878
+              , l0Deg = 240.0
+              , orbitFrac = 0.62
+              , radiusPx = 2.6
+              , color = "#DCE4F0"
+              }
+            , { name = "DIONE"
+              , shortName = "DIO"
+              , periodDays = 2.73692
+              , l0Deg = 60.0
+              , orbitFrac = 0.72
+              , radiusPx = 2.6
+              , color = "#CFD6E3"
+              }
+            , { name = "RHEA"
+              , shortName = "RHE"
+              , periodDays = 4.51821
+              , l0Deg = 310.0
+              , orbitFrac = 0.82
+              , radiusPx = 2.9
+              , color = "#BCC4D4"
+              }
+            , { name = "TITAN"
+              , shortName = "TIT"
+              , periodDays = 15.94542
+              , l0Deg = 190.0
+              , orbitFrac = 0.95
+              , radiusPx = 4.2
+              , color = "#F5B952"
+              }
+            ]
       }
     , { id = 6
       , name = "URANUS"
@@ -170,6 +318,49 @@ planets =
       , hasRings = False
       , isInner = False
       , fact = "TILTS 98 DEG SIDE!"
+      , totalMoons = 28
+      , moons =
+            [ { name = "MIRANDA"
+              , shortName = "MIR"
+              , periodDays = 1.41348
+              , l0Deg = 30.0
+              , orbitFrac = 0.42
+              , radiusPx = 2.2
+              , color = "#C5D2E0"
+              }
+            , { name = "ARIEL"
+              , shortName = "ARI"
+              , periodDays = 2.52038
+              , l0Deg = 140.0
+              , orbitFrac = 0.55
+              , radiusPx = 2.6
+              , color = "#DCE8F2"
+              }
+            , { name = "UMBRIEL"
+              , shortName = "UMB"
+              , periodDays = 4.14418
+              , l0Deg = 250.0
+              , orbitFrac = 0.68
+              , radiusPx = 2.6
+              , color = "#8E99A8"
+              }
+            , { name = "TITANIA"
+              , shortName = "TIT"
+              , periodDays = 8.70587
+              , l0Deg = 75.0
+              , orbitFrac = 0.82
+              , radiusPx = 3.2
+              , color = "#CFD8E6"
+              }
+            , { name = "OBERON"
+              , shortName = "OBE"
+              , periodDays = 13.46323
+              , l0Deg = 315.0
+              , orbitFrac = 0.94
+              , radiusPx = 3.0
+              , color = "#B3BDC9"
+              }
+            ]
       }
     , { id = 7
       , name = "NEPTUNE"
@@ -186,12 +377,37 @@ planets =
       , hasRings = False
       , isInner = False
       , fact = "WINDS 2,100 KM/H!"
+      , totalMoons = 16
+      , moons =
+            [ { name = "PROTEUS"
+              , shortName = "PRO"
+              , periodDays = 1.12231
+              , l0Deg = 45.0
+              , orbitFrac = 0.44
+              , radiusPx = 2.4
+              , color = "#9AA4B8"
+              }
+            , { name = "TRITON"
+              , shortName = "TRI"
+              , periodDays = -5.87685 -- Retrograde orbit!
+              , l0Deg = 195.0
+              , orbitFrac = 0.72
+              , radiusPx = 3.6
+              , color = "#EAD8E6"
+              }
+            , { name = "NEREID"
+              , shortName = "NER"
+              , periodDays = 360.13
+              , l0Deg = 310.0
+              , orbitFrac = 0.94
+              , radiusPx = 2.2
+              , color = "#B0BDD4"
+              }
+            ]
       }
     ]
 
 
-{-| Days since J2000.0 (2000-01-01 12:00:00 UTC, Unix epoch 946728000).
--}
 daysSinceJ2000 : Float -> Float
 daysSinceJ2000 epochSec =
     (epochSec - 946728000.0) / 86400.0
@@ -220,8 +436,6 @@ radToDeg r =
     r * 180.0 / pi
 
 
-{-| Solve Kepler's equation E - e*sin(E) = M via 5 Newton-Raphson iterations.
--}
 solveKepler : Float -> Float -> Float
 solveKepler mRad ecc =
     let
@@ -236,8 +450,6 @@ solveKepler mRad ecc =
         |> step
 
 
-{-| Compute real heliocentric ecliptic position (AU & longitude) for a planet at epochSec.
--}
 computePlanetPos : PlanetDef -> Float -> BodyPos
 computePlanetPos p epochSec =
     let
@@ -278,8 +490,6 @@ computePlanetPos p epochSec =
     }
 
 
-{-| Sample one point along a planet's true Keplerian ellipse for orbit ring rendering.
--}
 orbitSampleAU : PlanetDef -> Float -> ( Float, Float )
 orbitSampleAU p eccAnom =
     let
@@ -301,6 +511,20 @@ orbitSampleAU p eccAnom =
     ( rAU * cos lonRad, rAU * sin lonRad )
 
 
+{-| Orbital angle (radians, CCW for prograde, CW for negative periodDays) of a moon at epochSec.
+-}
+moonAngleRad : MoonDef -> Float -> Float
+moonAngleRad moon epochSec =
+    let
+        d =
+            daysSinceJ2000 epochSec
+
+        deg =
+            normDeg (moon.l0Deg + (360.0 / moon.periodDays) * d)
+    in
+    degToRad deg
+
+
 {-| Geocentric ecliptic longitude of Earth's Moon (radians) at epochSec.
 -}
 computeMoonLonRad : Float -> Float
@@ -313,6 +537,80 @@ computeMoonLonRad epochSec =
             normDeg (218.316 + 13.176396 * d)
     in
     degToRad lDeg
+
+
+{-| Earth's solar rotation angle (radians) synced to UTC time of day so that
+at 12:00 UTC the Prime Meridian (Europe/Africa) faces the Sun (+X right),
+and at 19:00 UTC North/South America are in bright midday sun!
+-}
+earthRotationRad : Float -> Float
+earthRotationRad epochSec =
+    let
+        dayFrac =
+            (epochSec / 86400.0) - toFloat (floor (epochSec / 86400.0))
+    in
+    -- At dayFrac = 0.5 (12:00 UTC), subsolar longitude = 0 rad (Prime Meridian faces +X Sun).
+    (dayFrac - 0.5) * 2.0 * pi
+
+
+{-| Real Lunar Phase & Sun Illumination computed from geocentric Moon longitude minus Sun longitude.
+  - elongation = 0 deg   -> NEW MOON (0% lit)
+  - elongation = 90 deg  -> FIRST QUARTER (50% lit)
+  - elongation = 180 deg -> FULL MOON (100% lit)
+  - elongation = 270 deg -> LAST QUARTER (50% lit)
+-}
+computeMoonPhase : BodyPos -> Float -> MoonPhaseInfo
+computeMoonPhase earthPos epochSec =
+    let
+        sunLonDeg =
+            normDeg (earthPos.lonDeg + 180.0)
+
+        moonLonDeg =
+            normDeg (radToDeg (computeMoonLonRad epochSec))
+
+        elongDeg =
+            normDeg (moonLonDeg - sunLonDeg)
+
+        elongRad =
+            degToRad elongDeg
+
+        illum =
+            clamp 0 100 (round (50.0 * (1.0 - cos elongRad)))
+
+        age =
+            (elongDeg / 360.0) * 29.53059
+
+        status =
+            if elongDeg < 12.0 || elongDeg >= 348.0 then
+                "NEW MOON"
+
+            else if elongDeg < 78.0 then
+                "WAXING CRESCENT"
+
+            else if elongDeg < 102.0 then
+                "FIRST QUARTER"
+
+            else if elongDeg < 168.0 then
+                "WAXING GIBBOUS"
+
+            else if elongDeg < 192.0 then
+                "FULL MOON"
+
+            else if elongDeg < 258.0 then
+                "WANING GIBBOUS"
+
+            else if elongDeg < 282.0 then
+                "LAST QUARTER"
+
+            else
+                "WANING CRESCENT"
+    in
+    { elongationDeg = elongDeg
+    , elongationRad = elongRad
+    , illumPct = illum
+    , ageDays = age
+    , status = status
+    }
 
 
 
@@ -353,7 +651,6 @@ civilFromEpochSec epochSec =
         minute =
             modBy 60 (clampedSec // 60)
 
-        -- Shift epoch from 1970-01-01 to 0000-03-01
         z =
             totalDays + 719468
 

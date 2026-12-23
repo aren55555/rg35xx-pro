@@ -147,4 +147,130 @@ func TestSolarSystemElmGameBootsAndScrubsTimeWithJoysticks(t *testing.T) {
 	}
 	rend.Render(frame.Draws)
 	savePreview("solar-inner.png", rend.Canvas)
+
+	// Helper to tap a button cleanly for one frame and release.
+	tap := func(p elmhost.PadState) elmhost.Frame {
+		t.Helper()
+		if err := host.SendGamepads([4]elmhost.PadState{p}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatal(err)
+		}
+		if err := host.SendGamepads([4]elmhost.PadState{}); err != nil {
+			t.Fatal(err)
+		}
+		f, err := host.Step(16.666)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+
+	// 6. Focus Earth (Y from Mars) and press X to enter Special Earth Presentation (ZoomPlanet)!
+	tap(elmhost.PadState{Y: true})
+	frame = tap(elmhost.PadState{X: true})
+	if !hasText(frame, "EARTH & MOON (LIVE)") || !hasText(frame, "MOON STATUS") || !hasText(frame, "FULL MOON") || !hasText(frame, "DAY: AMERICAS") {
+		t.Fatalf("expected Special Earth Presentation with FULL MOON & DAY: AMERICAS at 2026-12-23 19:15 UTC")
+	}
+	if !hasText(frame, "SUN") || !hasText(frame, "NIGHT") || !hasText(frame, "DAY") || !hasText(frame, "HOURS") {
+		t.Fatalf("expected Sun/Day/Night indicators and HOURS gear in Earth view")
+	}
+	rend.Render(frame.Draws)
+	savePreview("solar-earth-full.png", rend.Canvas)
+
+	// 7. Scrub forward ~7.4 days on Right Stick in Earth view -> Moon orbits to LAST QUARTER & globe rotates!
+	if err := host.SendGamepads([4]elmhost.PadState{{RightX: 1.0}}); err != nil {
+		t.Fatal(err)
+	}
+	for range 28 {
+		frame, err = host.Step(33.333)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := host.SendGamepads([4]elmhost.PadState{}); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = host.Step(16.666)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasText(frame, "FULL MOON") {
+		t.Fatalf("expected lunar phase to advance away from FULL MOON after scrubbing ~7.4 days")
+	}
+	if !hasText(frame, "LAST QUARTER") && !hasText(frame, "WANING GIBBOUS") && !hasText(frame, "WANING CRESCENT") {
+		t.Fatalf("expected waning lunar phase after scrubbing ~7.4 days forward from Full Moon")
+	}
+	rend.Render(frame.Draws)
+	savePreview("solar-earth-waning.png", rend.Canvas)
+
+	// 8. Scrub forward another ~4.2 days -> Waning Crescent approaching New Moon!
+	if err := host.SendGamepads([4]elmhost.PadState{{RightX: 1.0}}); err != nil {
+		t.Fatal(err)
+	}
+	for range 16 {
+		frame, err = host.Step(33.333)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := host.SendGamepads([4]elmhost.PadState{}); err != nil {
+		t.Fatal(err)
+	}
+	frame, err = host.Step(16.666)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rend.Render(frame.Draws)
+	savePreview("solar-earth-crescent.png", rend.Canvas)
+
+	// Snap back to live NOW before checking other planets.
+	tap(elmhost.PadState{B: true})
+
+	// 9. Switch to Venus (Y) and Mercury (Y) in Moon View -> both must clearly indicate NO NATURAL MOONS!
+	frame = tap(elmhost.PadState{Y: true})
+	if !hasText(frame, "VENUS") || !hasText(frame, "NO NATURAL MOONS") || !hasText(frame, "0 MOONS") {
+		t.Fatalf("expected Venus moon view to indicate NO NATURAL MOONS / 0 MOONS")
+	}
+	frame = tap(elmhost.PadState{Y: true})
+	if !hasText(frame, "MERCURY") || !hasText(frame, "NO NATURAL MOONS") || !hasText(frame, "0 MOONS") {
+		t.Fatalf("expected Mercury moon view to indicate NO NATURAL MOONS / 0 MOONS")
+	}
+	rend.Render(frame.Draws)
+	savePreview("solar-mercury-nomoons.png", rend.Canvas)
+
+	// 10. Cycle to Jupiter (A x 4: Venus -> Earth -> Mars -> Jupiter) and verify Galilean moons!
+	tap(elmhost.PadState{A: true})
+	tap(elmhost.PadState{A: true})
+	tap(elmhost.PadState{A: true})
+	frame = tap(elmhost.PadState{A: true})
+	if !hasText(frame, "JUPITER") || !hasText(frame, "IO") || !hasText(frame, "EUROPA") || !hasText(frame, "GANYMEDE") || !hasText(frame, "CALLISTO") {
+		t.Fatalf("expected Jupiter moon view to show IO, EUROPA, GANYMEDE, CALLISTO")
+	}
+	rend.Render(frame.Draws)
+	savePreview("solar-jupiter-moons.png", rend.Canvas)
+
+	// 11. Cycle to Saturn (A) and verify major moons including TITAN!
+	frame = tap(elmhost.PadState{A: true})
+	if !hasText(frame, "SATURN") || !hasText(frame, "TITAN") || !hasText(frame, "ENCELADUS") || !hasText(frame, "146 MOONS") {
+		t.Fatalf("expected Saturn moon view to show TITAN, ENCELADUS, and 146 MOONS")
+	}
+	rend.Render(frame.Draws)
+	savePreview("solar-saturn-moons.png", rend.Canvas)
+
+	// 12. Cycle to Neptune (A x 2: Uranus -> Neptune) and verify retrograde TRITON!
+	tap(elmhost.PadState{A: true})
+	frame = tap(elmhost.PadState{A: true})
+	if !hasText(frame, "NEPTUNE") || !hasText(frame, "TRITON") {
+		t.Fatalf("expected Neptune moon view to show TRITON")
+	}
+	rend.Render(frame.Draws)
+	savePreview("solar-neptune-moons.png", rend.Canvas)
+
+	// 13. Press X in Planet Moon View to return to ALL 8 PLANETS!
+	frame = tap(elmhost.PadState{X: true})
+	if !hasText(frame, "ALL 8 PLANETS") {
+		t.Fatalf("expected X from Planet Moon View to return to ALL 8 PLANETS")
+	}
 }

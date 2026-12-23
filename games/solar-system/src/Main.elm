@@ -22,6 +22,7 @@ import Browser.Events
 import Html exposing (Html)
 import Json.Decode as D
 import Json.Encode as E
+import PlanetView
 import Ports
 
 
@@ -107,6 +108,7 @@ emptyPad =
 type ZoomMode
     = ZoomAll
     | ZoomInner
+    | ZoomPlanet
 
 
 type alias SpeedGear =
@@ -343,17 +345,44 @@ stepFrame dt model0 =
             else
                 ( model0.gearIdx, [] )
 
+        focusedPlanet =
+            Astronomy.planets
+                |> List.drop model0.focusedIdx
+                |> List.head
+
+        isFocusedInner =
+            focusedPlanet |> Maybe.map .isInner |> Maybe.withDefault True
+
         ( zoom1, sfxZoom ) =
             if justPressed .x model0 then
                 case model0.zoomMode of
                     ZoomAll ->
-                        ( ZoomInner, [ "zoom_swoosh" ] )
+                        if isFocusedInner then
+                            ( ZoomInner, [ "zoom_swoosh" ] )
+
+                        else
+                            ( ZoomPlanet, [ "zoom_swoosh" ] )
 
                     ZoomInner ->
+                        ( ZoomPlanet, [ "zoom_swoosh" ] )
+
+                    ZoomPlanet ->
                         ( ZoomAll, [ "zoom_swoosh" ] )
 
             else
                 ( model0.zoomMode, [] )
+
+        -- Auto-pick comfortable gear when entering/leaving Planet Moon View:
+        -- HOURS gear makes Earth's rotation & lunar phases silky smooth on the sticks!
+        gear2 =
+            if zoom1 == ZoomPlanet && model0.zoomMode /= ZoomPlanet then
+                0
+
+            else if zoom1 == ZoomAll && model0.zoomMode == ZoomPlanet && gear1 == 0 then
+                1
+
+            else
+                gear1
 
         -- Cycle focused planet with A (next) / Y (prev) or D-pad Up / Down
         planetCount =
@@ -376,14 +405,14 @@ stepFrame dt model0 =
             else
                 ( model0.showLabels, [] )
 
-        -- Smooth zoom interpolation (also nudgeable with Right Stick Y!)
+        -- Smooth zoom interpolation between ZoomAll (0.0) and ZoomInner (1.0)
         targetZoom =
             case zoom1 of
-                ZoomAll ->
-                    0.0
-
                 ZoomInner ->
                     1.0
+
+                _ ->
+                    0.0
 
         zoomLerp1 =
             model0.zoomLerp + (targetZoom - model0.zoomLerp) * min 1.0 (dt * 9.0)
@@ -412,7 +441,7 @@ stepFrame dt model0 =
 
         -- Proportional dual-joystick + D-pad time scrubbing!
         gear =
-            gearAt gear1
+            gearAt gear2
 
         lxCurve =
             analogResponse model0.pad.lx
@@ -510,7 +539,7 @@ stepFrame dt model0 =
         , simEpochSec = timeStep.simEpoch
         , isLive = timeStep.isLive
         , cruisePlaying = timeStep.cruise
-        , gearIdx = gear1
+        , gearIdx = gear2
         , zoomMode = zoom1
         , zoomLerp = zoomLerp1
         , focusedIdx = focus1
@@ -749,19 +778,47 @@ emitFrame model sfx =
                             , hasRings = False
                             , isInner = True
                             , fact = "YOU ARE HERE!"
+                            , totalMoons = 1
+                            , moons = []
                             }
                     , earthPos
                     )
 
+        viewportDraws =
+            case model.zoomMode of
+                ZoomPlanet ->
+                    PlanetView.renderPlanetViewport
+                        { panelBg = pal.panelBg
+                        , panelAlt = pal.panelAlt
+                        , panelBorder = pal.panelBorder
+                        , orbitDim = pal.orbitDim
+                        , orbitHi = pal.orbitHi
+                        , accent = pal.accent
+                        , accentBright = pal.accentBright
+                        , gold = pal.gold
+                        , green = pal.green
+                        , textPrimary = pal.textPrimary
+                        , textMuted = pal.textMuted
+                        }
+                        model.simEpochSec
+                        model.animTime
+                        model.showLabels
+                        (Tuple.first focusedPair)
+                        earthPos
+                        ++ renderTimeStickGauge pal model
+
+                _ ->
+                    renderOrbits pal model
+                        ++ renderAsteroidBelt model.zoomLerp
+                        ++ renderSun model.animTime
+                        ++ renderEarthSightline pal model.zoomLerp earthPos focusedPair
+                        ++ renderPlanets pal model earthPos planetPositions
+                        ++ renderViewportOverlays pal model
+
         draws =
             [ drawRect 0 0 384 240 pal.bg ]
                 ++ renderStars model.animTime
-                ++ renderOrbits pal model
-                ++ renderAsteroidBelt model.zoomLerp
-                ++ renderSun model.animTime
-                ++ renderEarthSightline pal model.zoomLerp earthPos focusedPair
-                ++ renderPlanets pal model earthPos planetPositions
-                ++ renderViewportOverlays pal model
+                ++ viewportDraws
                 ++ renderSidebar pal model earthPos focusedPair
                 ++ renderHeader pal model
                 ++ renderFooter pal model
@@ -1021,70 +1078,72 @@ renderViewportOverlays pal model =
                 ZoomInner ->
                     "INNER (TRUE AU)"
 
-        scrubGauge =
-            let
-                -- Live analog stick scrub bar at bottom-left of viewport
-                barX =
-                    8.0
-
-                barY =
-                    209.0
-
-                barW =
-                    96.0
-
-                centerBarX =
-                    barX + barW / 2
-
-                rawStick =
-                    if abs model.pad.rx > 0.14 then
-                        model.pad.rx
-
-                    else if abs model.pad.lx > 0.14 then
-                        model.pad.lx
-
-                    else if model.pad.right then
-                        0.7
-
-                    else if model.pad.left then
-                        -0.7
-
-                    else
-                        0.0
-
-                fillW =
-                    abs rawStick * (barW / 2 - 2)
-
-                fillX =
-                    if rawStick >= 0 then
-                        centerBarX
-
-                    else
-                        centerBarX - fillW
-
-                barCol =
-                    if abs model.pad.rx > 0.14 then
-                        btnColorA
-
-                    else
-                        pal.gold
-            in
-            [ drawRect barX barY barW 7 pal.panelBg
-            , drawRect barX barY barW 1 pal.panelBorder
-            , drawRect barX (barY + 6) barW 1 pal.panelBorder
-            , drawRect centerBarX barY 1 7 pal.textMuted
-            ]
-                ++ (if fillW > 1 then
-                        [ drawRect fillX (barY + 1) fillW 5 barCol ]
-
-                    else
-                        []
-                   )
+                ZoomPlanet ->
+                    "PLANET MOONS"
     in
-    [ drawText zoomBadge 8 24 pal.accentBright 0 1
-    , drawText "TIME STICK" 8 199 pal.textMuted 0 1
+    drawText zoomBadge 8 24 pal.accentBright 0 1 :: renderTimeStickGauge pal model
+
+
+renderTimeStickGauge : Palette -> Model -> List E.Value
+renderTimeStickGauge pal model =
+    let
+        barX =
+            8.0
+
+        barY =
+            209.0
+
+        barW =
+            96.0
+
+        centerBarX =
+            barX + barW / 2
+
+        rawStick =
+            if abs model.pad.rx > 0.14 then
+                model.pad.rx
+
+            else if abs model.pad.lx > 0.14 then
+                model.pad.lx
+
+            else if model.pad.right then
+                0.7
+
+            else if model.pad.left then
+                -0.7
+
+            else
+                0.0
+
+        fillW =
+            abs rawStick * (barW / 2 - 2)
+
+        fillX =
+            if rawStick >= 0 then
+                centerBarX
+
+            else
+                centerBarX - fillW
+
+        barCol =
+            if abs model.pad.rx > 0.14 then
+                btnColorA
+
+            else
+                pal.gold
+    in
+    [ drawText "TIME STICK" 8 199 pal.textMuted 0 1
+    , drawRect barX barY barW 7 pal.panelBg
+    , drawRect barX barY barW 1 pal.panelBorder
+    , drawRect barX (barY + 6) barW 1 pal.panelBorder
+    , drawRect centerBarX barY 1 7 pal.textMuted
     ]
-        ++ scrubGauge
+        ++ (if fillW > 1 then
+                [ drawRect fillX (barY + 1) fillW 5 barCol ]
+
+            else
+                []
+           )
 
 
 renderSidebar : Palette -> Model -> BodyPos -> ( PlanetDef, BodyPos ) -> List E.Value
@@ -1180,19 +1239,41 @@ renderSidebar pal model earthPos ( focused, fPos ) =
     , drawText ("OFFSET: " ++ deltaStr) (sx + sw / 2) 68 pal.accentBright 1 1
     , drawText ("GEAR [L/R]: " ++ gear.label) (sx + sw / 2) 81 pal.textMuted 1 1
 
-    -- Focused Planet Telemetry Card
-    , drawRect (sx + 4) 100 (sw - 6) 118 pal.panelAlt
-    , drawRect (sx + 4) 100 (sw - 6) 1 pal.gold
-    , drawRect (sx + 4) 217 (sw - 6) 1 pal.panelBorder
-    , drawCircle (sx + 20) 115 (min 7 (focused.radiusPx + 1.5)) focused.color True
-    , drawText focused.name (sx + 34) 111 pal.gold 0 1
-    , drawText ("SUN:   " ++ sunDistStr) (sx + 10) 131 pal.textPrimary 0 1
-    , drawText ("EARTH: " ++ earthDistStr) (sx + 10) 143 pal.accentBright 0 1
-    , drawText ("LON:   " ++ lonStr) (sx + 10) 155 pal.textPrimary 0 1
-    , drawText ("ORBIT: " ++ focused.periodLabel) (sx + 10) 167 pal.textMuted 0 1
-    , drawRect (sx + 8) 180 (sw - 14) 1 pal.panelBorder
-    , drawText (String.left 20 focused.fact) (sx + sw / 2) 187 pal.gold 1 1
+    -- Focused Planet Telemetry Card (or Planet Moons / Earth Lunar Status Card in ZoomPlanet)
     ]
+        ++ (if model.zoomMode == ZoomPlanet then
+                PlanetView.renderPlanetSidebar
+                    { panelBg = pal.panelBg
+                    , panelAlt = pal.panelAlt
+                    , panelBorder = pal.panelBorder
+                    , orbitDim = pal.orbitDim
+                    , orbitHi = pal.orbitHi
+                    , accent = pal.accent
+                    , accentBright = pal.accentBright
+                    , gold = pal.gold
+                    , green = pal.green
+                    , textPrimary = pal.textPrimary
+                    , textMuted = pal.textMuted
+                    }
+                    model.simEpochSec
+                    sx
+                    focused
+                    earthPos
+
+            else
+                [ drawRect (sx + 4) 100 (sw - 6) 118 pal.panelAlt
+                , drawRect (sx + 4) 100 (sw - 6) 1 pal.gold
+                , drawRect (sx + 4) 217 (sw - 6) 1 pal.panelBorder
+                , drawCircle (sx + 20) 115 (min 7 (focused.radiusPx + 1.5)) focused.color True
+                , drawText focused.name (sx + 34) 111 pal.gold 0 1
+                , drawText ("SUN:   " ++ sunDistStr) (sx + 10) 131 pal.textPrimary 0 1
+                , drawText ("EARTH: " ++ earthDistStr) (sx + 10) 143 pal.accentBright 0 1
+                , drawText ("LON:   " ++ lonStr) (sx + 10) 155 pal.textPrimary 0 1
+                , drawText ("MOONS: " ++ String.fromInt focused.totalMoons) (sx + 10) 167 pal.textMuted 0 1
+                , drawRect (sx + 8) 180 (sw - 14) 1 pal.panelBorder
+                , drawText (String.left 20 focused.fact) (sx + sw / 2) 187 pal.gold 1 1
+                ]
+           )
         ++ drawButtonCap (round sx + 12) 202 "Y" btnColorY
         ++ drawButtonCap (round sx + 26) 202 "A" btnColorA
         ++ [ drawText "PLANET" (sx + 42) 203 pal.textMuted 0 1 ]
@@ -1225,18 +1306,41 @@ renderHeader pal model =
 
 
 renderFooter : Palette -> Model -> List E.Value
-renderFooter pal _ =
+renderFooter pal model =
+    let
+        focusedInner =
+            Astronomy.planets
+                |> List.drop model.focusedIdx
+                |> List.head
+                |> Maybe.map .isInner
+                |> Maybe.withDefault True
+
+        xLabel =
+            case model.zoomMode of
+                ZoomPlanet ->
+                    "SOLAR"
+
+                ZoomInner ->
+                    "MOONS"
+
+                ZoomAll ->
+                    if focusedInner then
+                        "ZOOM "
+
+                    else
+                        "MOONS"
+    in
     [ drawRect 0 223 384 17 pal.footerBg
     , drawRect 0 223 384 1 pal.panelBorder
     , drawText "STICKS:TIME" 6 229 pal.gold 0 1
     ]
-        ++ drawButtonCap 78 227 "X" btnColorX
-        ++ [ drawText "ZOOM" 91 229 pal.textMuted 0 1 ]
-        ++ drawButtonCap 120 227 "B" btnColorB
-        ++ [ drawText "NOW" 133 229 pal.textMuted 0 1 ]
-        ++ drawButtonCap 157 227 "Y" btnColorY
-        ++ drawButtonCap 169 227 "A" btnColorA
-        ++ [ drawText "PLANET  [L/R]SPD  [SEL]LBL" 183 229 pal.textMuted 0 1 ]
+        ++ drawButtonCap 76 227 "X" btnColorX
+        ++ [ drawText xLabel 89 229 pal.textMuted 0 1 ]
+        ++ drawButtonCap 122 227 "B" btnColorB
+        ++ [ drawText "NOW" 135 229 pal.textMuted 0 1 ]
+        ++ drawButtonCap 158 227 "Y" btnColorY
+        ++ drawButtonCap 170 227 "A" btnColorA
+        ++ [ drawText "PLANET  [L/R]SPD  [SEL]LBL" 184 229 pal.textMuted 0 1 ]
 
 
 
