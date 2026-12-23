@@ -208,6 +208,26 @@ function StorefrontApp() {
                   <label>RSS 2.0 Feed URL</label>
                   <div class="gb-code-box gb-mono">{absoluteFeedUrl()}</div>
                 </div>
+                <Show when={feed().sourceCommit || feed().toolCommit}>
+                  <div class="gb-grid2">
+                    <Show when={feed().sourceCommit}>
+                      <div class="gb-field">
+                        <label>Library Source Commit</label>
+                        <div class="gb-code-box gb-mono" title={feed().sourceCommit}>
+                          {feed().sourceCommit.slice(0, 12)}
+                        </div>
+                      </div>
+                    </Show>
+                    <Show when={feed().toolCommit}>
+                      <div class="gb-field">
+                        <label>Catalog Tool Commit</label>
+                        <div class="gb-code-box gb-mono" title={feed().toolCommit}>
+                          {feed().toolCommit.slice(0, 12)}
+                        </div>
+                      </div>
+                    </Show>
+                  </div>
+                </Show>
               </div>
             </details>
           </footer>

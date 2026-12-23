@@ -24,6 +24,8 @@ export interface RSSGameFeed {
   lastBuildDate: string;
   publisherId: string;
   pubkeyHex: string;
+  toolCommit: string;
+  sourceCommit: string;
   items: RSSCartridgeItem[];
 }
 
@@ -104,6 +106,8 @@ export async function fetchRSSFeed(feedUrl = "feed.xml"): Promise<RSSGameFeed> {
     lastBuildDate: childText(channel, "lastBuildDate"),
     publisherId: gbText(channel, "publisherId"),
     pubkeyHex: gbText(channel, "pubkey"),
+    toolCommit: gbText(channel, "toolCommit"),
+    sourceCommit: gbText(channel, "sourceCommit"),
     items,
   };
 }

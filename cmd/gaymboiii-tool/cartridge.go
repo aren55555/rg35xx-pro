@@ -225,6 +225,8 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 	keyPath := fs.String("key", cartridge.DefaultSigningKeyPath(), "path to Ed25519 publisher private key")
 	publisherID := fs.String("publisher-id", cartridge.BuiltinPublisherID, "publisher ID")
 	publisherName := fs.String("publisher-name", cartridge.BuiltinPublisherName, "publisher display name")
+	toolSHA := fs.String("tool-sha", "", "git commit SHA of gaymboiii-tool (auto-detected if omitted)")
+	sourceSHA := fs.String("source-sha", "", "git commit SHA of the game library source repo (auto-detected if omitted)")
 	outDir := fs.String("out-dir", ".build/catalog", "output directory for RSS 2.0 feed.xml, covers/, and index.html")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -243,6 +245,9 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("no *.gbcart.tar.gz archives found in %s", *dir)
 	}
 
+	resolvedTool := resolveToolCommit(*toolSHA)
+	resolvedSource := resolveSourceCommit(*sourceSHA, ".")
+
 	cat, err := cartridge.BuildCatalog(cartridge.CatalogOptions{
 		ArchivePaths:  matches,
 		BaseURL:       *baseURL,
@@ -250,13 +255,16 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 		SiteURL:       *siteURL,
 		PublisherID:   *publisherID,
 		PublisherName: *publisherName,
+		ToolCommit:    resolvedTool,
+		SourceCommit:  resolvedSource,
 		PrivateKey:    priv,
 		OutDir:        *outDir,
 	})
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(stdout, "Generated signed RSS 2.0 game feed (%s, %d cartridges) in %s\n", cartridge.RSSFeedFilename, len(cat.Entries), *outDir)
+	_, _ = fmt.Fprintf(stdout, "Generated signed RSS 2.0 game feed (%s, %d cartridges, tool=%s, source=%s) in %s\n",
+		cartridge.RSSFeedFilename, len(cat.Entries), shortCommitSHA(resolvedTool), shortCommitSHA(resolvedSource), *outDir)
 	return nil
 }
 
@@ -309,6 +317,8 @@ func runCartridgeServe(args []string, stdout, stderr io.Writer) error {
 		ArchivePaths:  stagedArcs,
 		PublisherID:   *publisherID,
 		PublisherName: *publisherName,
+		ToolCommit:    resolveToolCommit(""),
+		SourceCommit:  resolveSourceCommit("", "."),
 		PrivateKey:    priv,
 		OutDir:        stageDir,
 	})
@@ -330,7 +340,7 @@ func runCartridgeServe(args []string, stdout, stderr io.Writer) error {
 	_, _ = fmt.Fprintf(stdout, "Serving signed GAYMBOIII RSS 2.0 game feed (%d cartridges):\n", len(cat.Entries))
 	_, _ = fmt.Fprintf(stdout, "  RSS Feed URL: http://%s:%d/%s\n", lanIP, port, cartridge.RSSFeedFilename)
 	_, _ = fmt.Fprintf(stdout, "  Publisher:    %s (%s)\n", cat.PublisherName, cat.PublisherPubkeyHex)
-	_, _ = fmt.Fprintln(stdout, "  Paste the RSS Feed URL into the Parent Portal -> Safety -> Advanced -> Custom Game RSS Feed URL.")
+	_, _ = fmt.Fprintln(stdout, "  Paste the RSS Feed URL into Console Setup -> Safety -> Advanced -> Custom Game RSS Feed URL.")
 
 	fsHandler := http.FileServer(http.Dir(stageDir))
 	srv := &http.Server{

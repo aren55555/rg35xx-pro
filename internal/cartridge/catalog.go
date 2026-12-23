@@ -25,6 +25,8 @@ type CatalogOptions struct {
 	SiteURL       string // Optional public web page URL for RSS <channel><link>
 	PublisherID   string
 	PublisherName string
+	ToolCommit    string // Optional git commit SHA of the gaymboiii-tool binary generating the catalog
+	SourceCommit  string // Optional git commit SHA of the source repository building the library
 	PrivateKey    ed25519.PrivateKey
 	OutDir        string
 	GeneratedAt   time.Time
@@ -150,7 +152,11 @@ func BuildCatalog(opts CatalogOptions) (*settingspb.CartridgeCatalog, error) {
 		Entries:            entries,
 	}
 
-	rssBytes, err := MarshalRSSCatalog(cat, opts.SiteURL, opts.PrivateKey)
+	rssBytes, err := MarshalRSSCatalogWithMeta(cat, RSSMeta{
+		SiteLink:     opts.SiteURL,
+		ToolCommit:   opts.ToolCommit,
+		SourceCommit: opts.SourceCommit,
+	}, opts.PrivateKey)
 	if err != nil {
 		return nil, err
 	}

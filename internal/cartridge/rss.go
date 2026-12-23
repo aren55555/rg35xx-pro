@@ -96,13 +96,24 @@ type rssOutDoc struct {
 	Channel rssOutChannel `xml:"channel"`
 }
 
+// RSSMeta carries optional channel-level publishing and commit provenance metadata
+// emitted in the RSS 2.0 <channel> element.
+type RSSMeta struct {
+	SiteLink     string
+	ToolCommit   string
+	SourceCommit string
+}
+
 type rssOutChannel struct {
 	Title         string       `xml:"title"`
 	Link          string       `xml:"link,omitempty"`
 	Description   string       `xml:"description"`
+	Generator     string       `xml:"generator,omitempty"`
 	LastBuildDate string       `xml:"lastBuildDate,omitempty"`
 	PublisherID   string       `xml:"gb:publisherId"`
 	PubKeyHex     string       `xml:"gb:pubkey"`
+	ToolCommit    string       `xml:"gb:toolCommit,omitempty"`
+	SourceCommit  string       `xml:"gb:sourceCommit,omitempty"`
 	SignatureHex  string       `xml:"gb:signature"`
 	Items         []rssOutItem `xml:"item"`
 }
@@ -142,6 +153,12 @@ type rssOutGUID struct {
 
 // MarshalRSSCatalog encodes cat into a standard RSS 2.0 XML feed signed with priv.
 func MarshalRSSCatalog(cat *settingspb.CartridgeCatalog, siteLink string, priv ed25519.PrivateKey) ([]byte, error) {
+	return MarshalRSSCatalogWithMeta(cat, RSSMeta{SiteLink: siteLink}, priv)
+}
+
+// MarshalRSSCatalogWithMeta encodes cat into a signed RSS 2.0 XML feed including optional
+// tool and source repository commit provenance.
+func MarshalRSSCatalogWithMeta(cat *settingspb.CartridgeCatalog, meta RSSMeta, priv ed25519.PrivateKey) ([]byte, error) {
 	if cat == nil {
 		return nil, errors.New("nil catalog")
 	}
@@ -192,16 +209,29 @@ func MarshalRSSCatalog(cat *settingspb.CartridgeCatalog, siteLink string, priv e
 	if title == "" {
 		title = "GAYMBOIII Games"
 	}
+	toolSHA := strings.TrimSpace(meta.ToolCommit)
+	sourceSHA := strings.TrimSpace(meta.SourceCommit)
+	generator := "gaymboiii-tool"
+	if toolSHA != "" {
+		shortTool := toolSHA
+		if len(shortTool) > 7 {
+			shortTool = shortTool[:7]
+		}
+		generator = fmt.Sprintf("gaymboiii-tool (%s)", shortTool)
+	}
 	doc := rssOutDoc{
 		Version: "2.0",
 		XMLNSGB: RSSNamespace,
 		Channel: rssOutChannel{
 			Title:         title,
-			Link:          strings.TrimSpace(siteLink),
+			Link:          strings.TrimSpace(meta.SiteLink),
 			Description:   fmt.Sprintf("Signed GAYMBOIII cartridges published by %s.", title),
+			Generator:     generator,
 			LastBuildDate: rfcDate,
 			PublisherID:   cat.PublisherId,
 			PubKeyHex:     strings.ToLower(strings.TrimSpace(cat.PublisherPubkeyHex)),
+			ToolCommit:    toolSHA,
+			SourceCommit:  sourceSHA,
 			SignatureHex:  sigHex,
 			Items:         items,
 		},
@@ -233,6 +263,8 @@ type rssInChannel struct {
 	LastBuildDate string      `xml:"lastBuildDate"`
 	PublisherID   string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 publisherId"`
 	PubKeyHex     string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 pubkey"`
+	ToolCommit    string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 toolCommit"`
+	SourceCommit  string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 sourceCommit"`
 	SignatureHex  string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 signature"`
 	Items         []rssInItem `xml:"item"`
 }
@@ -266,23 +298,30 @@ type rssInItem struct {
 // ParseRSSCatalog decodes a signed GAYMBOIII RSS 2.0 XML feed into a CartridgeCatalog
 // and returns the raw 64-byte Ed25519 signature for keyring verification.
 func ParseRSSCatalog(raw []byte) (*settingspb.CartridgeCatalog, []byte, error) {
+	cat, sig, _, err := ParseRSSCatalogWithMeta(raw)
+	return cat, sig, err
+}
+
+// ParseRSSCatalogWithMeta decodes a signed GAYMBOIII RSS 2.0 XML feed along with its
+// channel-level provenance metadata (site link, tool commit SHA, and source repo commit SHA).
+func ParseRSSCatalogWithMeta(raw []byte) (*settingspb.CartridgeCatalog, []byte, RSSMeta, error) {
 	var doc rssInDoc
 	if err := xml.Unmarshal(raw, &doc); err != nil {
-		return nil, nil, fmt.Errorf("parse RSS 2.0 feed: %w", err)
+		return nil, nil, RSSMeta{}, fmt.Errorf("parse RSS 2.0 feed: %w", err)
 	}
 	if strings.TrimSpace(doc.Version) != "" && strings.TrimSpace(doc.Version) != "2.0" {
-		return nil, nil, fmt.Errorf("unsupported RSS version %q (expected 2.0)", doc.Version)
+		return nil, nil, RSSMeta{}, fmt.Errorf("unsupported RSS version %q (expected 2.0)", doc.Version)
 	}
 	ch := doc.Channel
 	pubID := strings.TrimSpace(ch.PublisherID)
 	pubHex := strings.ToLower(strings.TrimSpace(ch.PubKeyHex))
 	if pubID == "" || pubHex == "" {
-		return nil, nil, errors.New("RSS feed missing required gb:publisherId or gb:pubkey")
+		return nil, nil, RSSMeta{}, errors.New("RSS feed missing required gb:publisherId or gb:pubkey")
 	}
 	sigHex := strings.ToLower(strings.TrimSpace(ch.SignatureHex))
 	sigBytes, err := hex.DecodeString(sigHex)
 	if err != nil || len(sigBytes) != ed25519.SignatureSize {
-		return nil, nil, errors.New("RSS feed missing valid 64-byte hex gb:signature")
+		return nil, nil, RSSMeta{}, errors.New("RSS feed missing valid 64-byte hex gb:signature")
 	}
 
 	var genUnix int64
@@ -299,27 +338,27 @@ func ParseRSSCatalog(raw []byte) (*settingspb.CartridgeCatalog, []byte, error) {
 	for _, it := range ch.Items {
 		id := strings.TrimSpace(it.ID)
 		if !IsValidID(id) {
-			return nil, nil, fmt.Errorf("RSS item has invalid gb:id %q", it.ID)
+			return nil, nil, RSSMeta{}, fmt.Errorf("RSS item has invalid gb:id %q", it.ID)
 		}
 		ver := strings.TrimSpace(it.Version)
 		if ver == "" || it.VersionCode == 0 {
-			return nil, nil, fmt.Errorf("RSS item %q missing gb:version or gb:versionCode", id)
+			return nil, nil, RSSMeta{}, fmt.Errorf("RSS item %q missing gb:version or gb:versionCode", id)
 		}
 		esrb, err := ParseESRBRating(it.ESRB)
 		if err != nil {
-			return nil, nil, fmt.Errorf("RSS item %q: %w", id, err)
+			return nil, nil, RSSMeta{}, fmt.Errorf("RSS item %q: %w", id, err)
 		}
 		catEnum, err := ParseCategory(it.Category)
 		if err != nil {
-			return nil, nil, fmt.Errorf("RSS item %q: %w", id, err)
+			return nil, nil, RSSMeta{}, fmt.Errorf("RSS item %q: %w", id, err)
 		}
 		rtEnum, err := ParseRuntime(it.Runtime)
 		if err != nil {
-			return nil, nil, fmt.Errorf("RSS item %q: %w", id, err)
+			return nil, nil, RSSMeta{}, fmt.Errorf("RSS item %q: %w", id, err)
 		}
 		dlURL := strings.TrimSpace(it.Enclosure.URL)
 		if dlURL == "" {
-			return nil, nil, fmt.Errorf("RSS item %q missing enclosure url", id)
+			return nil, nil, RSSMeta{}, fmt.Errorf("RSS item %q missing enclosure url", id)
 		}
 		covURL := ""
 		if it.Cover != nil {
@@ -363,5 +402,10 @@ func ParseRSSCatalog(raw []byte) (*settingspb.CartridgeCatalog, []byte, error) {
 		GeneratedAtUnixSec: genUnix,
 		Entries:            entries,
 	}
-	return cat, sigBytes, nil
+	meta := RSSMeta{
+		SiteLink:     strings.TrimSpace(ch.Link),
+		ToolCommit:   strings.TrimSpace(ch.ToolCommit),
+		SourceCommit: strings.TrimSpace(ch.SourceCommit),
+	}
+	return cat, sigBytes, meta, nil
 }

@@ -52,15 +52,37 @@ func TestRemoteCatalogDiscoverAndInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Build catalog with relative download/cover URLs directly inside hostDir.
+	// Build catalog with relative download/cover URLs directly inside hostDir,
+	// including distinct tool and library source commit SHAs.
+	const (
+		wantToolSHA   = "149d048deadbeef0000000000000000000000001"
+		wantSourceSHA = "abcdef1234567890000000000000000000000002"
+	)
 	if _, err := BuildCatalog(CatalogOptions{
 		ArchivePaths:  []string{arcV1},
 		PublisherID:   "remote-pub",
 		PublisherName: "Remote Studio",
+		ToolCommit:    wantToolSHA,
+		SourceCommit:  wantSourceSHA,
 		PrivateKey:    priv,
 		OutDir:        hostDir,
 	}); err != nil {
 		t.Fatal(err)
+	}
+	feedRaw, err := os.ReadFile(filepath.Join(hostDir, RSSFeedFilename))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, meta, err := ParseRSSCatalogWithMeta(feedRaw)
+	if err != nil {
+		t.Fatalf("ParseRSSCatalogWithMeta: %v", err)
+	}
+	if meta.ToolCommit != wantToolSHA || meta.SourceCommit != wantSourceSHA {
+		t.Fatalf("provenance mismatch: got tool=%q source=%q, want tool=%q source=%q",
+			meta.ToolCommit, meta.SourceCommit, wantToolSHA, wantSourceSHA)
+	}
+	if !bytes.Contains(feedRaw, []byte("<generator>gaymboiii-tool (149d048)</generator>")) {
+		t.Fatalf("expected <generator> with short tool SHA in feed.xml:\n%s", string(feedRaw))
 	}
 
 	srv := httptest.NewServer(http.FileServer(http.Dir(hostDir)))
