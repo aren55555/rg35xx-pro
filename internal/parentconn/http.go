@@ -238,10 +238,16 @@ const portalHTMLTemplate = `<!doctype html>
 <style>
   :root {
     --bg: #0c061a;
+    --bg-glow: #211044;
     --card: #170d2e;
     --border: #4a2a8c;
     --accent: #a86eff;
     --accent-hi: #d0b2ff;
+    --input-bg: #100822;
+    --btn-bg: #27154d;
+    --btn-active: #37206b;
+    --pri-a: #7c3aed;
+    --pri-b: #a855f7;
     --ok: #5ce088;
     --danger: #f25674;
     --text: #f3ecff;
@@ -251,10 +257,11 @@ const portalHTMLTemplate = `<!doctype html>
   body {
     margin: 0;
     padding: 16px;
-    background: radial-gradient(circle at top, #211044 0%, var(--bg) 65%);
+    background: radial-gradient(circle at top, var(--bg-glow) 0%, var(--bg) 65%);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
     min-height: 100vh;
+    transition: background-color 180ms ease;
   }
   .wrap { max-width: 480px; margin: 0 auto; }
   header {
@@ -312,7 +319,7 @@ const portalHTMLTemplate = `<!doctype html>
     padding: 9px 10px;
     border-radius: 9px;
     border: 1px solid var(--border);
-    background: #100822;
+    background: var(--input-bg);
     color: var(--text);
     font-size: 0.92rem;
   }
@@ -324,7 +331,7 @@ const portalHTMLTemplate = `<!doctype html>
     min-height: 42px;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #27154d;
+    background: var(--btn-bg);
     color: var(--text);
     font-weight: 700;
     font-size: 0.88rem;
@@ -336,9 +343,9 @@ const portalHTMLTemplate = `<!doctype html>
     align-items: center;
     justify-content: center;
   }
-  button:active { transform: scale(0.98); background: #37206b; }
+  button:active { transform: scale(0.98); background: var(--btn-active); }
   button.primary {
-    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    background: linear-gradient(135deg, var(--pri-a), var(--pri-b));
     border-color: var(--accent-hi);
     color: #fff;
   }
@@ -349,7 +356,7 @@ const portalHTMLTemplate = `<!doctype html>
   }
   .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .swatch { font-size: 0.74rem; padding: 9px 3px; }
-  .swatch.active { outline: 2px solid var(--ok); background: #3a2072; }
+  .swatch.active { outline: 2px solid var(--ok); background: var(--btn-active); }
   .title-row {
     background: rgba(255,255,255,0.03);
     border: 1px solid rgba(168,110,255,0.22);
@@ -430,23 +437,23 @@ const portalHTMLTemplate = `<!doctype html>
   </div>
 
   <div class="card">
-    <h2>Display &amp; Audio</h2>
+    <h2>Display &amp; Audio <span>LIVE</span></h2>
     <div class="swatches" style="margin-bottom:12px">
-      <button class="swatch" data-theme="COLOR_THEME_PURPLE" onclick="pickTheme('COLOR_THEME_PURPLE')">Purple</button>
-      <button class="swatch" data-theme="COLOR_THEME_RUBY" onclick="pickTheme('COLOR_THEME_RUBY')">Ruby</button>
-      <button class="swatch" data-theme="COLOR_THEME_TEAL" onclick="pickTheme('COLOR_THEME_TEAL')">Teal</button>
-      <button class="swatch" data-theme="COLOR_THEME_STEALTH" onclick="pickTheme('COLOR_THEME_STEALTH')">Stealth</button>
-      <button class="swatch" data-theme="COLOR_THEME_FOREST" onclick="pickTheme('COLOR_THEME_FOREST')">Forest</button>
+      <button class="swatch" data-theme="COLOR_THEME_PURPLE" onclick="pickTheme('COLOR_THEME_PURPLE', true)">Purple</button>
+      <button class="swatch" data-theme="COLOR_THEME_RUBY" onclick="pickTheme('COLOR_THEME_RUBY', true)">Ruby</button>
+      <button class="swatch" data-theme="COLOR_THEME_TEAL" onclick="pickTheme('COLOR_THEME_TEAL', true)">Teal</button>
+      <button class="swatch" data-theme="COLOR_THEME_STEALTH" onclick="pickTheme('COLOR_THEME_STEALTH', true)">Stealth</button>
+      <button class="swatch" data-theme="COLOR_THEME_FOREST" onclick="pickTheme('COLOR_THEME_FOREST', true)">Forest</button>
     </div>
     <div class="field">
       <label><span>Brightness</span><span id="lblBri">80%</span></label>
-      <input type="range" id="inBri" min="10" max="100" step="5" value="80" oninput="document.getElementById('lblBri').textContent=this.value+'%'">
+      <input type="range" id="inBri" min="10" max="100" step="5" value="80" oninput="document.getElementById('lblBri').textContent=this.value+'%';scheduleSave(150,'Brightness -> '+this.value+'%')" onchange="scheduleSave(0,'Brightness -> '+this.value+'%')">
     </div>
     <div class="field">
       <label><span>Volume</span><span id="lblVol">50%</span></label>
-      <input type="range" id="inVol" min="0" max="100" step="5" value="50" oninput="document.getElementById('lblVol').textContent=this.value+'%'">
+      <input type="range" id="inVol" min="0" max="100" step="5" value="50" oninput="document.getElementById('lblVol').textContent=this.value+'%';scheduleSave(150,'Volume -> '+this.value+'%')" onchange="scheduleSave(0,'Volume -> '+this.value+'%')">
     </div>
-    <label class="chk"><input type="checkbox" id="inMute"> Mute speaker</label>
+    <label class="chk"><input type="checkbox" id="inMute" onchange="scheduleSave(0,this.checked?'Speaker muted':'Speaker unmuted')"> Mute speaker</label>
   </div>
 
   <div class="card">
@@ -460,17 +467,17 @@ const portalHTMLTemplate = `<!doctype html>
     <div class="grid2 field">
       <div>
         <label>Weekday Limit (min)</label>
-        <input type="number" id="inWeekday" min="0" max="1440" value="0">
+        <input type="number" id="inWeekday" min="0" max="1440" value="0" oninput="scheduleSave(450,'Weekday limit updated')" onchange="scheduleSave(0,'Weekday limit updated')">
       </div>
       <div>
         <label>Weekend Limit (min)</label>
-        <input type="number" id="inWeekend" min="0" max="1440" value="0">
+        <input type="number" id="inWeekend" min="0" max="1440" value="0" oninput="scheduleSave(450,'Weekend limit updated')" onchange="scheduleSave(0,'Weekend limit updated')">
       </div>
     </div>
-    <label class="chk field"><input type="checkbox" id="inBedEn"> Enable Bedtime Quiet Hours</label>
+    <label class="chk field"><input type="checkbox" id="inBedEn" onchange="scheduleSave(0,this.checked?'Bedtime enabled':'Bedtime disabled')"> Enable Bedtime Quiet Hours</label>
     <div class="grid2 field">
-      <div><label>Bedtime Start</label><input type="time" id="inBedStart" value="20:00"></div>
-      <div><label>Bedtime End</label><input type="time" id="inBedEnd" value="07:00"></div>
+      <div><label>Bedtime Start</label><input type="time" id="inBedStart" value="20:00" onchange="scheduleSave(0,'Bedtime schedule updated')"></div>
+      <div><label>Bedtime End</label><input type="time" id="inBedEnd" value="07:00" onchange="scheduleSave(0,'Bedtime schedule updated')"></div>
     </div>
   </div>
 
@@ -478,20 +485,20 @@ const portalHTMLTemplate = `<!doctype html>
     <h2>Network &amp; Update Policy</h2>
     <div class="field">
       <label>Network Mode</label>
-      <select id="inNetMode">
+      <select id="inNetMode" onchange="scheduleSave(0,'Network mode updated')">
         <option value="NETWORK_MODE_OFFLINE_ONLY">Offline Only (Default)</option>
         <option value="NETWORK_MODE_LAN_COOP">LAN Co-op Only (Zero Internet)</option>
         <option value="NETWORK_MODE_PARENT_OTA">Parent OTA Updates (Pinned Host)</option>
       </select>
     </div>
-    <label class="chk field"><input type="checkbox" id="inBT"> Allow Bluetooth Gamepads</label>
+    <label class="chk field"><input type="checkbox" id="inBT" onchange="scheduleSave(0,this.checked?'Bluetooth enabled':'Bluetooth disabled')"> Allow Bluetooth Gamepads</label>
     <div class="grid2 field">
-      <div><label>Home Wi-Fi SSID</label><input type="text" id="inWifiSsid" placeholder="Optional"></div>
-      <div><label>Wi-Fi Password <span id="lblPsk"></span></label><input type="password" id="inWifiPsk" placeholder="Leave blank to keep"></div>
+      <div><label>Home Wi-Fi SSID</label><input type="text" id="inWifiSsid" placeholder="Optional" oninput="scheduleSave(650,'Home Wi-Fi SSID updated')" onchange="scheduleSave(0,'Home Wi-Fi SSID updated')"></div>
+      <div><label>Wi-Fi Password <span id="lblPsk"></span></label><input type="password" id="inWifiPsk" placeholder="Leave blank to keep" onchange="scheduleSave(0,'Wi-Fi password updated')"></div>
     </div>
     <div class="field">
       <label>Pinned Catalog URL</label>
-      <input type="text" id="inCatalogUrl" placeholder="https://...">
+      <input type="text" id="inCatalogUrl" placeholder="https://..." oninput="scheduleSave(650,'Catalog URL updated')" onchange="scheduleSave(0,'Catalog URL updated')">
     </div>
   </div>
 
@@ -534,13 +541,7 @@ const portalHTMLTemplate = `<!doctype html>
   <div class="card">
     <h2>Titles &amp; Per-Game Limits</h2>
     <div id="titlesList" class="sub">Loading installed titles...</div>
-  </div>
-
-  <div class="card">
-    <div class="row">
-      <button class="primary" onclick="saveSettings()">Save Settings (Connect RPC)</button>
-    </div>
-    <div class="sub">Saves atomically to <code>MUOS/gaymboiii/config/settings.pb</code> and applies live.</div>
+    <div class="sub">Every change syncs live to <code>MUOS/gaymboiii/config/settings.pb</code> and applies immediately.</div>
   </div>
 
   <div class="card">
@@ -600,6 +601,42 @@ let unlockToken = "";
 let passcodeConfigured = false;
 let portalUnlocked = false;
 let statusTimer = null;
+let saveTimer = null;
+let saveInFlight = false;
+let saveQueued = false;
+let queuedReason = "";
+let lastKnownRevision = 0;
+
+const THEME_PALETTES = {
+  COLOR_THEME_PURPLE: { label: "PURPLE", bg: "#0c061a", glow: "#211044", card: "#170d2e", border: "#4a2a8c", accent: "#a86eff", hi: "#d0b2ff", input: "#100822", btn: "#27154d", active: "#37206b", priA: "#7c3aed", priB: "#a855f7", muted: "#a694cc" },
+  COLOR_THEME_RUBY:   { label: "RUBY",   bg: "#1a060c", glow: "#441022", card: "#2b0c16", border: "#8c2a48", accent: "#ff5c8a", hi: "#ffb2c8", input: "#18060c", btn: "#461425", active: "#631c35", priA: "#be123c", priB: "#f43f5e", muted: "#d498ab" },
+  COLOR_THEME_TEAL:   { label: "TEAL",   bg: "#04181a", glow: "#0c3c42", card: "#09272b", border: "#1f7480", accent: "#3ad6e8", hi: "#a8f1fa", input: "#05191c", btn: "#113f47", active: "#185963", priA: "#0d9488", priB: "#06b6d4", muted: "#8ec4cc" },
+  COLOR_THEME_STEALTH:{ label: "STEALTH",bg: "#090b0f", glow: "#1e2430", card: "#131720", border: "#3b4559", accent: "#94a3b8", hi: "#e2e8f0", input: "#0c0f15", btn: "#1e2533", active: "#2f394d", priA: "#334155", priB: "#64748b", muted: "#94a3b8" },
+  COLOR_THEME_FOREST: { label: "FOREST", bg: "#042312", glow: "#0b4a28", card: "#082f1a", border: "#1c6b3d", accent: "#34d399", hi: "#a7f3d0", input: "#041c0e", btn: "#0e4727", active: "#166338", priA: "#15803d", priB: "#10b981", muted: "#8ec9a7" }
+};
+
+function applyPortalTheme(t) {
+  const p = THEME_PALETTES[t] || THEME_PALETTES.COLOR_THEME_PURPLE;
+  const r = document.documentElement.style;
+  r.setProperty("--bg", p.bg);
+  r.setProperty("--bg-glow", p.glow);
+  r.setProperty("--card", p.card);
+  r.setProperty("--border", p.border);
+  r.setProperty("--accent", p.accent);
+  r.setProperty("--accent-hi", p.hi);
+  r.setProperty("--input-bg", p.input);
+  r.setProperty("--btn-bg", p.btn);
+  r.setProperty("--btn-active", p.active);
+  r.setProperty("--pri-a", p.priA);
+  r.setProperty("--pri-b", p.priB);
+  r.setProperty("--muted", p.muted);
+  return p.label;
+}
+
+function themeProtoFromName(name) {
+  const key = "COLOR_THEME_" + String(name || "").toUpperCase();
+  return THEME_PALETTES[key] ? key : "COLOR_THEME_PURPLE";
+}
 
 function updateDownloadLink() {
   let href = "/api/v1/settings.pb?t=" + encodeURIComponent(TOKEN);
@@ -704,9 +741,12 @@ async function rpcBinary(method, protoBytes) {
   return r.arrayBuffer();
 }
 
-function pickTheme(t) {
+function pickTheme(t, liveSave) {
   selectedTheme = t;
+  const label = applyPortalTheme(t);
   document.querySelectorAll(".swatch").forEach(b => b.classList.toggle("active", b.dataset.theme === t));
+  document.getElementById("stTheme").textContent = label;
+  if (liveSave) scheduleSave(0, "Colorway -> " + label);
 }
 
 function escHtml(s) {
@@ -735,11 +775,11 @@ function renderTitles(titles) {
     div.innerHTML =
       '<div class="title-top">' +
         '<span class="title-name">' + escHtml(tp.title || tp.id) + '</span>' +
-        '<label class="chk"><input type="checkbox" data-ti="' + idx + '" data-f="enabled"' + (tp.enabled ? ' checked' : '') + '> Enabled</label>' +
+        '<label class="chk"><input type="checkbox" data-ti="' + idx + '" data-f="enabled"' + (tp.enabled ? ' checked' : '') + ' onchange="scheduleSave(0,\'Title rule updated\')"> Enabled</label>' +
       '</div>' +
       '<div class="grid2">' +
-        '<div><label class="sub">Daily Cap (min, 0=global)</label><input type="number" min="0" max="1440" data-ti="' + idx + '" data-f="dailyLimitMinutes" value="' + (tp.dailyLimitMinutes || 0) + '"></div>' +
-        '<div style="display:flex;align-items:flex-end;padding-bottom:6px"><label class="chk"><input type="checkbox" data-ti="' + idx + '" data-f="exemptFromDailyLimit"' + (tp.exemptFromDailyLimit ? ' checked' : '') + '> Educational / Exempt</label></div>' +
+        '<div><label class="sub">Daily Cap (min, 0=global)</label><input type="number" min="0" max="1440" data-ti="' + idx + '" data-f="dailyLimitMinutes" value="' + (tp.dailyLimitMinutes || 0) + '" oninput="scheduleSave(450,\'Title limit updated\')" onchange="scheduleSave(0,\'Title limit updated\')"></div>' +
+        '<div style="display:flex;align-items:flex-end;padding-bottom:6px"><label class="chk"><input type="checkbox" data-ti="' + idx + '" data-f="exemptFromDailyLimit"' + (tp.exemptFromDailyLimit ? ' checked' : '') + ' onchange="scheduleSave(0,\'Title rule updated\')"> Educational / Exempt</label></div>' +
       '</div>';
     box.appendChild(div);
   });
@@ -760,7 +800,7 @@ function renderPublishers(pubs) {
       '<div class="title-top">' +
         '<span class="title-name">' + escHtml(p.name || p.id) + (p.builtin ? ' <span class="sub">(Built-in)</span>' : '') + '</span>' +
         '<div class="row" style="gap:6px">' +
-          '<label class="chk"><input type="checkbox" data-pi="' + idx + '"' + (p.enabled ? ' checked' : '') + '> Trusted</label>' +
+          '<label class="chk"><input type="checkbox" data-pi="' + idx + '"' + (p.enabled ? ' checked' : '') + ' onchange="scheduleSave(0,\'Publisher keyring updated\')"> Trusted</label>' +
           rmBtn +
         '</div>' +
       '</div>' +
@@ -772,8 +812,9 @@ function renderPublishers(pubs) {
 function populateForm(ds) {
   ds = ds || {};
   currentSettings = ds;
-  document.getElementById("stRev").textContent = "REV " + (ds.revision || 0);
-  pickTheme((ds.display && ds.display.theme) || "COLOR_THEME_PURPLE");
+  lastKnownRevision = Number(ds.revision || 0);
+  document.getElementById("stRev").textContent = "REV " + lastKnownRevision;
+  pickTheme((ds.display && ds.display.theme) || "COLOR_THEME_PURPLE", false);
   const bri = (ds.display && ds.display.brightnessPct) || 80;
   document.getElementById("inBri").value = bri;
   document.getElementById("lblBri").textContent = bri + "%";
@@ -858,12 +899,64 @@ function collectSettings() {
   return ds;
 }
 
-async function saveSettings() {
+function isEditingInput() {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName;
+  if (tag === "SELECT" || tag === "TEXTAREA") return true;
+  if (tag === "INPUT") {
+    const t = (el.type || "").toLowerCase();
+    return t === "text" || t === "password" || t === "number" || t === "time" || t === "range";
+  }
+  return false;
+}
+
+function scheduleSave(delayMs, reason) {
+  if (!portalUnlocked || !currentSettings) return;
+  queuedReason = reason || "Settings synced";
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  toast("Syncing...");
+  if (!delayMs) {
+    flushSave();
+  } else {
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      flushSave();
+    }, delayMs);
+  }
+}
+
+async function flushSave() {
+  if (!portalUnlocked || !currentSettings) return;
+  if (saveInFlight) {
+    saveQueued = true;
+    return;
+  }
+  saveInFlight = true;
+  const reason = queuedReason || "Synced";
+  const hadNewPsk = document.getElementById("inWifiPsk").value.length > 0;
   try {
     const res = await rpc("UpdateSettings", { settings: collectSettings() });
-    populateForm(res.settings);
-    toast("Saved DeviceSettings via Connect RPC (rev " + (res.settings.revision || 0) + ")!");
-  } catch (e) { toast("Save failed: " + e.message, true); }
+    const saved = res.settings || {};
+    currentSettings = saved;
+    lastKnownRevision = Number(saved.revision || 0);
+    document.getElementById("stRev").textContent = "REV " + lastKnownRevision;
+    document.getElementById("protoPreview").textContent = JSON.stringify(saved, null, 2);
+    const hasPsk = !!(saved.network && saved.network.homeWifi && saved.network.homeWifi.hasPsk);
+    document.getElementById("lblPsk").textContent = hasPsk ? "(Saved)" : "";
+    if (hadNewPsk && !saveQueued) {
+      document.getElementById("inWifiPsk").value = "";
+    }
+    toast(reason + " (REV " + lastKnownRevision + ")");
+  } catch (e) {
+    toast("Sync failed: " + e.message, true);
+  } finally {
+    saveInFlight = false;
+    if (saveQueued) {
+      saveQueued = false;
+      flushSave();
+    }
+  }
 }
 
 async function addPublisher() {
@@ -1036,6 +1129,13 @@ async function refreshStatus() {
     document.getElementById("stClock").textContent = s.consoleTime || "--";
     document.getElementById("stTheme").textContent = (s.theme || "--").toUpperCase();
     document.getElementById("stSha").textContent = s.buildSha ? ("BUILD " + s.buildSha) : "DEV";
+    const remoteRev = Number(s.revision || 0);
+    if (remoteRev > lastKnownRevision && !saveInFlight && !saveTimer && !isEditingInput()) {
+      await loadSettings();
+    } else if (s.theme && !saveInFlight && !saveTimer) {
+      const tp = themeProtoFromName(s.theme);
+      if (tp !== selectedTheme) pickTheme(tp, false);
+    }
   } catch (e) {
     document.getElementById("connPill").textContent = "OFFLINE";
   }
