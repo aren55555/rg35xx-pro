@@ -93,78 +93,25 @@ func drawLoadingSplash(c *fb.Canvas, title, subtitle string) {
 	}
 }
 
-// drawThemedLoadingSplash renders the unified colorway-matched GAYMBOIII OS loading screen
-// shown for every game while Node/V8 initializes the Elm bundle or a native cartridge boots.
-// When cover is provided, it showcases the cartridge's 96x72 pixel-art load-in artwork at crisp 2x scale.
+// drawThemedLoadingSplash renders the cartridge load-in screen shown while Node/V8
+// initializes the Elm bundle or a native cartridge boots.
+// When cover is provided, the cartridge artwork takes the full screen with zero OS
+// header or system text overlays (aspect-preserving full-height nearest-neighbor fill
+// with seamless row edge-bleed to the screen edges).
 func drawThemedLoadingSplash(c *fb.Canvas, title, subtitle string, cover *fb.Canvas, pal artwork.ThemePalette) {
 	if c == nil || c.Width <= 0 || c.Height <= 0 {
 		return
 	}
-	drawLibraryBackdrop(c, pal)
 	w, h := c.Width, c.Height
 	c.Alpha = 255
 
-	// Top GAYMBOIII OS header bar so loading is unmistakably part of the console OS.
-	c.FillRect(0, 0, w, 25, pal.HeaderBg)
-	c.FillRect(0, 25, w, 1, pal.HeaderRule)
-	drawMiniEmblemG(c, 10, 6, pal)
-	c.DrawText(27, 9, "GAYMBOIII OS", pal.TextPrimary, 1)
-	const badge = "CARTRIDGE"
-	badgeW := len(badge)*6 + 7
-	c.FillRect(w-10-badgeW, 7, badgeW, 11, pal.PillBg)
-	c.DrawRect(w-10-badgeW, 7, badgeW, 11, pal.PillBorder)
-	c.DrawText(w-10-badgeW+4, 9, badge, pal.PillText, 1)
-
 	if cover != nil && cover.Width > 0 && cover.Height > 0 {
-		// Showcase the cartridge's pixel-art load-in artwork at crisp integer 2x (192x144 for 96x72 cover).
-		scale := 2
-		for scale > 1 && (cover.Width*scale > w-32 || cover.Height*scale > h-92) {
-			scale--
-		}
-		artW, artH := cover.Width*scale, cover.Height*scale
-		artX := (w - artW) / 2
-		artY := 38
-
-		// Framed GAYMBOIII OS artwork showcase bezel with drop shadow & colorway halo.
-		const pad = 5
-		fx, fy := artX-pad, artY-pad
-		fw, fh := artW+pad*2, artH+pad*2
-		c.FillRect(fx+4, fy+5, fw, fh, fb.Color{R: 3, G: 2, B: 6, A: 185})
-		c.DrawRect(fx-1, fy-1, fw+2, fh+2, pal.CardSelHalo)
-		c.FillRect(fx, fy, fw, fh, pal.CardSelBg)
-		c.FillRect(fx+1, fy+1, fw-2, 1, pal.PanelSheen)
-		c.FillRect(fx+1, fy+1, 1, fh-2, pal.PanelSheen)
-		c.DrawRect(fx, fy, fw, fh, pal.CTABorder)
-
-		// Recessed inner artwork pocket.
-		c.FillRect(artX-2, artY-2, artW+4, artH+4, pal.EmptyWellBg)
-		c.DrawRect(artX-2, artY-2, artW+4, artH+4, pal.CardBorder)
-		blitCanvasScaled(c, cover, artX, artY, scale)
-
-		if title != "" {
-			titleScale := 2
-			tw := (len(title)*6 - 1) * titleScale
-			if tw > w-24 {
-				titleScale = 1
-				tw = (len(title)*6 - 1) * titleScale
-			}
-			tx := (w - tw) / 2
-			ty := fy + fh + 7
-			c.DrawText(tx+1, ty+2, title, pal.ShadowTint, titleScale)
-			c.DrawText(tx, ty, title, pal.TextPrimary, titleScale)
-		}
-		if subtitle != "" {
-			sw := len(subtitle)*6 - 1
-			pw := sw + 14
-			px := (w - pw) / 2
-			py := h - 26
-			c.FillRect(px, py, pw, 13, pal.PillBg)
-			c.DrawRect(px, py, pw, 13, pal.PillBorder)
-			c.DrawText((w-sw)/2, py+3, subtitle, pal.PillText, 1)
-		}
+		blitCoverFullStage(c, cover)
 		return
 	}
 
+	// Fallback when a game provides no cover artwork at all.
+	drawLibraryBackdrop(c, pal)
 	if title != "" {
 		scale := 3
 		tw := (len(title)*6 - 1) * scale
@@ -183,34 +130,58 @@ func drawThemedLoadingSplash(c *fb.Canvas, title, subtitle string, cover *fb.Can
 	}
 }
 
-func blitCanvasScaled(dst, src *fb.Canvas, dx, dy, scale int) {
-	if dst == nil || src == nil || scale <= 0 {
+// blitCoverFullStage scales src nearest-neighbor to fill dst's full height (or width
+// if wider than dst's aspect ratio) centered on screen, and clamps outer edge pixels
+// horizontally/vertically so the cartridge's own colors & horizon lines bleed seamlessly
+// edge-to-edge without stretching circles or cropping artwork.
+func blitCoverFullStage(dst, src *fb.Canvas) {
+	if dst == nil || src == nil || dst.Width <= 0 || dst.Height <= 0 || src.Width <= 0 || src.Height <= 0 {
 		return
 	}
-	for sy := range src.Height {
-		for sx := range src.Width {
-			sIdx := (sy*src.Width + sx) * 4
-			r, g, b := src.Pix[sIdx], src.Pix[sIdx+1], src.Pix[sIdx+2]
-			baseX := dx + sx*scale
-			baseY := dy + sy*scale
-			for oy := range scale {
-				ty := baseY + oy
-				if ty < 0 || ty >= dst.Height {
-					continue
-				}
-				rowOff := ty * dst.Width * 4
-				for ox := range scale {
-					tx := baseX + ox
-					if tx < 0 || tx >= dst.Width {
-						continue
-					}
-					dIdx := rowOff + tx*4
-					dst.Pix[dIdx] = r
-					dst.Pix[dIdx+1] = g
-					dst.Pix[dIdx+2] = b
-					dst.Pix[dIdx+3] = 255
-				}
+	dw, dh := dst.Width, dst.Height
+	sw, sh := src.Width, src.Height
+
+	// Compute aspect-preserving target rectangle that touches at least one full screen dimension.
+	var artW, artH int
+	if sw*dh <= dw*sh {
+		artH = dh
+		artW = max(1, (sw*dh+sh/2)/sh)
+	} else {
+		artW = dw
+		artH = max(1, (sh*dw+sw/2)/sw)
+	}
+	offX := (dw - artW) / 2
+	offY := (dh - artH) / 2
+
+	for ty := range dh {
+		var sy int
+		switch {
+		case ty < offY:
+			sy = 0
+		case ty >= offY+artH:
+			sy = sh - 1
+		default:
+			sy = ((ty - offY) * sh) / artH
+		}
+		srcRow := sy * sw * 4
+		dstRow := ty * dw * 4
+
+		for tx := range dw {
+			var sx int
+			switch {
+			case tx < offX:
+				sx = 0
+			case tx >= offX+artW:
+				sx = sw - 1
+			default:
+				sx = ((tx - offX) * sw) / artW
 			}
+			sIdx := srcRow + sx*4
+			dIdx := dstRow + tx*4
+			dst.Pix[dIdx] = src.Pix[sIdx]
+			dst.Pix[dIdx+1] = src.Pix[sIdx+1]
+			dst.Pix[dIdx+2] = src.Pix[sIdx+2]
+			dst.Pix[dIdx+3] = 255
 		}
 	}
 }
