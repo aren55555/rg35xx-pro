@@ -1,0 +1,24 @@
+{
+  "name": "gaymboiii-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:portal && npm run build:storefront",
+    "build:portal": "vite build -c vite.portal.config.ts",
+    "build:storefront": "vite build -c vite.storefront.config.ts",
+    "typecheck": "tsc --noEmit",
+    "dev:portal": "vite -c vite.portal.config.ts",
+    "dev:storefront": "vite -c vite.storefront.config.ts"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.5",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

@@ -14,6 +14,7 @@ on:
       - "config/games.toml"
       - "config/overrides/**"
       - "games/**"
+      - "web/**"
       - ".github/workflows/publish-catalog.yml"
     tags:
       - "cartridges-*"
@@ -87,6 +88,12 @@ jobs:
               --notes "Signed .gbcart.tar.gz cartridges for GAYMBOIII (RG35XX Pro). Verified via Ed25519." \
               .build/cartridges/*.gbcart.tar.gz
           fi
+
+      - name: Build Solid 2.0 web storefront
+        run: |
+          mise exec -- go run ./cmd/artwork --export-web-tokens=web/src/ui/themes.generated.ts
+          cp internal/artwork/fonts/Silkscreen-Regular.ttf web/src/ui/fonts/Silkscreen-Regular.ttf
+          cd web && mise exec -- npm ci && mise exec -- npm run build:storefront
 
       - name: Generate signed RSS 2.0 game feed for GitHub Pages
         env:

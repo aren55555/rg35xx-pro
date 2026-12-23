@@ -1,0 +1,228 @@
+import { createEffect, createMemo, createSignal } from "solid-js";
+import { Errored, For, Loading, Show, render } from "@solidjs/web";
+import "../ui/console.css";
+import { applyThemeToDocument } from "../ui/theme";
+import { ConsoleShell } from "../ui/ConsoleShell";
+import { OSPanel } from "../ui/OSPanel";
+import { CartridgeCard } from "../ui/CartridgeCard";
+import { ColorSwatchPicker } from "../ui/Controls";
+import { fetchRSSFeed, type RSSCartridgeItem } from "./rss";
+
+function formatCategoryLabel(raw: string): string {
+  const low = raw.toLowerCase();
+  if (low === "educational") return "Learning";
+  return low.charAt(0).toUpperCase() + low.slice(1);
+}
+
+function StorefrontApp() {
+  const savedTheme =
+    (typeof localStorage !== "undefined" && localStorage.getItem("gb-storefront-theme")) ||
+    "COLOR_THEME_PURPLE";
+  const [theme, setTheme] = createSignal(savedTheme);
+  const [catFilter, setCatFilter] = createSignal("all");
+  const [toast, setToast] = createSignal("");
+
+  applyThemeToDocument(savedTheme);
+  createEffect(
+    () => theme(),
+    (t) => {
+      applyThemeToDocument(t);
+      try {
+        localStorage.setItem("gb-storefront-theme", t);
+      } catch {
+        // ignore private browsing quota errors
+      }
+    }
+  );
+
+  // Solid 2.0 native async memo: automatically integrates with <Loading> and <Errored>.
+  const feed = createMemo(() => fetchRSSFeed("feed.xml"));
+
+  const absoluteFeedUrl = () => {
+    try {
+      return new URL("feed.xml", window.location.href).toString();
+    } catch {
+      return "feed.xml";
+    }
+  };
+
+  let toastTimer: number | undefined;
+  function showToast(msg: string) {
+    setToast(msg);
+    if (toastTimer !== undefined) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => setToast(""), 2800);
+  }
+
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`Copied ${label}`);
+    } catch {
+      showToast(text);
+    }
+  }
+
+  const categories = createMemo(() => {
+    const f = feed();
+    const seen = new Set<string>();
+    for (const item of f.items) {
+      seen.add(item.category.toLowerCase());
+    }
+    return ["all", ...Array.from(seen)];
+  });
+
+  const filteredItems = createMemo((): RSSCartridgeItem[] => {
+    const f = feed();
+    const active = catFilter();
+    if (active === "all") return f.items;
+    return f.items.filter((it) => it.category.toLowerCase() === active);
+  });
+
+  return (
+    <ConsoleShell
+      badge="GAMES"
+      toast={toast()}
+      rightSlot={
+        <ColorSwatchPicker
+          compact
+          value={theme()}
+          onChange={(protoKey, label) => {
+            setTheme(protoKey);
+            showToast(`Previewing ${label}`);
+          }}
+        />
+      }
+    >
+      <Errored
+        fallback={(err, reset) => (
+          <OSPanel title="Game Feed Error" badge="OFFLINE">
+            <p class="gb-help">{err instanceof Error ? err.message : String(err)}</p>
+            <div class="gb-row">
+              <button type="button" class="gb-btn primary" onClick={reset}>
+                Try Again
+              </button>
+              <a class="gb-btn" href="feed.xml">
+                Open feed.xml
+              </a>
+            </div>
+          </OSPanel>
+        )}
+      >
+        <Loading
+          fallback={
+            <OSPanel title="Loading Games" badge="RSS 2.0">
+              <p class="gb-help">Reading signed GAYMBOIII game feed...</p>
+            </OSPanel>
+          }
+        >
+          <OSPanel title={feed().title} badge="VERIFIED">
+            <p class="gb-help">
+              Every game below is signed for GAYMBOIII. Download a game to your phone, or open{" "}
+              <strong>Parent Connect</strong> on your console to add games directly.
+            </p>
+            <div class="gb-row">
+              <button
+                type="button"
+                class="gb-btn primary"
+                onClick={() => copyText(absoluteFeedUrl(), "RSS feed link")}
+              >
+                Copy RSS Feed Link
+              </button>
+              <a class="gb-btn" href="feed.xml">
+                RSS Feed (XML)
+              </a>
+            </div>
+          </OSPanel>
+
+          <OSPanel
+            title="Available Games"
+            badge={`${feed().items.length} ${feed().items.length === 1 ? "GAME" : "GAMES"}`}
+          >
+            <Show when={categories().length > 2}>
+              <div class="gb-filter-row" role="tablist" aria-label="Filter by category">
+                <For each={categories()}>
+                  {(cat) => (
+                    <button
+                      type="button"
+                      class={`gb-chip gb-pixel${catFilter() === cat ? " active" : ""}`}
+                      onClick={() => setCatFilter(cat)}
+                    >
+                      {cat === "all" ? "All" : formatCategoryLabel(cat)}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+
+            <For each={filteredItems()}>
+              {(item) => {
+                const kb = Math.max(1, Math.ceil(item.sizeBytes / 1024));
+                return (
+                  <CartridgeCard
+                    title={item.title}
+                    esrb={item.esrb}
+                    category={formatCategoryLabel(item.category)}
+                    descriptors={item.descriptors}
+                    summary={item.summary}
+                    coverUrl={item.coverUrl}
+                    rightSlot={
+                      <a class="gb-btn primary sm" href={item.downloadUrl} download>
+                        Download
+                      </a>
+                    }
+                    footerSlot={
+                      <div
+                        class="gb-row"
+                        style={{ "justify-content": "space-between", "font-size": "0.72rem" }}
+                      >
+                        <span class="gb-sub gb-mono">
+                          v{item.version} · {kb} KB
+                        </span>
+                        <span class="gb-sub">Signed GAYMBOIII Cartridge</span>
+                      </div>
+                    }
+                  />
+                );
+              }}
+            </For>
+          </OSPanel>
+
+          <details class="gb-advanced">
+            <summary class="gb-pixel">Publisher &amp; RSS Details</summary>
+            <div class="gb-adv-body">
+              <div class="gb-adv-section">
+                <div class="gb-field">
+                  <label>Publisher ID</label>
+                  <div class="gb-code-box gb-mono">{feed().publisherId || "unknown"}</div>
+                </div>
+                <div class="gb-field">
+                  <label>
+                    <span>Ed25519 Public Key</span>
+                    <button
+                      type="button"
+                      class="gb-btn sm"
+                      onClick={() => copyText(feed().pubkeyHex, "publisher key")}
+                    >
+                      Copy Key
+                    </button>
+                  </label>
+                  <div class="gb-code-box gb-mono">{feed().pubkeyHex}</div>
+                </div>
+                <div class="gb-field">
+                  <label>RSS 2.0 Feed URL</label>
+                  <div class="gb-code-box gb-mono">{absoluteFeedUrl()}</div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div class="gb-footer-bar gb-pixel">
+            GAYMBOIII · SIGNED RSS 2.0 CARTRIDGE FEED
+          </div>
+        </Loading>
+      </Errored>
+    </ConsoleShell>
+  );
+}
+
+render(() => <StorefrontApp />, document.getElementById("root")!);

@@ -2,6 +2,7 @@
 .build/
 bin/
 elm-stuff/
+node_modules/
 *.img
 *.img.gz
 *.img.zst

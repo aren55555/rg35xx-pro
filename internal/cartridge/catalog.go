@@ -2,9 +2,9 @@ package cartridge
 
 import (
 	"crypto/ed25519"
+	_ "embed"
 	"errors"
 	"fmt"
-	"html"
 	"os"
 	"path/filepath"
 	"sort"
@@ -13,6 +13,9 @@ import (
 
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
+
+//go:embed storefrontdist/index.html
+var storefrontHTML []byte
 
 // CatalogOptions configures static RSS 2.0 cartridge feed generation.
 type CatalogOptions struct {
@@ -154,86 +157,8 @@ func BuildCatalog(opts CatalogOptions) (*settingspb.CartridgeCatalog, error) {
 	if err := os.WriteFile(filepath.Join(opts.OutDir, RSSFeedFilename), rssBytes, 0o644); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(opts.OutDir, "index.html"), []byte(renderCatalogHTML(cat)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(opts.OutDir, "index.html"), storefrontHTML, 0o644); err != nil {
 		return nil, err
 	}
 	return cat, nil
-}
-
-func renderCatalogHTML(cat *settingspb.CartridgeCatalog) string {
-	var b strings.Builder
-	b.WriteString(`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GAYMBOIII Cartridge Feed</title>
-<link rel="alternate" type="application/rss+xml" title="GAYMBOIII Games RSS Feed" href="feed.xml">
-<style>
-  :root { --bg:#0c061a; --card:#170d2e; --bdr:#4a2a8c; --acc:#a86eff; --txt:#f3ecff; --mut:#a694cc; --ok:#5ce088; }
-  * { box-sizing:border-box; }
-  body { margin:0; padding:18px; background:radial-gradient(circle at top,#211044 0%,var(--bg) 65%); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
-  .wrap { max-width:560px; margin:0 auto; }
-  h1 { margin:0 0 6px; font-size:1.3rem; letter-spacing:0.06em; color:#d0b2ff; }
-  .sub { color:var(--mut); font-size:0.86rem; margin-bottom:14px; line-height:1.45; }
-  .card { background:var(--card); border:1px solid var(--bdr); border-radius:14px; padding:14px; margin-bottom:12px; display:flex; gap:12px; align-items:center; }
-  .cover { width:96px; height:72px; border-radius:8px; border:1px solid var(--bdr); image-rendering:pixelated; flex:0 0 auto; background:#090414; }
-  .meta { flex:1 1 auto; min-width:0; }
-  .title { font-weight:800; font-size:1rem; }
-  .badge { display:inline-block; font-size:0.7rem; font-weight:700; text-transform:uppercase; padding:2px 7px; border-radius:999px; background:rgba(168,110,255,0.18); border:1px solid rgba(168,110,255,0.45); color:#d0b2ff; margin-left:6px; vertical-align:middle; }
-  .esrb { display:inline-block; font-size:0.7rem; font-weight:900; padding:2px 6px; border-radius:4px; background:#f3ecff; color:#0c061a; border:1px solid #d0b2ff; margin-left:6px; vertical-align:middle; letter-spacing:0.03em; }
-  .desc { color:var(--mut); font-size:0.82rem; margin:4px 0 8px; }
-  .dl { display:inline-block; padding:8px 12px; border-radius:9px; background:linear-gradient(135deg,#7c3aed,#a855f7); color:#fff; text-decoration:none; font-weight:700; font-size:0.82rem; }
-  .pub { margin-top:16px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(168,110,255,0.22); border-radius:10px; font-size:0.75rem; color:var(--mut); word-break:break-all; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <h1>GAYMBOIII CARTRIDGE CATALOG</h1>
-  <div class="sub">1. Tap <strong>Download Cartridge</strong> to save a signed <code>.gbcart.tar.gz</code> to your phone.<br>2. Open <strong>M &rarr; Parent Connect</strong> on GAYMBOIII, join Wi-Fi, and upload the cartridge in the Parent Portal.</div>
-`)
-	for _, e := range cat.Entries {
-		m := e.Manifest
-		kb := (e.ArchiveSizeBytes + 1023) / 1024
-		desc := m.Summary
-		if len(m.ContentDescriptors) > 0 {
-			if desc != "" {
-				desc += " · "
-			}
-			desc += strings.Join(m.ContentDescriptors, ", ")
-		}
-		_, _ = fmt.Fprintf(&b, `  <div class="card">
-    <img class="cover" src="%s" alt="%s">
-    <div class="meta">
-      <div class="title">%s <span class="esrb" title="ESRB Rating">ESRB %s</span> <span class="badge">%s</span></div>
-      <div class="desc">%s</div>
-      <a class="dl" href="%s" download>Download v%s (%d KB)</a>
-    </div>
-  </div>
-`,
-			html.EscapeString(e.CoverUrl),
-			html.EscapeString(m.Title),
-			html.EscapeString(m.Title),
-			html.EscapeString(ESRBRatingString(m.EsrbRating)),
-			html.EscapeString(CategoryString(m.Category)),
-			html.EscapeString(desc),
-			html.EscapeString(e.DownloadUrl),
-			html.EscapeString(m.Version),
-			kb,
-		)
-	}
-	_, _ = fmt.Fprintf(&b, `  <div class="pub">
-    <strong>Publisher:</strong> %s (<code>%s</code>)<br>
-    <strong>Ed25519 Public Key:</strong> <code>%s</code><br>
-    <strong>RSS 2.0 Feed:</strong> <a href="feed.xml" style="color:#d0b2ff">feed.xml</a> (subscribe in GAYMBOIII Parent Portal or any RSS reader)
-  </div>
-</div>
-</body>
-</html>
-`,
-		html.EscapeString(cat.PublisherName),
-		html.EscapeString(cat.PublisherId),
-		html.EscapeString(cat.PublisherPubkeyHex),
-	)
-	return b.String()
 }

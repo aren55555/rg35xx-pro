@@ -52,6 +52,14 @@ sd-detect *ARGS:
 flash *ARGS:
     {{mise}} go run ./cmd/gaymboiii-tool sd flash {{ARGS}}
 
+# Export Go ThemePalette tokens and build Solid 2.0 Parent Portal + RSS Storefront bundles
+build-web: setup
+    {{mise}} go run ./cmd/artwork --export-web-tokens=web/src/ui/themes.generated.ts
+    mkdir -p web/src/ui/fonts
+    cp internal/artwork/fonts/Silkscreen-Regular.ttf web/src/ui/fonts/Silkscreen-Regular.ttf
+    cd web && test -d node_modules || {{mise}} npm ci
+    cd web && {{mise}} npm run typecheck && {{mise}} npm run build
+
 # Fetch and compile all enabled games from config/games.toml into .build/games/
 build-games *ARGS:
     {{mise}} go run ./cmd/gaymboiii-tool games build {{ARGS}}
