@@ -115,15 +115,32 @@ func TestLibrarySysMenuPowerOffAndLifecycle(t *testing.T) {
 	menu.runCmd = func(string, ...string) {}
 	menu.SetLibraryMode(true, true)
 
+	wantLib := []sysMenuItem{menuColor, menuVolume, menuBrightness, menuParentConnect, menuSleep, menuPowerOff}
+	if got := menu.visibleItems(); !slices.Equal(got, wantLib) {
+		t.Fatalf("library visibleItems = %v, want %v", got, wantLib)
+	}
+
 	now := time.Date(2026, 12, 23, 11, 15, 0, 0, time.UTC)
 	c := fb.New(elmhost.LogicalWidth, elmhost.LogicalHeight)
 	c.Clear(fb.RGB(20, 40, 80))
 
-	// Open Library OS menu and wrap Up once to select Power Off.
+	// Open Library OS menu (starts on Color); pressing B closes it cleanly.
 	menu.HandleInput(sdl.InputState{Menu: true}, c.Pix, now)
-	menu.HandleInput(sdl.InputState{}, c.Pix, now.Add(60*time.Millisecond))
-	menu.HandleInput(sdl.InputState{Up: true}, c.Pix, now.Add(120*time.Millisecond))
+	menu.HandleInput(sdl.InputState{}, c.Pix, now.Add(40*time.Millisecond))
+	if !menu.Open() || menu.selected != menuColor {
+		t.Fatalf("expected open library menu starting at menuColor, got open=%t selected=%v", menu.Open(), menu.selected)
+	}
+	menu.HandleInput(sdl.InputState{B: true}, c.Pix, now.Add(70*time.Millisecond))
+	menu.HandleInput(sdl.InputState{}, c.Pix, now.Add(90*time.Millisecond))
+	if menu.Open() {
+		t.Fatal("expected B to close library OS menu")
+	}
+
+	// Re-open Library OS menu and wrap Up once to select Power Off.
+	menu.HandleInput(sdl.InputState{Menu: true}, c.Pix, now.Add(110*time.Millisecond))
 	menu.HandleInput(sdl.InputState{}, c.Pix, now.Add(140*time.Millisecond))
+	menu.HandleInput(sdl.InputState{Up: true}, c.Pix, now.Add(160*time.Millisecond))
+	menu.HandleInput(sdl.InputState{}, c.Pix, now.Add(170*time.Millisecond))
 	if menu.selected != menuPowerOff {
 		t.Fatalf("expected selected=menuPowerOff, got %v", menu.selected)
 	}

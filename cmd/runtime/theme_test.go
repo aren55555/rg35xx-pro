@@ -98,11 +98,9 @@ func TestSysMenuColorPickerOnLibrary(t *testing.T) {
 	c := fb.New(elmhost.LogicalWidth, elmhost.LogicalHeight)
 	lib.Draw(c, menu, now)
 
-	// Tap M -> opens OS menu in Library mode -> Down selects COLOR -> Right switches to RUBY RED.
+	// Tap M -> opens OS menu in Library mode directly on COLOR -> Right switches to RUBY RED.
 	menu.HandleInput(sdl.InputState{Menu: true}, c.Pix, now)
 	menu.HandleInput(sdl.InputState{}, c.Pix, now.Add(40*time.Millisecond))
-	menu.HandleInput(sdl.InputState{Down: true}, c.Pix, now.Add(80*time.Millisecond))
-	menu.HandleInput(sdl.InputState{}, c.Pix, now.Add(100*time.Millisecond))
 	if menu.selected != menuColor {
 		t.Fatalf("expected menuColor selected in Library OS menu, got %v", menu.selected)
 	}

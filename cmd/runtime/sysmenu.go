@@ -35,7 +35,7 @@ const (
 type sysMenuItem uint8
 
 const (
-	menuResume sysMenuItem = iota
+	menuNone sysMenuItem = iota
 	menuRestart
 	menuLibrary
 	menuColor
@@ -242,7 +242,7 @@ func (m *sysMenu) playUI(cue string) {
 
 func (m *sysMenu) visibleItems() []sysMenuItem {
 	if m.inLibrary {
-		return []sysMenuItem{menuResume, menuColor, menuVolume, menuBrightness, menuParentConnect, menuSleep, menuPowerOff}
+		return []sysMenuItem{menuColor, menuVolume, menuBrightness, menuParentConnect, menuSleep, menuPowerOff}
 	}
 	return []sysMenuItem{menuVolume, menuBrightness, menuRestart, menuLibrary}
 }
@@ -390,9 +390,6 @@ func (m *sysMenu) HandleInput(in sdl.InputState, currentFramePix []byte, now tim
 
 	if aEdge {
 		switch m.selected {
-		case menuResume:
-			m.close()
-			m.playUI("ui_back")
 		case menuColor:
 			if m.themes != nil {
 				pal := m.themes.Step(1)
@@ -466,7 +463,7 @@ func (m *sysMenu) openWithBackdrop(framePix []byte) {
 	if len(items) > 0 {
 		m.selected = items[0]
 	} else {
-		m.selected = menuResume
+		m.selected = menuNone
 	}
 	m.confirming = 0
 	if len(framePix) > 0 {
@@ -679,12 +676,6 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 	var rows []menuRow
 	for _, it := range m.visibleItems() {
 		switch it {
-		case menuResume:
-			lbl := "RESUME GAME"
-			if m.inLibrary {
-				lbl = "CLOSE MENU"
-			}
-			rows = append(rows, menuRow{menuResume, lbl, false, 0, ""})
 		case menuRestart:
 			rows = append(rows, menuRow{menuRestart, "RESTART GAME", false, 0, ""})
 		case menuLibrary:
