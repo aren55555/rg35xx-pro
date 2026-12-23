@@ -617,13 +617,267 @@ input[type="range"].gb-range::-moz-range-thumb {
   line-height: 1.38;
 }
 
-/* Molded-Ridge Cartridge Cards (mirrors Library shelf) */
+/* ============================================================================
+   Physical GAYMBOIII Plastic Game Cartridge (mirrors cmd/runtime/library.go)
+   ============================================================================ */
+
+/* 2-column Storefront Cartridge Shelf Grid */
+.gb-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 420px) {
+  .gb-shelf-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Outer drop-shadow wrapper following the exact L-notched silhouette */
+.gb-phys-wrap {
+  --notch: 18px;
+  --bdr: 2px;
+  position: relative;
+  display: block;
+  filter: drop-shadow(4px 5px 0 rgba(2, 1, 6, 0.72));
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.gb-phys-wrap.interactive:hover {
+  transform: translateY(-4px);
+  filter: drop-shadow(0 0 8px var(--panel-sheen)) drop-shadow(4px 8px 0 rgba(2, 1, 6, 0.76));
+}
+
+.gb-phys-wrap.dimmed {
+  opacity: 0.58;
+}
+
+/* Outer clipped border layer -> crisp 2px border along all 6 notched edges */
+.gb-phys-border {
+  background: var(--card-border);
+  padding: var(--bdr);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--notch)) 0,
+    calc(100% - var(--notch)) var(--notch),
+    100% var(--notch),
+    100% 100%,
+    0 100%
+  );
+  transition: background-color 150ms ease;
+}
+
+.gb-phys-wrap.interactive:hover .gb-phys-border {
+  background: var(--row-sel-border);
+}
+
+/* Inner plastic shell body with top/left bevel sheen + bottom/right shade */
+.gb-phys-body {
+  position: relative;
+  background: linear-gradient(165deg, var(--card-sel) 0%, var(--card) 38%, var(--panel) 100%);
+  padding: 7px 10px 8px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--notch) + var(--bdr)) 0,
+    calc(100% - var(--notch) + var(--bdr)) calc(var(--notch) - var(--bdr)),
+    100% calc(var(--notch) - var(--bdr)),
+    100% 100%,
+    0 100%
+  );
+  box-shadow: inset 1px 1px 0 var(--panel-sheen), inset -2px -2px 0 rgba(2, 1, 6, 0.55);
+}
+
+/* Molded lower side-grip indents */
+.gb-phys-body::before,
+.gb-phys-body::after {
+  content: "";
+  position: absolute;
+  bottom: 14px;
+  width: 3px;
+  height: 26px;
+  background: var(--card-ridge);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.55);
+}
+
+.gb-phys-body::before {
+  left: 2px;
+}
+
+.gb-phys-body::after {
+  right: 2px;
+}
+
+/* Top shoulder: horizontal molded grip ribs + recessed GAYMBOIII oval nameplate */
+.gb-phys-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: calc(var(--notch) - 4px);
+  margin-bottom: 8px;
+}
+
+.gb-phys-ribs {
+  flex: 1 1 auto;
+  height: 15px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--card-ridge) 0px,
+    var(--card-ridge) 2px,
+    rgba(255, 255, 255, 0.1) 2px,
+    rgba(255, 255, 255, 0.1) 3px,
+    transparent 3px,
+    transparent 4px
+  );
+  border-radius: 1px;
+}
+
+.gb-phys-pill {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--card-ridge);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 0 var(--panel-sheen);
+  font-size: 0.54rem;
+  color: var(--pill-text);
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  user-select: none;
+}
+
+/* Deep recessed sticker pocket around the 4:3 pixel cover */
+.gb-phys-well {
+  background: var(--bg);
+  padding: 3px;
+  border-radius: 3px;
+  border: 2px solid var(--card-ridge);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.75), 0 1px 0 var(--panel-sheen);
+  margin-bottom: 9px;
+}
+
+.gb-phys-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border-radius: 1px;
+  border: 1px solid var(--divider);
+  background: var(--bg);
+}
+
+.gb-phys-title {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.25;
+  margin-bottom: 5px;
+}
+
+.gb-phys-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.gb-phys-summary {
+  font-size: 0.74rem;
+  color: var(--text-sec);
+  text-align: center;
+  line-height: 1.35;
+  margin-bottom: 9px;
+  min-height: 2.6em;
+}
+
+.gb-phys-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+/* Iconic molded downward insertion triangle (▼) at bottom center */
+.gb-phys-arrow {
+  width: 0;
+  height: 0;
+  margin: 8px auto 1px;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 8px solid var(--card-ridge);
+  filter: drop-shadow(0 -1px 0 var(--panel-sheen));
+  transition: border-top-color 150ms ease;
+}
+
+.gb-phys-wrap.interactive:hover .gb-phys-arrow {
+  border-top-color: var(--ok);
+}
+
+/* Compact Mini Physical Cartridge Thumbnail (for Parent Portal list rows) */
+.gb-phys-mini {
+  --notch: 10px;
+  --bdr: 2px;
+  width: 84px;
+  flex: 0 0 84px;
+  filter: drop-shadow(2px 3px 0 rgba(2, 1, 6, 0.7));
+}
+
+.gb-phys-mini .gb-phys-body {
+  padding: 4px 5px 4px;
+}
+
+.gb-phys-mini .gb-phys-body::before,
+.gb-phys-mini .gb-phys-body::after {
+  bottom: 7px;
+  width: 2px;
+  height: 14px;
+}
+
+.gb-phys-mini .gb-phys-top {
+  gap: 3px;
+  padding-right: calc(var(--notch) - 2px);
+  margin-bottom: 4px;
+}
+
+.gb-phys-mini .gb-phys-ribs {
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--card-ridge) 0px,
+    var(--card-ridge) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.gb-phys-mini .gb-phys-pill {
+  padding: 1px 4px;
+  font-size: 0.42rem;
+}
+
+.gb-phys-mini .gb-phys-well {
+  padding: 2px;
+  border-width: 1px;
+  margin-bottom: 4px;
+}
+
+.gb-phys-mini .gb-phys-arrow {
+  margin: 3px auto 0;
+  border-left-width: 6px;
+  border-right-width: 6px;
+  border-top-width: 5px;
+}
+
+/* Parent Portal Cartridge Row Container (holds Mini Physical Cartridge + Controls) */
 .gb-cart {
   background: var(--card);
   border: 2px solid var(--card-border);
-  border-top: 6px solid var(--card-ridge);
   border-radius: 3px;
-  padding: 11px;
+  padding: 10px;
   margin-bottom: 10px;
   box-shadow: 3px 3px 0 rgba(2, 1, 6, 0.58);
 }
@@ -640,17 +894,6 @@ input[type="range"].gb-range::-moz-range-thumb {
   display: flex;
   gap: 12px;
   align-items: center;
-}
-
-.gb-cart-cover {
-  width: 84px;
-  height: 63px;
-  border-radius: 2px;
-  border: 2px solid var(--divider);
-  image-rendering: pixelated;
-  background: var(--bg);
-  flex: 0 0 auto;
-  object-fit: cover;
 }
 
 .gb-cart-info {

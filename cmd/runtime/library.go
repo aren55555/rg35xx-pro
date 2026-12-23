@@ -561,17 +561,26 @@ func drawMiniEmblemG(c *fb.Canvas, x, y int, pal artwork.ThemePalette) {
 }
 
 func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected bool, pulse float64, pal artwork.ThemePalette) {
-	// Drop shadow underneath the cartridge.
+	// Classic handheld cartridge proportions: notched top-right lockout corner,
+	// molded horizontal grip ribs flanking a recessed GAYMBOIII oval nameplate,
+	// recessed sticker pocket for 96x72 cover art, side grip rails, and a molded
+	// downward insertion triangle at the bottom lip.
+	const notch = 12
+
+	// Drop shadow following the notched cartridge silhouette.
 	shadowOff := 3
 	if selected {
 		shadowOff = 6
 	}
-	c.FillRect(x+4, y+shadowOff, w, h, fb.Color{R: 3, G: 2, B: 6, A: 175})
+	shadowCol := fb.Color{R: 3, G: 2, B: 6, A: 180}
+	c.FillRect(x+4, y+shadowOff, w-notch, notch, shadowCol)
+	c.FillRect(x+4, y+shadowOff+notch, w, h-notch, shadowCol)
 
-	// Cartridge shell colors.
+	// Cartridge plastic shell colors.
 	shellBg := pal.CardBg
 	shellBorder := pal.CardBorder
 	ridgeCol := pal.CardRidge
+	wellBg := pal.EmptyWellBg
 	if ent.ComingSoon {
 		shellBg = pal.EmptyCardBg
 		shellBorder = pal.EmptyCardBorder
@@ -588,24 +597,80 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 				splashLerpU8(pal.CardPulseLo.G, pal.CardPulseHi.G, pulse),
 				splashLerpU8(pal.CardPulseLo.B, pal.CardPulseHi.B, pulse),
 			)
-			// Outer colorway glow halo around selected playable cartridge.
-			c.DrawRect(x-1, y-1, w+2, h+2, pal.CardSelHalo)
+			// Outer colorway glow halo tracing the notched silhouette.
+			drawNotchedOutline(c, x-1, y-1, w+2, h+2, notch, pal.CardSelHalo)
 		}
 	}
 
-	c.FillRect(x, y, w, h, shellBg)
-	c.DrawRect(x, y, w, h, shellBorder)
+	// Fill notched cartridge plastic body.
+	c.FillRect(x, y, w-notch, notch, shellBg)
+	c.FillRect(x, y+notch, w, h-notch, shellBg)
 
-	// Retro handheld cartridge grip ridges across the top bezel.
-	for i := range 3 {
+	// Subtle 3D plastic bevel highlight (top/left inner rim) & shade (bottom/right inner rim).
+	bevelHi := pal.PanelSheen
+	if ent.ComingSoon {
+		bevelHi = fb.Color{R: pal.EmptyCardBorder.R, G: pal.EmptyCardBorder.G, B: pal.EmptyCardBorder.B, A: 80}
+	}
+	c.FillRect(x+1, y+1, w-notch-2, 1, bevelHi)
+	c.FillRect(x+1, y+1, 1, h-2, bevelHi)
+	c.FillRect(x+w-notch, y+notch+1, notch-1, 1, bevelHi)
+	shadeCol := fb.Color{R: 2, G: 1, B: 5, A: 110}
+	c.FillRect(x+2, y+h-2, w-3, 1, shadeCol)
+	c.FillRect(x+w-2, y+notch+2, 1, h-notch-3, shadeCol)
+
+	// Crisp outer border around all 6 edges of the notched cartridge.
+	drawNotchedOutline(c, x, y, w, h, notch, shellBorder)
+
+	// Molded side grip indents near the bottom edges.
+	c.FillRect(x+1, y+h-20, 2, 14, ridgeCol)
+	c.FillRect(x+w-3, y+h-20, 2, 14, ridgeCol)
+
+	// Top molded grip ribs flanking the recessed GAYMBOIII oval nameplate.
+	const (
+		pillX = 21
+		pillY = 4
+		pillW = 61
+		pillH = 11
+	)
+	for i := range 4 {
 		ry := y + 4 + i*3
-		c.FillRect(x+8, ry, w-16, 1, ridgeCol)
+		// Left flank ribs.
+		c.FillRect(x+4, ry, pillX-7, 1, ridgeCol)
+		c.FillRect(x+4, ry+1, pillX-7, 1, bevelHi)
+		// Right flank ribs (stop before top-right notch on upper 3 ribs).
+		rx := x + pillX + pillW + 3
+		rightLimit := x + w - notch - 2
+		if ry >= y+notch {
+			rightLimit = x + w - 4
+		}
+		if rightLimit > rx {
+			c.FillRect(rx, ry, rightLimit-rx, 1, ridgeCol)
+			c.FillRect(rx, ry+1, rightLimit-rx, 1, bevelHi)
+		}
 	}
 
-	// Cover art inset window (96x72).
+	// Recessed embossed "GAYMBOIII" header oval pill.
+	c.FillRect(x+pillX, y+pillY, pillW, pillH, wellBg)
+	c.DrawRect(x+pillX, y+pillY, pillW, pillH, ridgeCol)
+	c.FillRect(x+pillX+1, y+pillY+pillH-1, pillW-2, 1, bevelHi)
+	embossCol := pal.TextMuted
+	if ent.ComingSoon {
+		embossCol = pal.EmptyGlyph
+	} else if selected {
+		embossCol = pal.PillText
+	}
+	c.DrawText(x+pillX+4, y+pillY+2, "GAYMBOIII", embossCol, 1)
+
+	// Recessed sticker pocket for the 96x72 cartridge label art.
 	const artW, artH = 96, 72
 	artX := x + (w-artW)/2
-	artY := y + 16
+	artY := y + 19
+	// Recessed outer pocket groove.
+	c.FillRect(artX-2, artY-2, artW+4, artH+4, wellBg)
+	c.DrawRect(artX-2, artY-2, artW+4, artH+4, ridgeCol)
+	c.FillRect(artX-1, artY+artH+1, artW+2, 1, bevelHi)
+	c.FillRect(artX+artW+1, artY-1, 1, artH+2, bevelHi)
+
 	if ent.ComingSoon {
 		c.FillRect(artX, artY, artW, artH, pal.EmptyWellBg)
 		c.DrawRect(artX, artY, artW, artH, pal.EmptyWellBorder)
@@ -624,7 +689,7 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 		c.DrawRect(artX-1, artY-1, artW+2, artH+2, border)
 	}
 
-	// Title label centered in the lower cartridge nameplate.
+	// Game title centered below the sticker pocket.
 	label := strings.ToUpper(ent.Title)
 	if len(label) > 15 {
 		label = label[:15]
@@ -641,22 +706,24 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 	}
 	c.DrawText(x+(w-lw)/2, y+96, label, labelCol, 1)
 
-	// Sub-tag pill at the bottom of the cartridge.
-	sub := "CARTRIDGE"
-	subCol := pal.TextMuted
+	// Iconic molded downward insertion triangle (▼) at bottom center of the cartridge.
+	midX := x + w/2
+	triY := y + 109
+	triCol := ridgeCol
 	if ent.ComingSoon {
-		sub = "LOCKED SLOT"
-		subCol = pal.EmptyGlyph
+		triCol = pal.EmptyGlyph
 	} else if selected {
-		sub = "READY"
-		subCol = fb.RGB(156, 236, 188)
+		triCol = fb.RGB(156, 236, 188)
 	}
-	sw := len(sub)*6 - 1
-	c.DrawText(x+(w-sw)/2, y+110, sub, subCol, 1)
+	// Recessed downward triangle (13px wide tapering to 1px).
+	c.FillRect(midX-6, triY-1, 13, 1, bevelHi)
+	for row := range 7 {
+		half := 6 - row
+		c.FillRect(midX-half, triY+row, half*2+1, 1, triCol)
+	}
 
-	// Small upward pointer triangle under the selected card.
+	// Small upward pointer triangle under the selected cartridge on the shelf rail.
 	if selected {
-		midX := x + w/2
 		py := y + h + 4
 		col := pal.RowSelBorder
 		if ent.ComingSoon {
@@ -666,6 +733,21 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 		c.FillRect(midX-3, py+1, 7, 1, col)
 		c.FillRect(midX-5, py+2, 11, 1, col)
 	}
+}
+
+func drawNotchedOutline(c *fb.Canvas, x, y, w, h, notch int, col fb.Color) {
+	// Top edge up to the top-right lockout notch.
+	c.FillRect(x, y, w-notch, 1, col)
+	// Inner vertical drop of the notch.
+	c.FillRect(x+w-notch-1, y, 1, notch+1, col)
+	// Inner horizontal step of the notch.
+	c.FillRect(x+w-notch-1, y+notch, notch+1, 1, col)
+	// Right edge below the notch.
+	c.FillRect(x+w-1, y+notch, 1, h-notch, col)
+	// Bottom edge.
+	c.FillRect(x, y+h-1, w, 1, col)
+	// Left edge.
+	c.FillRect(x, y, 1, h, col)
 }
 
 func blitCanvas(dst, src *fb.Canvas, dx, dy int) {

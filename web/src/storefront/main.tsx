@@ -4,7 +4,7 @@ import "../ui/console.css";
 import { applyThemeToDocument } from "../ui/theme";
 import { ConsoleShell } from "../ui/ConsoleShell";
 import { OSPanel } from "../ui/OSPanel";
-import { CartridgeCard } from "../ui/CartridgeCard";
+import { PhysicalCartridge } from "../ui/CartridgeCard";
 import { ColorSwatchPicker } from "../ui/Controls";
 import { fetchRSSFeed, type RSSCartridgeItem } from "./rss";
 
@@ -154,37 +154,30 @@ function StorefrontApp() {
               </div>
             </Show>
 
-            <For each={filteredItems()}>
-              {(item) => {
-                const kb = Math.max(1, Math.ceil(item.sizeBytes / 1024));
-                return (
-                  <CartridgeCard
-                    title={item.title}
-                    esrb={item.esrb}
-                    category={formatCategoryLabel(item.category)}
-                    descriptors={item.descriptors}
-                    summary={item.summary}
-                    coverUrl={item.coverUrl}
-                    rightSlot={
-                      <a class="gb-btn primary sm" href={item.downloadUrl} download>
-                        Download
-                      </a>
-                    }
-                    footerSlot={
-                      <div
-                        class="gb-row"
-                        style={{ "justify-content": "space-between", "font-size": "0.72rem" }}
-                      >
-                        <span class="gb-sub gb-mono">
-                          v{item.version} · {kb} KB
-                        </span>
-                        <span class="gb-sub">Signed GAYMBOIII Cartridge</span>
-                      </div>
-                    }
-                  />
-                );
-              }}
-            </For>
+            <div class="gb-shelf-grid">
+              <For each={filteredItems()}>
+                {(item) => {
+                  const kb = Math.max(1, Math.ceil(item.sizeBytes / 1024));
+                  return (
+                    <PhysicalCartridge
+                      title={item.title}
+                      esrb={item.esrb}
+                      category={formatCategoryLabel(item.category)}
+                      descriptors={item.descriptors}
+                      summary={item.summary}
+                      version={item.version}
+                      sizeKB={kb}
+                      coverUrl={item.coverUrl}
+                      actionSlot={
+                        <a class="gb-btn primary sm" style={{ width: "100%" }} href={item.downloadUrl} download>
+                          Download Cartridge
+                        </a>
+                      }
+                    />
+                  );
+                }}
+              </For>
+            </div>
           </OSPanel>
 
           <details class="gb-advanced">
