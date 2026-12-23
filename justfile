@@ -156,7 +156,7 @@ sim-game game_path *ARGS: setup
 sim-build-shim *ARGS: vm-up
     ./scripts/build-sdl2-shim.sh {{ARGS}}
 
-# Extract real muOS 2606.0 rootfs + bootlogo.bmp from cached .img.gz into Colima
+# Extract real muOS 2606.0 rootfs + bootlogo.bmp from cached .img.gz into a local image (Podman on Linux, Colima on macOS)
 sim-build-muos *ARGS: vm-up
     ./scripts/build-muos-rootfs.sh {{ARGS}}
 

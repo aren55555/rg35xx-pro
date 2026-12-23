@@ -43,9 +43,14 @@ type Config struct {
 	DisableSDLShim bool
 	InitialBackend BackendID
 	ColimaProfile  string
-	BuilderImage   string
-	MuOSImage      string
-	StaticFS       fs.FS
+	// ContainerCLI selects the container runtime for the linux-arm64 and
+	// muos-rootfs backends: "podman" or "colima". Empty means auto-detect
+	// (RG_SIM_CONTAINER env, else podman on Linux and colima elsewhere).
+	ContainerCLI string
+	BuilderImage string
+	CrossImage   string
+	MuOSImage    string
+	StaticFS     fs.FS
 }
 
 type wsClient struct {
@@ -152,7 +157,7 @@ func (g *guestSession) sendInput(pkt simproto.InputPacket) {
 	_ = simproto.WriteMessage(conn, simproto.MsgInput, simproto.EncodeInput(pkt))
 }
 
-// Supervisor coordinates the guest runtime (Native, Colima Linux ARM64, or Colima muOS Rootfs),
+// Supervisor coordinates the guest runtime (Native, or Linux ARM64 / muOS Rootfs containers under Podman or Colima),
 // virtual SD/sysfs state, and WebSocket/HTTP streaming to the simulator UI.
 type Supervisor struct {
 	cfg            Config
@@ -246,8 +251,14 @@ func NewSupervisor(cfg Config) (*Supervisor, error) {
 	if cfg.ColimaProfile == "" {
 		cfg.ColimaProfile = "rg35xx-pro"
 	}
+	if cfg.ContainerCLI == "" {
+		cfg.ContainerCLI = defaultContainerCLI()
+	}
 	if cfg.BuilderImage == "" {
 		cfg.BuilderImage = "rg35xx-pro-arm64-builder:local"
+	}
+	if cfg.CrossImage == "" {
+		cfg.CrossImage = "rg35xx-pro-arm64-cross:local"
 	}
 	if cfg.MuOSImage == "" {
 		cfg.MuOSImage = "rg35xx-pro-muos-rootfs:local"
@@ -289,7 +300,7 @@ func NewSupervisor(cfg Config) (*Supervisor, error) {
 	return s, nil
 }
 
-// StartGuestListener opens the TCP listener that guests (native and Colima containers) connect to.
+// StartGuestListener opens the TCP listener that guests (native and Podman/Colima containers) connect to.
 func (s *Supervisor) StartGuestListener() error {
 	ln, err := net.Listen("tcp", ":0")
 	if err != nil {
@@ -443,7 +454,7 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 			}
 			containerArgs = append(containerArgs, launchArgs...)
 		}
-		cmd = s.nerdctlCmd(ctx, containerArgs...)
+		cmd = s.containerCmd(ctx, containerArgs...)
 		cmd.Dir = s.cfg.RepoRoot
 
 	case BackendMuOSRootfs:
@@ -479,7 +490,7 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 		if s.cfg.Mode == "elm" {
 			containerArgs = append(containerArgs, s.elmFlagArgs()...)
 		}
-		cmd = s.nerdctlCmd(ctx, containerArgs...)
+		cmd = s.containerCmd(ctx, containerArgs...)
 		cmd.Dir = s.cfg.RepoRoot
 
 	default:
@@ -517,7 +528,7 @@ func (s *Supervisor) runGuestSession(ctx context.Context, sess *guestSession, co
 	pipeWG.Wait()
 
 	if sess.containerName != "" && ctx.Err() != nil {
-		_ = s.nerdctlCmd(context.Background(), "rm", "-f", sess.containerName).Run()
+		_ = s.containerCmd(context.Background(), "rm", "-f", sess.containerName).Run()
 	}
 
 	s.mu.Lock()
@@ -567,7 +578,7 @@ func (s *Supervisor) ensureNativeBinary(ctx context.Context) (string, error) {
 		out, err = fallbackCmd.CombinedOutput()
 	}
 	if len(out) > 0 {
-		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 			s.appendLog("build", line)
 		}
 	}
@@ -599,21 +610,26 @@ func (s *Supervisor) sdlShimContainerArgs() []string {
 			"-e", "LD_PRELOAD=/opt/rgsim/librgsim_sdl2.so",
 			"-e", "SDL_VIDEODRIVER=dummy",
 			"-e", "SDL_AUDIODRIVER=dummy",
-			"-e", fmt.Sprintf("RG_SDL_SIM_ADDR=host.lima.internal:%d", s.guestPort),
+			"-e", fmt.Sprintf("RG_SDL_SIM_ADDR=%s:%d", s.containerHostAddr(), s.guestPort),
 		}
 	}
 	return []string{
-		"-e", fmt.Sprintf("RG_SIM_ADDR=host.lima.internal:%d", s.guestPort),
+		"-e", fmt.Sprintf("RG_SIM_ADDR=%s:%d", s.containerHostAddr(), s.guestPort),
 	}
 }
 
 func (s *Supervisor) ensureARM64BinaryAndSD(ctx context.Context) error {
 	arm64Bin := filepath.Join(s.cfg.RepoRoot, ".build", "bin", "rg-runtime-linux-arm64")
 	if _, err := os.Stat(arm64Bin); err != nil {
-		s.appendLog("build", "Building linux/arm64 runtime in Colima...")
+		// On x86_64 Linux prefer the native cross-compiler image (no QEMU) when built.
+		image, platform := s.cfg.BuilderImage, "linux/arm64"
+		if s.usePodman() && runtime.GOARCH == "amd64" && s.containerImageExists(s.cfg.CrossImage) {
+			image, platform = s.cfg.CrossImage, "linux/amd64"
+		}
+		s.appendLog("build", fmt.Sprintf("Building linux/arm64 runtime in %s (%s)...", s.containerRuntimeLabel(), image))
 		args := []string{
 			"run", "--rm",
-			"--platform", "linux/arm64",
+			"--platform", platform,
 			"-v", fmt.Sprintf("%s:/src", s.cfg.RepoRoot),
 			"-w", "/src",
 			"-e", "CGO_ENABLED=1",
@@ -629,14 +645,14 @@ func (s *Supervisor) ensureARM64BinaryAndSD(ctx context.Context) error {
 			}
 		}
 		args = append(args,
-			s.cfg.BuilderImage,
+			image,
 			"go", "build", "-buildvcs=false", "-trimpath", "-o", ".build/bin/rg-runtime-linux-arm64", "./cmd/runtime",
 		)
-		buildCmd := s.nerdctlCmd(ctx, args...)
+		buildCmd := s.containerCmd(ctx, args...)
 		buildCmd.Dir = s.cfg.RepoRoot
 		out, buildErr := buildCmd.CombinedOutput()
 		if len(out) > 0 {
-			for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 				s.appendLog("build", line)
 			}
 		}
@@ -734,7 +750,7 @@ func (s *Supervisor) stopActiveGuest() {
 
 	sess.cancel()
 	if sess.containerName != "" {
-		_ = s.nerdctlCmd(context.Background(), "rm", "-f", sess.containerName).Run()
+		_ = s.containerCmd(context.Background(), "rm", "-f", sess.containerName).Run()
 	}
 	select {
 	case <-sess.done:
@@ -963,7 +979,7 @@ func (s *Supervisor) refreshBackends() {
 		linuxDetail += " + LD_PRELOAD libSDL2 shim"
 	}
 	if !runtimeOK {
-		linuxDetail = "Run 'just vm-up' to start Colima"
+		linuxDetail = s.containerUnavailableDetail()
 	} else if !builderOK {
 		linuxDetail = "Run 'just build-builder-arm64'"
 	}
@@ -973,7 +989,7 @@ func (s *Supervisor) refreshBackends() {
 		muosDetail += " + LD_PRELOAD libSDL2 shim"
 	}
 	if !runtimeOK {
-		muosDetail = "Run 'just vm-up' to start Colima"
+		muosDetail = s.containerUnavailableDetail()
 	} else if !muosOK {
 		muosDetail = "Run 'just sim-build-muos' to extract rootfs"
 	}
@@ -987,13 +1003,13 @@ func (s *Supervisor) refreshBackends() {
 		},
 		{
 			ID:        BackendLinuxARM64,
-			Label:     "Linux ARM64 (Colima)",
+			Label:     fmt.Sprintf("Linux ARM64 (%s)", s.containerRuntimeLabel()),
 			Available: builderOK,
 			Detail:    linuxDetail,
 		},
 		{
 			ID:        BackendMuOSRootfs,
-			Label:     "muOS 2606.0 Rootfs (Colima)",
+			Label:     fmt.Sprintf("muOS 2606.0 Rootfs (%s)", s.containerRuntimeLabel()),
 			Available: muosOK,
 			Detail:    muosDetail,
 		},
@@ -1004,7 +1020,40 @@ func (s *Supervisor) refreshBackends() {
 	s.mu.Unlock()
 }
 
-func (s *Supervisor) nerdctlCmd(ctx context.Context, args ...string) *exec.Cmd {
+// defaultContainerCLI mirrors the justfile: native rootless Podman on Linux,
+// Colima (containerd + nerdctl) everywhere else. RG_SIM_CONTAINER overrides.
+func defaultContainerCLI() string {
+	if v := strings.TrimSpace(os.Getenv("RG_SIM_CONTAINER")); v != "" {
+		return v
+	}
+	if runtime.GOOS == "linux" {
+		return "podman"
+	}
+	return "colima"
+}
+
+func (s *Supervisor) usePodman() bool { return s.cfg.ContainerCLI == "podman" }
+
+// containerRuntimeLabel is the human-readable runtime name shown in the UI.
+func (s *Supervisor) containerRuntimeLabel() string {
+	if s.usePodman() {
+		return "Podman"
+	}
+	return "Colima"
+}
+
+// containerHostAddr is the hostname guests use to reach the host's guest listener.
+func (s *Supervisor) containerHostAddr() string {
+	if s.usePodman() {
+		return "host.containers.internal"
+	}
+	return "host.lima.internal"
+}
+
+func (s *Supervisor) containerCmd(ctx context.Context, args ...string) *exec.Cmd {
+	if s.usePodman() {
+		return exec.CommandContext(ctx, "podman", args...)
+	}
 	full := make([]string, 0, len(args)+4)
 	full = append(full, "--profile", s.cfg.ColimaProfile, "nerdctl", "--")
 	full = append(full, args...)
@@ -1012,18 +1061,34 @@ func (s *Supervisor) nerdctlCmd(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 func (s *Supervisor) containerRuntimeReady() bool {
-	if _, err := exec.LookPath("colima"); err != nil {
+	bin := "colima"
+	if s.usePodman() {
+		bin = "podman"
+	}
+	if _, err := exec.LookPath(bin); err != nil {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return s.nerdctlCmd(ctx, "info", "--format", "{{.ID}}").Run() == nil
+	// nerdctl exposes .ID; podman info has no such field, so probe .Host.Arch instead.
+	probe := "{{.ID}}"
+	if s.usePodman() {
+		probe = "{{.Host.Arch}}"
+	}
+	return s.containerCmd(ctx, "info", "--format", probe).Run() == nil
+}
+
+func (s *Supervisor) containerUnavailableDetail() string {
+	if s.usePodman() {
+		return "Install podman (and qemu-user-static-binfmt for arm64 emulation)"
+	}
+	return "Run 'just vm-up' to start Colima"
 }
 
 func (s *Supervisor) containerImageExists(tag string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return s.nerdctlCmd(ctx, "image", "inspect", tag).Run() == nil
+	return s.containerCmd(ctx, "image", "inspect", tag).Run() == nil
 }
 
 func (s *Supervisor) applyHardwareToInput(pkt simproto.InputPacket, hw simproto.HardwareState) simproto.InputPacket {
