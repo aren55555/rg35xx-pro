@@ -1,22 +1,29 @@
 module Main exposing (main)
 
 {-| GAYMBOIII Hear & Count — a spoken-number listening game (0..100 inclusive)
-with configurable 2-4 choices, range presets, and round length.
+with configurable 2-4 choices mapped directly to the RG35XX Pro physical ABXY diamond:
+
+  - Top    : X (Blue  #60A2FF)
+  - Left   : Y (Green #54EA74)
+  - Right  : A (Red   #FF5656)
+  - Bottom : B (Yellow #FFE044)
 
 Controls:
   - Setup Screen:
       UP / DOWN     : Move between CHOICES (2-4), RANGE (0-10..0-100), ROUND, START
       LEFT / RIGHT  : Adjust selected setting
-      A / START     : Start game (or cycle setting on rows 0..2 with LEFT/RIGHT, START anytime)
-      X             : Play a sample spoken number ("forty-five") to test volume
+      A (Red)       : Start game (or cycle setting on rows 0..2)
+      X (Blue)      : Play a sample spoken number ("forty-five") to test volume
+      START         : Start game immediately
   - Playing:
-      D-PAD         : Select among the 2, 3, or 4 number cards
-      A             : Pick highlighted number
-      X / Y         : Hear the spoken number again
-      B             : Return to Setup screen to reconfigure choices/range
+      2 options     : Y (Green/Left) and A (Red/Right)
+      3 options     : X (Blue/Top), Y (Green/Left), A (Red/Right)
+      4 options     : X (Blue/Top), Y (Green/Left), A (Red/Right), B (Yellow/Bottom)
+      L / R / SEL   : Hear the spoken number again
+      START         : Return to Setup screen to reconfigure choices/range
   - Summary:
-      A / START     : Play another round with same settings
-      B             : Back to Setup screen
+      A (Red)/START : Play another round with same settings
+      B (Yellow)    : Back to Setup screen
 -}
 
 import Browser
@@ -37,6 +44,30 @@ main =
         , subscriptions = subscriptions
         , view = view
         }
+
+
+
+-- PHYSICAL RG35XX PRO FACE-BUTTON COLORS (matching cmd/runtime/btnprompt.go & Flag Quiz)
+
+
+btnColorX : String
+btnColorX =
+    "#60A2FF"
+
+
+btnColorY : String
+btnColorY =
+    "#54EA74"
+
+
+btnColorA : String
+btnColorA =
+    "#FF5656"
+
+
+btnColorB : String
+btnColorB =
+    "#FFE044"
 
 
 
@@ -95,6 +126,26 @@ type RoundPreset
     | RoundEndless
 
 
+type FaceBtn
+    = BtnX -- Top (Blue)
+    | BtnY -- Left (Green)
+    | BtnA -- Right (Red)
+    | BtnB -- Bottom (Yellow)
+
+
+type alias ChoiceSlot =
+    { idx : Int
+    , btn : FaceBtn
+    , ch : String
+    , col : String
+    , x : Float
+    , y : Float
+    , w : Float
+    , h : Float
+    , textScale : Float
+    }
+
+
 type alias Spark =
     { x : Float
     , y : Float
@@ -114,7 +165,6 @@ type alias Palette =
     , panelBorder : String
     , cardBg : String
     , cardSelBg : String
-    , cardSelBorder : String
     , cardWrongBg : String
     , cardRightBg : String
     , accent : String
@@ -144,13 +194,13 @@ type alias Model =
     , target : Int
     , prevTarget : Int
     , options : List Int
-    , cursor : Int
     , wrongPicks : Set Int
+    , lastWrongSlot : Int
     , missedCurrent : Bool
-    , revealTimer : Float -- > 0 when correct answer is celebrating before next question
-    , autoReplayTimer : Float -- > 0 to auto-replay spoken number after a wrong guess
+    , revealTimer : Float
+    , autoReplayTimer : Float
     , shakeTimer : Float
-    , speakAnimTimer : Float -- pulses speaker soundwaves while voice plays
+    , speakAnimTimer : Float
 
     -- Round progress & stats
     , questionNum : Int
@@ -204,8 +254,8 @@ init flagsVal =
             , target = 45
             , prevTarget = -1
             , options = [ 45, 54, 14 ]
-            , cursor = 0
             , wrongPicks = Set.empty
+            , lastWrongSlot = -1
             , missedCurrent = False
             , revealTimer = 0
             , autoReplayTimer = 0
@@ -230,6 +280,52 @@ init flagsVal =
         , emitFrame model []
         ]
     )
+
+
+
+-- SLOT LAYOUTS MATCHING PHYSICAL RG35XX PRO ABXY DIAMOND
+
+
+slotsForCount : Int -> List ChoiceSlot
+slotsForCount count =
+    case count of
+        2 ->
+            -- Left: Y (Green), Right: A (Red)
+            [ { idx = 0, btn = BtnY, ch = "Y", col = btnColorY, x = 22, y = 114, w = 152, h = 88, textScale = 4 }
+            , { idx = 1, btn = BtnA, ch = "A", col = btnColorA, x = 210, y = 114, w = 152, h = 88, textScale = 4 }
+            ]
+
+        3 ->
+            -- Top: X (Blue), Left: Y (Green), Right: A (Red)
+            [ { idx = 0, btn = BtnX, ch = "X", col = btnColorX, x = 116, y = 104, w = 152, h = 48, textScale = 3 }
+            , { idx = 1, btn = BtnY, ch = "Y", col = btnColorY, x = 20, y = 160, w = 152, h = 48, textScale = 3 }
+            , { idx = 2, btn = BtnA, ch = "A", col = btnColorA, x = 212, y = 160, w = 152, h = 48, textScale = 3 }
+            ]
+
+        _ ->
+            -- Exact ABXY Diamond (matching Flag Quiz):
+            -- Top: X (Blue), Left: Y (Green), Right: A (Red), Bottom: B (Yellow)
+            [ { idx = 0, btn = BtnX, ch = "X", col = btnColorX, x = 119, y = 104, w = 146, h = 34, textScale = 3 }
+            , { idx = 1, btn = BtnY, ch = "Y", col = btnColorY, x = 12, y = 144, w = 146, h = 34, textScale = 3 }
+            , { idx = 2, btn = BtnA, ch = "A", col = btnColorA, x = 226, y = 144, w = 146, h = 34, textScale = 3 }
+            , { idx = 3, btn = BtnB, ch = "B", col = btnColorB, x = 119, y = 184, w = 146, h = 34, textScale = 3 }
+            ]
+
+
+isFaceBtnPressed : FaceBtn -> Model -> Bool
+isFaceBtnPressed btn model =
+    case btn of
+        BtnX ->
+            justPressed .x model
+
+        BtnY ->
+            justPressed .y model
+
+        BtnA ->
+            justPressed .a model
+
+        BtnB ->
+            justPressed .b model
 
 
 
@@ -402,7 +498,6 @@ generateQuestion choiceCount preset prevTarget rng0 =
         hi =
             rangeMax preset
 
-        -- Pick target uniformly from [0..hi], retrying once if same as previous
         ( rawTarget, rng1 ) =
             randInt 0 hi rng0
 
@@ -420,14 +515,12 @@ generateQuestion choiceCount preset prevTarget rng0 =
         neededDistractors =
             clamp 1 3 (choiceCount - 1)
 
-        -- Candidate tricky distractors (teens/tens, digit-swap, +/-1, +/-10)
         smartCandidates =
             buildSmartCandidates target hi
 
         ( shuffledSmart, rng3 ) =
             shuffleList rng2 smartCandidates
 
-        -- Include at most 1-2 smart distractors, filling remaining with distinct randoms
         maxSmart =
             if choiceCount <= 2 then
                 1
@@ -436,8 +529,7 @@ generateQuestion choiceCount preset prevTarget rng0 =
                 min 2 neededDistractors
 
         initialPicked =
-            shuffledSmart
-                |> List.take maxSmart
+            List.take maxSmart shuffledSmart
 
         fillDistractors picked r attempts =
             if List.length picked >= neededDistractors || attempts <= 0 then
@@ -536,11 +628,8 @@ buildSmartCandidates target hi =
 
         neighbors =
             [ target - 1, target + 1, target - 10, target + 10 ]
-
-        raw =
-            teenTenPair ++ digitSwap ++ neighbors
     in
-    raw
+    (teenTenPair ++ digitSwap ++ neighbors)
         |> List.filter (\n -> n >= 0 && n <= hi && n /= target)
         |> dedupeInts
 
@@ -633,7 +722,6 @@ stepSetup model =
         startRound model
 
     else if justPressed .x model then
-        -- Sample voice preview ("forty-five") so players can test volume
         ( { model | speakAnimTimer = 1.0 }
         , [ VoiceAtlas.cueFor 45 ]
         )
@@ -650,11 +738,7 @@ stepSetup model =
         ( { model | setupCursor = nextCur }, [ "ui_move" ] )
 
     else if justPressed .down model then
-        let
-            nextCur =
-                modBy 4 (model.setupCursor + 1)
-        in
-        ( { model | setupCursor = nextCur }, [ "ui_move" ] )
+        ( { model | setupCursor = modBy 4 (model.setupCursor + 1) }, [ "ui_move" ] )
 
     else if justPressed .left model then
         adjustSetup -1 model
@@ -722,8 +806,8 @@ startRound model =
         , target = target
         , prevTarget = -1
         , options = opts
-        , cursor = 0
         , wrongPicks = Set.empty
+        , lastWrongSlot = -1
         , missedCurrent = False
         , revealTimer = 0
         , autoReplayTimer = 0
@@ -743,18 +827,17 @@ startRound model =
 
 stepPlaying : Float -> Model -> ( Model, List String )
 stepPlaying dt model0 =
-    -- Return to setup anytime with B
-    if justPressed .b model0 then
+    -- Return to setup anytime with START
+    if justPressed .start model0 then
         ( { model0 | phase = Setup, revealTimer = 0, autoReplayTimer = 0 }, [ "ui_back" ] )
 
     else if model0.revealTimer > 0 then
-        -- Celebrating a correct answer; advance when timer expires (or on A tap after 0.35s)
         let
             nextReveal =
                 model0.revealTimer - dt
 
             skipNow =
-                nextReveal < 0.8 && justPressed .a model0
+                nextReveal < 0.8 && (justPressed .a model0 || justPressed .l model0 || justPressed .r model0)
         in
         if nextReveal <= 0 || skipNow then
             advanceToNextQuestion model0
@@ -763,7 +846,6 @@ stepPlaying dt model0 =
             ( { model0 | revealTimer = nextReveal }, [] )
 
     else
-        -- Handle auto-replay timer after a wrong pick
         let
             ( model1, replaySfx ) =
                 if model0.autoReplayTimer > 0 then
@@ -778,95 +860,38 @@ stepPlaying dt model0 =
                 else
                     ( model0, [] )
         in
-        -- Manual replay with X or Y
-        if justPressed .x model1 || justPressed .y model1 then
+        -- Manual replay with L, R, or SELECT (leaves all 4 ABXY buttons dedicated to direct answers!)
+        if justPressed .l model1 || justPressed .r model1 || justPressed .select model1 then
             ( { model1 | speakAnimTimer = 1.05, autoReplayTimer = 0 }
             , [ VoiceAtlas.cueFor model1.target ]
             )
 
         else
-            -- Navigation across 2, 3, or 4 option cards
+            -- Direct ABXY button selection matching the physical diamond!
             let
-                ( nextCursor, navSfx ) =
-                    navigateOptions model1
+                slots =
+                    slotsForCount (List.length model1.options)
+
+                pressedSlot =
+                    slots
+                        |> List.filter (\sl -> isFaceBtnPressed sl.btn model1)
+                        |> List.head
             in
-            if nextCursor /= model1.cursor then
-                ( { model1 | cursor = nextCursor }, replaySfx ++ navSfx )
+            case pressedSlot of
+                Just sl ->
+                    let
+                        ( pickedModel, pickSfx ) =
+                            submitSlot sl.idx model1
+                    in
+                    ( pickedModel, replaySfx ++ pickSfx )
 
-            else if justPressed .a model1 then
-                let
-                    ( pickedModel, pickSfx ) =
-                        submitChoice model1
-                in
-                ( pickedModel, replaySfx ++ pickSfx )
-
-            else
-                ( model1, replaySfx )
+                Nothing ->
+                    ( model1, replaySfx )
 
 
-navigateOptions : Model -> ( Int, List String )
-navigateOptions model =
-    let
-        count =
-            max 1 (List.length model.options)
-
-        cur =
-            clamp 0 (count - 1) model.cursor
-    in
-    if count == 4 then
-        -- 2x2 grid: 0 1 / 2 3
-        let
-            row =
-                cur // 2
-
-            col =
-                modBy 2 cur
-
-            next =
-                if justPressed .left model then
-                    row * 2 + modBy 2 (col + 1)
-
-                else if justPressed .right model then
-                    row * 2 + modBy 2 (col + 1)
-
-                else if justPressed .up model then
-                    modBy 2 (row + 1) * 2 + col
-
-                else if justPressed .down model then
-                    modBy 2 (row + 1) * 2 + col
-
-                else
-                    cur
-        in
-        if next /= cur then
-            ( next, [ "ui_move" ] )
-
-        else
-            ( cur, [] )
-
-    else
-        -- Horizontal row (2 or 3 options)
-        let
-            next =
-                if justPressed .left model then
-                    modBy count (cur + count - 1)
-
-                else if justPressed .right model then
-                    modBy count (cur + 1)
-
-                else
-                    cur
-        in
-        if next /= cur then
-            ( next, [ "ui_move" ] )
-
-        else
-            ( cur, [] )
-
-
-submitChoice : Model -> ( Model, List String )
-submitChoice model =
-    case model.options |> List.drop model.cursor |> List.head of
+submitSlot : Int -> Model -> ( Model, List String )
+submitSlot slotIdx model =
+    case model.options |> List.drop slotIdx |> List.head of
         Nothing ->
             ( model, [] )
 
@@ -920,6 +945,7 @@ submitChoice model =
                 in
                 ( { model
                     | wrongPicks = Set.insert chosen model.wrongPicks
+                    , lastWrongSlot = slotIdx
                     , missedCurrent = True
                     , streak = 0
                     , shakeTimer = 0.25
@@ -955,8 +981,8 @@ spawnNextQuestion model =
         , prevTarget = model.target
         , target = target
         , options = opts
-        , cursor = 0
         , wrongPicks = Set.empty
+        , lastWrongSlot = -1
         , missedCurrent = False
         , revealTimer = 0
         , autoReplayTimer = 0
@@ -1000,20 +1026,20 @@ spawnCelebrationSparks rng0 =
                     col =
                         case cIdx of
                             0 ->
-                                "#ffd147"
+                                btnColorB
 
                             1 ->
-                                "#22e584"
+                                btnColorY
 
                             2 ->
-                                "#3be8ff"
+                                btnColorX
 
                             _ ->
-                                "#ff70a6"
+                                btnColorA
 
                     sp =
                         { x = 192
-                        , y = 78
+                        , y = 72
                         , vx = toFloat vx
                         , vy = toFloat vy
                         , color = col
@@ -1041,14 +1067,13 @@ paletteFor theme =
             , panelBorder = "#1f6154"
             , cardBg = "#0f2e28"
             , cardSelBg = "#174b41"
-            , cardSelBorder = "#ffd147"
             , cardWrongBg = "#191c1e"
             , cardRightBg = "#124d31"
             , accent = "#2dd4bf"
             , accentBright = "#67f2de"
             , gold = "#ffd147"
             , green = "#22e584"
-            , red = "#ff4d6d"
+            , red = "#ff5656"
             , textPrimary = "#f0fdf9"
             , textMuted = "#7eb5aa"
             , footerBg = "#041411"
@@ -1063,14 +1088,13 @@ paletteFor theme =
             , panelBorder = "#691f3a"
             , cardBg = "#2b0d1a"
             , cardSelBg = "#4a162d"
-            , cardSelBorder = "#ffd147"
             , cardWrongBg = "#1d1418"
             , cardRightBg = "#124d31"
             , accent = "#ff5c8a"
             , accentBright = "#ff99b8"
             , gold = "#ffd147"
             , green = "#22e584"
-            , red = "#ff4d6d"
+            , red = "#ff5656"
             , textPrimary = "#fff1f5"
             , textMuted = "#bd8296"
             , footerBg = "#14050b"
@@ -1085,14 +1109,13 @@ paletteFor theme =
             , panelBorder = "#313b52"
             , cardBg = "#171d2b"
             , cardSelBg = "#26324a"
-            , cardSelBorder = "#ffd147"
             , cardWrongBg = "#16181e"
             , cardRightBg = "#124d31"
             , accent = "#6d9cff"
             , accentBright = "#a3c0ff"
             , gold = "#ffd147"
             , green = "#22e584"
-            , red = "#ff4d6d"
+            , red = "#ff5656"
             , textPrimary = "#f4f6fb"
             , textMuted = "#8a96b0"
             , footerBg = "#090b10"
@@ -1107,14 +1130,13 @@ paletteFor theme =
             , panelBorder = "#265c2e"
             , cardBg = "#122a16"
             , cardSelBg = "#1e4a25"
-            , cardSelBorder = "#ffd147"
             , cardWrongBg = "#161c17"
             , cardRightBg = "#145734"
             , accent = "#38d955"
             , accentBright = "#7df292"
             , gold = "#ffd147"
             , green = "#22e584"
-            , red = "#ff4d6d"
+            , red = "#ff5656"
             , textPrimary = "#f0fdf1"
             , textMuted = "#80b386"
             , footerBg = "#061108"
@@ -1129,14 +1151,13 @@ paletteFor theme =
             , panelBorder = "#4d2b8f"
             , cardBg = "#1e1238"
             , cardSelBg = "#341f63"
-            , cardSelBorder = "#ffd147"
             , cardWrongBg = "#1a1524"
             , cardRightBg = "#124d31"
             , accent = "#a259ff"
             , accentBright = "#cea6ff"
             , gold = "#ffd147"
             , green = "#22e584"
-            , red = "#ff4d6d"
+            , red = "#ff5656"
             , textPrimary = "#f7f3ff"
             , textMuted = "#9d88c4"
             , footerBg = "#0d071a"
@@ -1155,12 +1176,10 @@ spriteSheet =
                 [ ( "k", E.string "#100a1a" )
                 , ( "w", E.string "#fffdf5" )
                 , ( "c", E.string "#3be8ff" )
-                , ( "b", E.string "#4b7bff" )
                 , ( "s", E.string "#a7b4cc" )
                 , ( "m", E.string "#5d6a85" )
                 , ( "g", E.string "#ffd147" )
                 , ( "o", E.string "#f59e0b" )
-                , ( "e", E.string "#22e584" )
                 ]
           )
         , ( "sprites"
@@ -1307,7 +1326,7 @@ renderSetup pal model =
 
         startBg =
             if startSel then
-                pal.green
+                pal.cardSelBg
 
             else
                 pal.panelAlt
@@ -1319,17 +1338,10 @@ renderSetup pal model =
             else
                 pal.panelBorder
 
-        startTxtCol =
-            if startSel then
-                "#062112"
-
-            else
-                pal.textPrimary
-
         wavePulse =
             if model.speakAnimTimer > 0 then
-                [ drawCircle 62 32 (16 + sin (model.time * 18) * 3) pal.gold False
-                , drawCircle 62 32 (23 + sin (model.time * 18) * 3) pal.accentBright False
+                [ drawCircle 62 30 (16 + sin (model.time * 18) * 3) pal.gold False
+                , drawCircle 62 30 (23 + sin (model.time * 18) * 3) pal.accentBright False
                 ]
 
             else
@@ -1344,21 +1356,27 @@ renderSetup pal model =
         ++ [ drawText "HEAR & COUNT" 208 12 pal.gold 1 2
            , drawText "LISTEN TO THE NUMBER & PICK IT!" 208 36 pal.accentBright 1 1
            ]
-        ++ drawSettingRow 0 68 "CHOICES (2-4)" (String.fromInt model.choiceCount ++ " OPTIONS")
-        ++ drawSettingRow 1 100 "NUMBER RANGE" (rangeLabel model.rangePreset)
-        ++ drawSettingRow 2 132 "ROUND LENGTH" (roundLabel model.roundPreset)
-        ++ [ drawRect 82 172 220 30 startBg
-           , drawRect 82 172 220 2 startBdr
-           , drawRect 82 200 220 2 startBdr
-           , drawRect 82 172 2 30 startBdr
-           , drawRect 300 172 2 30 startBdr
-           , drawText "START GAME" 192 180 startTxtCol 1 2
-
-           -- Footer
-           , drawRect 0 222 384 18 pal.footerBg
-           , drawRect 0 222 384 1 pal.panelBorder
-           , drawText "[UP/DN] MOVE  [L/R] CHANGE  [X] TEST VOICE  [A] GO" 192 228 pal.textMuted 1 1
+        ++ drawSettingRow 0 66 "CHOICES (2-4)" (String.fromInt model.choiceCount ++ " OPTIONS")
+        ++ drawSettingRow 1 97 "NUMBER RANGE" (rangeLabel model.rangePreset)
+        ++ drawSettingRow 2 128 "ROUND LENGTH" (roundLabel model.roundPreset)
+        ++ [ drawRect 96 166 192 28 startBdr
+           , drawRect 98 168 188 24 startBg
            ]
+        ++ drawButtonCap 138 175 "A" btnColorA
+        ++ [ drawText "START GAME" 155 176 "#FFFFFF" 0 1
+
+           -- Footer legend with authentic RG35XX Pro colored ABXY caps
+           , drawRect 0 218 384 22 pal.footerBg
+           , drawRect 0 218 384 1 pal.panelBorder
+           , drawText "[D-PAD] SET" 10 226 pal.textMuted 0 1
+           ]
+        ++ drawButtonCap 96 225 "X" btnColorX
+        ++ [ drawText "TEST VOICE" 110 226 pal.textPrimary 0 1 ]
+        ++ drawButtonCap 192 225 "X" btnColorX
+        ++ drawButtonCap 205 225 "Y" btnColorY
+        ++ drawButtonCap 218 225 "A" btnColorA
+        ++ drawButtonCap 231 225 "B" btnColorB
+        ++ [ drawText "ANSWER" 246 226 pal.textMuted 0 1 ]
 
 
 renderPlaying : Palette -> Model -> List E.Value
@@ -1394,24 +1412,24 @@ renderPlaying pal model =
 
         speakerScale =
             if isSpeaking then
-                2.5 + sin (model.time * 20) * 0.2
+                2.35 + sin (model.time * 20) * 0.18
 
             else
-                2.4
+                2.25
 
         waveRings =
             if isSpeaking then
                 let
                     p1 =
-                        16 + (1.0 - model.speakAnimTimer) * 20
+                        15 + (1.0 - model.speakAnimTimer) * 18
 
                     p2 =
-                        24 + (1.0 - model.speakAnimTimer) * 20
+                        22 + (1.0 - model.speakAnimTimer) * 18
                 in
                 [ drawAlpha 0.65
-                , drawCircle 78 62 (min 34 p1) pal.gold False
+                , drawCircle 68 60 (min 30 p1) pal.gold False
                 , drawAlpha 0.35
-                , drawCircle 78 62 (min 40 p2) pal.accentBright False
+                , drawCircle 68 60 (min 36 p2) pal.accentBright False
                 , drawAlpha 1.0
                 ]
 
@@ -1424,47 +1442,50 @@ renderPlaying pal model =
                     wordStr =
                         String.fromInt model.target ++ " = " ++ VoiceAtlas.numberWords model.target ++ "!"
                 in
-                [ drawText "NICE JOB!" 236 41 pal.green 1 2
-                , drawText wordStr 236 66 pal.gold 1 1
-                , drawText "NEXT NUMBER COMING..." 236 82 pal.textMuted 1 1
+                [ drawText "NICE JOB!" 232 36 pal.green 1 2
+                , drawText wordStr 232 60 pal.gold 1 1
+                , drawText "NEXT NUMBER COMING..." 232 76 pal.textMuted 1 1
                 ]
 
             else if model.autoReplayTimer > 0 then
-                [ drawText "NOT QUITE - LISTEN!" 236 45 pal.red 1 1
-                , drawText "REPLAYING NUMBER..." 236 62 pal.gold 1 1
-                , drawRect 170 76 132 16 pal.panelBg
-                , drawRect 170 76 132 1 pal.accent
-                , drawText "[X] SAY IT AGAIN" 236 81 pal.accentBright 1 1
+                [ drawText "NOT QUITE - LISTEN!" 232 40 pal.red 1 1
+                , drawText "REPLAYING NUMBER..." 232 56 pal.gold 1 1
+                , drawRect 162 70 140 17 pal.panelBg
+                , drawRect 162 70 140 1 pal.accent
+                , drawText "[L]/[R] SAY AGAIN" 232 75 pal.accentBright 1 1
                 ]
 
             else
                 let
+                    replayHeld =
+                        model.pad.l || model.pad.r || model.pad.select
+
                     btnBg =
-                        if model.pad.x || model.pad.y then
+                        if replayHeld then
                             pal.gold
 
                         else
                             pal.panelBg
 
                     btnTxt =
-                        if model.pad.x || model.pad.y then
+                        if replayHeld then
                             "#100a1a"
 
                         else
                             pal.gold
                 in
-                [ drawText "WHICH NUMBER WAS SPOKEN?" 236 42 pal.textPrimary 1 1
-                , drawText ("RANGE " ++ rangeLabel model.rangePreset) 236 56 pal.textMuted 1 1
-                , drawRect 166 72 140 19 btnBg
-                , drawRect 166 72 140 1 pal.gold
-                , drawRect 166 90 140 1 pal.gold
-                , drawRect 166 72 1 19 pal.gold
-                , drawRect 305 72 1 19 pal.gold
-                , drawText "[X] SAY IT AGAIN" 236 78 btnTxt 1 1
+                [ drawText "WHICH NUMBER WAS SPOKEN?" 232 37 pal.textPrimary 1 1
+                , drawText ("RANGE " ++ rangeLabel model.rangePreset) 232 51 pal.textMuted 1 1
+                , drawRect 158 67 148 19 btnBg
+                , drawRect 158 67 148 1 pal.gold
+                , drawRect 158 85 148 1 pal.gold
+                , drawRect 158 67 1 19 pal.gold
+                , drawRect 305 67 1 19 pal.gold
+                , drawText "[L]/[R] SAY IT AGAIN" 232 73 btnTxt 1 1
                 ]
 
         cards =
-            renderOptionCards pal shakeX model
+            renderDiamondCards pal shakeX model
 
         sparkDraws =
             List.map (\sp -> drawRect sp.x sp.y 3 3 sp.color) model.sparks
@@ -1478,38 +1499,65 @@ renderPlaying pal model =
     , drawText progText 224 6 pal.textPrimary 1 1
     , drawText streakText 376 6 streakCol 2 1
 
-    -- Speaker stage card
-    , drawRect 14 25 356 76 pal.panelAlt
-    , drawRect 14 25 356 1 pal.panelBorder
-    , drawRect 14 100 356 1 pal.panelBorder
-    , drawRect 14 25 1 76 pal.panelBorder
-    , drawRect 369 25 1 76 pal.panelBorder
+    -- Compact Speaker stage card (leaves generous room for ABXY diamond below!)
+    , drawRect 12 24 360 72 pal.panelAlt
+    , drawRect 12 24 360 1 pal.panelBorder
+    , drawRect 12 95 360 1 pal.panelBorder
+    , drawRect 12 24 1 72 pal.panelBorder
+    , drawRect 371 24 1 72 pal.panelBorder
     , drawAlpha 0.2
-    , drawCircle 78 63 26 pal.accent True
+    , drawCircle 68 60 24 pal.accent True
     , drawAlpha 1.0
     ]
         ++ waveRings
-        ++ [ drawSprite "speaker" 78 63 2 False False speakerScale ]
+        ++ [ drawSprite "speaker" 68 60 2 False False speakerScale ]
         ++ stagePrompt
         ++ cards
         ++ sparkDraws
         ++ [ -- Footer control hints
-             drawRect 0 222 384 18 pal.footerBg
-           , drawRect 0 222 384 1 pal.panelBorder
-           , drawText "[D-PAD] MOVE   [A] PICK   [X] HEAR AGAIN   [B] OPTIONS" 192 228 pal.textMuted 1 1
+             drawRect 0 223 384 17 pal.footerBg
+           , drawRect 0 223 384 1 pal.panelBorder
+           , drawText "[L]/[R] REPLAY" 10 229 pal.textMuted 0 1
+           , drawText "[START] OPTIONS" 374 229 pal.textMuted 2 1
            ]
+        ++ renderFooterCaps (List.length model.options) pal
 
 
-renderOptionCards : Palette -> Float -> Model -> List E.Value
-renderOptionCards pal shakeX model =
+renderFooterCaps : Int -> Palette -> List E.Value
+renderFooterCaps count pal =
+    case count of
+        2 ->
+            drawButtonCap 146 227 "Y" btnColorY
+                ++ drawButtonCap 160 227 "A" btnColorA
+                ++ [ drawText "PICK" 176 229 pal.textPrimary 0 1 ]
+
+        3 ->
+            drawButtonCap 138 227 "X" btnColorX
+                ++ drawButtonCap 152 227 "Y" btnColorY
+                ++ drawButtonCap 166 227 "A" btnColorA
+                ++ [ drawText "PICK" 182 229 pal.textPrimary 0 1 ]
+
+        _ ->
+            drawButtonCap 130 227 "X" btnColorX
+                ++ drawButtonCap 143 227 "Y" btnColorY
+                ++ drawButtonCap 156 227 "A" btnColorA
+                ++ drawButtonCap 169 227 "B" btnColorB
+                ++ [ drawText "PICK" 184 229 pal.textPrimary 0 1 ]
+
+
+renderDiamondCards : Palette -> Float -> Model -> List E.Value
+renderDiamondCards pal shakeX model =
     let
         count =
             List.length model.options
 
-        renderOne idx num x y w h textScale =
+        slots =
+            slotsForCount count
+
+        drawOne sl =
             let
-                isSel =
-                    idx == model.cursor && model.revealTimer <= 0
+                num =
+                    model.options |> List.drop sl.idx |> List.head |> Maybe.withDefault 0
 
                 isWrong =
                     Set.member num model.wrongPicks
@@ -1518,7 +1566,7 @@ renderOptionCards pal shakeX model =
                     model.revealTimer > 0 && num == model.target
 
                 dx =
-                    if isWrong && idx == model.cursor then
+                    if isWrong && sl.idx == model.lastWrongSlot then
                         shakeX
 
                     else
@@ -1531,9 +1579,6 @@ renderOptionCards pal shakeX model =
                     else if isWrong then
                         pal.cardWrongBg
 
-                    else if isSel then
-                        pal.cardSelBg
-
                     else
                         pal.cardBg
 
@@ -1544,14 +1589,11 @@ renderOptionCards pal shakeX model =
                     else if isWrong then
                         pal.red
 
-                    else if isSel then
-                        pal.cardSelBorder
-
                     else
-                        pal.panelBorder
+                        sl.col
 
                 bdrThick =
-                    if isSel || isRevealedRight then
+                    if isRevealedRight then
                         2
 
                     else
@@ -1564,81 +1606,62 @@ renderOptionCards pal shakeX model =
                     else if isWrong then
                         pal.textMuted
 
-                    else if isSel then
-                        pal.gold
-
                     else
                         pal.textPrimary
 
-                cx =
-                    x + dx + w / 2
+                capX =
+                    round (sl.x + dx) + 8
+
+                capY =
+                    round (sl.y + (sl.h - 9) / 2)
 
                 textH =
-                    7 * textScale
+                    7 * sl.textScale
 
-                ty =
-                    y + (h - textH) / 2 - (if isSel then 5 else 0)
+                -- Center digits inside the area to the right of the button cap
+                numCx =
+                    sl.x + dx + 22 + (sl.w - 26) / 2
+
+                numY =
+                    sl.y + (sl.h - textH) / 2
             in
-            [ drawRect (x + dx) y w h bg
-            , drawRect (x + dx) y w bdrThick bdr
-            , drawRect (x + dx) (y + h - bdrThick) w bdrThick bdr
-            , drawRect (x + dx) y bdrThick h bdr
-            , drawRect (x + dx + w - bdrThick) y bdrThick h bdr
-            , drawText (String.fromInt num) cx ty numCol 1 textScale
+            [ drawRect (sl.x + dx) sl.y sl.w sl.h bdr
+            , drawRect (sl.x + dx + bdrThick) (sl.y + bdrThick) (sl.w - bdrThick * 2) (sl.h - bdrThick * 2) bg
             ]
-                ++ (if isSel && not isWrong then
-                        [ drawRect (cx - 28) (y + h - 13) 56 10 pal.gold
-                        , drawText "[A] PICK" cx (y + h - 11) "#100a1a" 1 1
-                        ]
-
-                    else if isWrong then
-                        [ drawText "NOPE" (x + dx + w - 8) (y + 5) pal.red 2 1 ]
+                ++ drawButtonCap capX capY sl.ch sl.col
+                ++ [ drawText (String.fromInt num) numCx numY numCol 1 sl.textScale ]
+                ++ (if isWrong then
+                        [ drawText "NOPE" (sl.x + dx + sl.w - 6) (sl.y + 4) pal.red 2 1 ]
 
                     else if isRevealedRight then
-                        [ drawText "YES!" cx (y + h - 12) pal.green 1 1 ]
+                        [ drawText "YES!" (sl.x + dx + sl.w - 6) (sl.y + 4) pal.green 2 1 ]
 
                     else
                         []
                    )
+
+        -- Mini ABXY physical compass dots in the center gap (just like Flag Quiz!)
+        compass =
+            case count of
+                2 ->
+                    [ drawRect 183 156 5 5 btnColorY -- Y left
+                    , drawRect 196 156 5 5 btnColorA -- A right
+                    ]
+
+                3 ->
+                    [ drawRect 190 171 4 4 btnColorX -- X top
+                    , drawRect 183 179 4 4 btnColorY -- Y left
+                    , drawRect 197 179 4 4 btnColorA -- A right
+                    ]
+
+                _ ->
+                    [ drawRect 190 151 4 4 btnColorX -- X top
+                    , drawRect 183 158 4 4 btnColorY -- Y left
+                    , drawRect 197 158 4 4 btnColorA -- A right
+                    , drawRect 190 165 4 4 btnColorB -- B bottom
+                    ]
     in
-    case count of
-        2 ->
-            model.options
-                |> List.indexedMap
-                    (\i n ->
-                        renderOne i n (28 + toFloat i * 178) 114 150 92 4
-                    )
-                |> List.concat
-
-        3 ->
-            model.options
-                |> List.indexedMap
-                    (\i n ->
-                        renderOne i n (14 + toFloat i * 122) 114 112 92 4
-                    )
-                |> List.concat
-
-        _ ->
-            -- 4 options in a crisp 2x2 grid
-            model.options
-                |> List.indexedMap
-                    (\i n ->
-                        let
-                            col =
-                                modBy 2 i
-
-                            row =
-                                i // 2
-
-                            x =
-                                18 + toFloat col * 180
-
-                            y =
-                                108 + toFloat row * 56
-                        in
-                        renderOne i n x y 168 49 3
-                    )
-                |> List.concat
+    List.concatMap drawOne slots ++ compass
 
 
 renderSummary : Palette -> Model -> List E.Value
@@ -1707,13 +1730,29 @@ renderSummary pal model =
            , drawText ("BEST STREAK: " ++ String.fromInt model.bestStreak ++ "   *   " ++ String.fromInt model.choiceCount ++ " OPTIONS (" ++ rangeLabel model.rangePreset ++ ")") 192 122 pal.accentBright 1 1
            ]
         ++ missedSection
-        ++ [ drawRect 36 188 148 24 pal.green
-           , drawText "[A] PLAY AGAIN" 110 197 "#062112" 1 1
-           , drawRect 200 188 148 24 pal.panelAlt
-           , drawRect 200 188 148 1 pal.accent
-           , drawRect 200 211 148 1 pal.accent
-           , drawText "[B] OPTIONS" 274 197 pal.accentBright 1 1
+        ++ [ drawRect 36 188 148 26 pal.green
+           , drawRect 38 190 144 22 pal.cardRightBg
            ]
+        ++ drawButtonCap 64 196 "A" btnColorA
+        ++ [ drawText "PLAY AGAIN" 80 197 "#FFFFFF" 0 1
+           , drawRect 200 188 148 26 pal.panelBorder
+           , drawRect 202 190 144 22 pal.panelAlt
+           ]
+        ++ drawButtonCap 236 196 "B" btnColorB
+        ++ [ drawText "OPTIONS" 252 197 pal.textPrimary 0 1 ]
+
+
+
+-- CHAMFERED RG35XX PRO FACE-BUTTON CAP (matches cmd/runtime/btnprompt.go & Flag Quiz)
+
+
+drawButtonCap : Int -> Int -> String -> String -> List E.Value
+drawButtonCap x y ch col =
+    [ drawRect (toFloat (x + 1)) (toFloat y) 9 9 "#5E6270"
+    , drawRect (toFloat x) (toFloat (y + 1)) 11 7 "#5E6270"
+    , drawRect (toFloat (x + 1)) (toFloat (y + 1)) 9 7 "#121318"
+    , drawText ch (toFloat (x + 3)) (toFloat (y + 1)) col 0 1
+    ]
 
 
 

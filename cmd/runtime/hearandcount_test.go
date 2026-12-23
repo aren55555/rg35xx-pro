@@ -156,13 +156,13 @@ func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
 	rend.Render(setupFrame.Draws)
 	savePreview("count-setup.png", rend.Canvas)
 
-	// Test X voice sample preview on Setup ("num_45")
+	// Test X (Blue) voice sample preview on Setup ("num_45")
 	_, previewSFX := pulse(elmhost.PadState{X: true})
 	if n, ok := findNumCue(previewSFX); !ok || n != 45 {
 		t.Fatalf("expected X on setup to play num_45, got %v", previewSFX)
 	}
 
-	// 2. Start with 3 OPTIONS (press A on START GAME)
+	// 2. Start with 3 OPTIONS (X Top, Y Left, A Right)
 	frame, startSFX := pulse(elmhost.PadState{A: true})
 	target, ok := findNumCue(startSFX)
 	if !ok || target < 0 || target > 100 {
@@ -175,13 +175,14 @@ func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
 	rend.Render(frame.Draws)
 	savePreview("count-3opt.png", rend.Canvas)
 
-	// Press X to replay spoken number
-	_, replaySFX := pulse(elmhost.PadState{X: true})
+	// Press L shoulder to replay spoken number
+	_, replaySFX := pulse(elmhost.PadState{L: true})
 	if rn, ok := findNumCue(replaySFX); !ok || rn != target {
-		t.Fatalf("expected X replay to speak num_%d, got %v", target, replaySFX)
+		t.Fatalf("expected L replay to speak num_%d, got %v", target, replaySFX)
 	}
 
-	// Find index of correct card, move cursor there, press A -> correct_chime & NICE JOB!
+	// Press the exact physical ABXY button for the target slot in 3-option mode (0=X, 1=Y, 2=A)
+	btnFor3 := []elmhost.PadState{{X: true}, {Y: true}, {A: true}}
 	correctIdx := -1
 	for i, v := range cards3 {
 		if v == target {
@@ -192,11 +193,8 @@ func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
 	if correctIdx < 0 {
 		t.Fatalf("spoken target %d missing from rendered option cards %v", target, cards3)
 	}
-	for range correctIdx {
-		frame, _ = pulse(elmhost.PadState{Right: true})
-	}
 	var pickSFX []string
-	frame, pickSFX = pulse(elmhost.PadState{A: true})
+	frame, pickSFX = pulse(btnFor3[correctIdx])
 	gotChime := false
 	for _, s := range pickSFX {
 		if s == "correct_chime" {
@@ -204,13 +202,13 @@ func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
 		}
 	}
 	if !gotChime || !hasText(frame, "NICE JOB!") {
-		t.Fatalf("expected correct_chime + NICE JOB! on picking %d, sfx=%v", target, pickSFX)
+		t.Fatalf("expected correct_chime + NICE JOB! on pressing slot %d (%d), sfx=%v", correctIdx, target, pickSFX)
 	}
 	rend.Render(frame.Draws)
 	savePreview("count-correct.png", rend.Canvas)
 
-	// 3. Return to Setup with B, configure 4 OPTIONS (Down -> row 0, Right -> 4), start & verify 4 cards!
-	_, _ = pulse(elmhost.PadState{B: true})
+	// 3. Return to Setup with START, configure 4 OPTIONS (ABXY diamond: X, Y, A, B), start & verify 4 cards!
+	_, _ = pulse(elmhost.PadState{Start: true})
 	_, _ = pulse(elmhost.PadState{Down: true}) // setupCursor 3 -> 0 (CHOICES)
 	frame, _ = pulse(elmhost.PadState{Right: true})
 	if !hasText(frame, "4 OPTIONS") {
@@ -222,13 +220,13 @@ func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
 	}
 	cards4 := extractCardNumbers(frame)
 	if len(cards4) != 4 {
-		t.Fatalf("expected 4 option cards in 2x2 mode, got %v", cards4)
+		t.Fatalf("expected 4 option cards in ABXY diamond mode, got %v", cards4)
 	}
 	rend.Render(frame.Draws)
 	savePreview("count-4opt.png", rend.Canvas)
 
-	// 4. Return to Setup with B, configure 2 OPTIONS (Right wraps 4 -> 2), start & verify 2 cards!
-	_, _ = pulse(elmhost.PadState{B: true})
+	// 4. Return to Setup with START, configure 2 OPTIONS (Y Left, A Right), start & verify 2 cards!
+	_, _ = pulse(elmhost.PadState{Start: true})
 	frame, _ = pulse(elmhost.PadState{Right: true})
 	if !hasText(frame, "2 OPTIONS") {
 		t.Fatalf("expected 2 OPTIONS after wrapping 4 -> 2")
@@ -239,7 +237,7 @@ func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
 	}
 	cards2 := extractCardNumbers(frame)
 	if len(cards2) != 2 {
-		t.Fatalf("expected 2 option cards, got %v", cards2)
+		t.Fatalf("expected 2 option cards (Y/A), got %v", cards2)
 	}
 	rend.Render(frame.Draws)
 	savePreview("count-2opt.png", rend.Canvas)

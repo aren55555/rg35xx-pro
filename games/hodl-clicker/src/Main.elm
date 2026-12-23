@@ -1993,7 +1993,9 @@ renderTitle pal model =
            , drawRect 42 184 300 22 pal.panelBg
            , drawRect 42 184 300 1 pal.gold
            , drawRect 42 205 300 1 pal.gold
-           , drawText "PRESS [A] TO START MINING" 192 192 ctaPulse 1 1
+           ]
+        ++ drawButtonCap 118 190 "A" btnColorA
+        ++ [ drawText "START MINING" 135 191 ctaPulse 0 1
            , drawText "1 BTC = 1 BTC   *   NOT FINANCIAL ADVICE" 192 218 pal.textMuted 1 1
            ]
 
@@ -2229,11 +2231,12 @@ renderLeftPane pal cps cPow model =
                     , drawCircle gx gy 18 pal.goldBright True
                     , drawAlpha 1.0
                     , drawSprite "golden_meme" gx gy 2 False False pulse
-                    , drawRect (gx - 33) (gy + 12) 66 13 "#120c1c"
-                    , drawRect (gx - 33) (gy + 12) 66 1 pal.goldBright
-                    , drawRect (gx - 32) (gy + 23) (64 * pct) 2 pal.green
-                    , drawText "[X] CATCH!" gx (gy + 14) pal.goldBright 1 1
+                    , drawRect (gx - 31) (gy + 12) 62 14 "#120c1c"
+                    , drawRect (gx - 31) (gy + 12) 62 1 pal.goldBright
+                    , drawRect (gx - 30) (gy + 24) (60 * pct) 2 pal.green
                     ]
+                        ++ drawButtonCap (round (gx - 26)) (round (gy + 14)) "X" btnColorX
+                        ++ [ drawText "CATCH!" (gx - 12) (gy + 15) pal.goldBright 0 1 ]
 
                 Nothing ->
                     []
@@ -2291,14 +2294,16 @@ renderLeftPane pal cps cPow model =
            , drawRect 13 190 (154 * model.fomoHeat) 10 fomoColor
            , drawText fomoLabel 90 192 pal.textPrimary 1 1
 
-           -- Big [A] MINE button badge
+           -- Big A/Y MINE button badge with color-coded physical RG35XX Pro caps
            , drawRect 12 204 156 17 mineBg
            , drawRect 12 204 156 1 pal.goldBright
            , drawRect 12 220 156 1 pal.goldBright
            , drawRect 12 204 1 17 pal.goldBright
            , drawRect 167 204 1 17 pal.goldBright
-           , drawText "[A]/[Y] MINE BITCOIN!" 90 209 mineTextCol 1 1
            ]
+        ++ drawButtonCap 24 208 "A" btnColorA
+        ++ drawButtonCap 38 208 "Y" btnColorY
+        ++ [ drawText "MINE BITCOIN!" 54 209 mineTextCol 0 1 ]
 
 
 renderCandlesBackground : Palette -> Float -> Float -> Float -> Float -> List Float -> List E.Value
@@ -2552,9 +2557,9 @@ renderMinersTab pal model =
                         , drawText cpsStr 375 (y + 18) pal.textMuted 2 1
                         ]
                             ++ (if isSel && canAfford then
-                                    [ drawRect 310 (y + 3) 36 10 pal.green
-                                    , drawText "[B]BUY" 328 (y + 5) "#0a1c12" 1 1
-                                    ]
+                                    [ drawRect 308 (y + 3) 36 11 pal.green ]
+                                        ++ drawButtonCap 310 (round y + 4) "B" btnColorB
+                                        ++ [ drawText "BUY" 323 (y + 5) "#0a1c12" 0 1 ]
 
                                 else
                                     []
@@ -2592,9 +2597,9 @@ renderUpgradesTab pal model =
             List.length Content.upgrades
 
         header =
-            [ drawText ("BOUGHT " ++ String.fromInt boughtCount ++ "/" ++ String.fromInt totalUpgrades) 186 50 pal.textMuted 0 1
-            , drawText "[B] BUY" 379 50 pal.goldBright 2 1
-            ]
+            [ drawText ("BOUGHT " ++ String.fromInt boughtCount ++ "/" ++ String.fromInt totalUpgrades) 186 50 pal.textMuted 0 1 ]
+                ++ drawButtonCap 345 48 "B" btnColorB
+                ++ [ drawText "BUY" 359 50 pal.goldBright 0 1 ]
     in
     if totalAvail == 0 then
         header
@@ -2678,9 +2683,9 @@ renderUpgradesTab pal model =
                             , drawText (Content.formatBtc upg.cost) 375 (y + 5) costCol 2 1
                             ]
                                 ++ (if isSel && canAfford then
-                                        [ drawRect 337 (y + 16) 38 10 pal.green
-                                        , drawText "[B]GET" 356 (y + 18) "#0a1c12" 1 1
-                                        ]
+                                        [ drawRect 337 (y + 16) 38 11 pal.green ]
+                                            ++ drawButtonCap 339 (round y + 17) "B" btnColorB
+                                            ++ [ drawText "GET" 352 (y + 18) "#0a1c12" 0 1 ]
 
                                     else
                                         []
@@ -2849,8 +2854,46 @@ renderFooter pal model =
         Nothing ->
             [ drawRect 0 224 384 16 pal.footerBg
             , drawRect 0 224 384 1 pal.panelBorder
-            , drawText "[A/Y]MINE [B]BUY [X]MEME [L/R]TAB [SEL]QTY [ST]BGM" 192 229 pal.textMuted 1 1
             ]
+                ++ drawButtonCap 6 227 "A" btnColorA
+                ++ drawButtonCap 18 227 "Y" btnColorY
+                ++ [ drawText "MINE" 31 229 pal.textMuted 0 1 ]
+                ++ drawButtonCap 60 227 "B" btnColorB
+                ++ [ drawText "BUY" 73 229 pal.textMuted 0 1 ]
+                ++ drawButtonCap 96 227 "X" btnColorX
+                ++ [ drawText "MEME  [L/R]TAB [SEL]QTY [ST]BGM" 109 229 pal.textMuted 0 1 ]
+
+
+-- PHYSICAL RG35XX PRO FACE-BUTTON CAP ICONOGRAPHY (matching btnprompt.go & Flag Quiz)
+
+
+btnColorX : String
+btnColorX =
+    "#60A2FF"
+
+
+btnColorY : String
+btnColorY =
+    "#54EA74"
+
+
+btnColorA : String
+btnColorA =
+    "#FF5656"
+
+
+btnColorB : String
+btnColorB =
+    "#FFE044"
+
+
+drawButtonCap : Int -> Int -> String -> String -> List E.Value
+drawButtonCap x y ch col =
+    [ drawRect (toFloat (x + 1)) (toFloat y) 9 9 "#5E6270"
+    , drawRect (toFloat x) (toFloat (y + 1)) 11 7 "#5E6270"
+    , drawRect (toFloat (x + 1)) (toFloat (y + 1)) 9 7 "#121318"
+    , drawText ch (toFloat (x + 3)) (toFloat (y + 1)) col 0 1
+    ]
 
 
 

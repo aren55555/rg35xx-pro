@@ -88,7 +88,7 @@ func TestHodlClickerElmGameBootsAndPlays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("title Step: %v", err)
 	}
-	if !hasText(titleFrame, "HODL CLICKER") || !hasText(titleFrame, "PRESS [A] TO START MINING") {
+	if !hasText(titleFrame, "HODL CLICKER") || !hasText(titleFrame, "START MINING") {
 		t.Fatalf("missing expected HODL Clicker title screen text")
 	}
 	rend.Render(titleFrame.Draws)
@@ -210,13 +210,13 @@ func TestHodlClickerElmGameBootsAndPlays(t *testing.T) {
 			t.Fatalf("fast-forward Step: %v", err)
 		}
 		frame = f
-		if hasText(frame, "[X] CATCH!") {
+		if hasText(frame, "CATCH!") {
 			memeSpawned = true
 			break
 		}
 	}
 	if !memeSpawned {
-		t.Fatal("expected Golden Meme Event ([X] CATCH!) to spawn within ~21s")
+		t.Fatal("expected Golden Meme Event (CATCH!) to spawn within ~21s")
 	}
 	rend.Render(frame.Draws)
 	savePreview("hodl-meme.png", rend.Canvas)
