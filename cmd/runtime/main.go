@@ -16,6 +16,7 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/cartridge"
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
+	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
 	"github.com/aren55555/rg35xx-pro/internal/settings"
@@ -237,7 +238,7 @@ func runLauncher(dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, 
 			} else if launched := lib.HandleInput(in, uiSynth, frameStart); launched != nil {
 				// Let the rising cartridge-launch chime ring briefly over the GAYMBOIII OS loading screen.
 				splashTitle := strings.ToUpper(launched.Title)
-				drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", themes.Palette())
+				drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", launched.Cover, themes.Palette())
 				_ = host.Present(rend.Canvas.Pix)
 				if host.AudioReady() {
 					_ = host.QueueAudio(uiSynth.RenderFrame(host.SampleRate() / 4))
@@ -272,7 +273,7 @@ func runLauncher(dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, 
 				launchCfg.ExtraFlags = mergedFlags
 
 				menu.SetLibraryMode(true, false)
-				returnToLib, sessErr := runElmSession(host, isSim, volHUD, menu, uiSynth, rend, launched.BundlePath, launched.Title, launchCfg, maxFrames, kiosk)
+				returnToLib, sessErr := runElmSession(host, isSim, volHUD, menu, uiSynth, rend, launched.BundlePath, launched.Title, launched.Cover, launchCfg, maxFrames, kiosk)
 				if sessErr != nil {
 					return sessErr
 				}
@@ -388,7 +389,12 @@ func runElm(gamePath string, elmCfg elmhost.Config, maxFrames int, windowed, mut
 	menu.SetThemeStore(themes)
 	menu.SetSettingsStore(settingsStore)
 
-	_, err = runElmSession(host, isSim, volHUD, menu, uiSynth, rend, gamePath, "MT. DIABLO", elmCfg, maxFrames, kiosk)
+	var cover *fb.Canvas
+	coverPath := filepath.Join(filepath.Dir(gamePath), cartridge.DefaultCoverPath)
+	if _, statErr := os.Stat(coverPath); statErr == nil {
+		cover = loadCoverPNG(coverPath, "MT. DIABLO")
+	}
+	_, err = runElmSession(host, isSim, volHUD, menu, uiSynth, rend, gamePath, "MT. DIABLO", cover, elmCfg, maxFrames, kiosk)
 	return err
 }
 
@@ -401,6 +407,7 @@ func runElmSession(
 	rend *renderer.Renderer,
 	gamePath string,
 	gameTitle string,
+	cover *fb.Canvas,
 	elmCfg elmhost.Config,
 	maxFrames int,
 	kiosk bool,
@@ -410,7 +417,7 @@ func runElmSession(
 	if splashTitle == "" {
 		splashTitle = "MT. DIABLO"
 	}
-	drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", menu.palette())
+	drawThemedLoadingSplash(rend.Canvas, splashTitle, "LOADING...", cover, menu.palette())
 	_ = host.Present(rend.Canvas.Pix)
 	_ = host.PollInput()
 
@@ -492,7 +499,7 @@ func runElmSession(
 		// Handle physical M (Menu) button pause overlay & system controls.
 		switch menu.HandleInput(in, rend.Canvas.Pix, frameStart) {
 		case sysActionRestart:
-			drawThemedLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...", menu.palette())
+			drawThemedLoadingSplash(rend.Canvas, splashTitle, "RESTARTING...", cover, menu.palette())
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()
 			if elm != nil {
