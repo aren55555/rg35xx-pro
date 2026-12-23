@@ -78,21 +78,17 @@ export function PhysicalCartridge(props: PhysicalCartridgeProps) {
             <span class="gb-pill gb-pixel">{props.category}</span>
           </div>
 
-          <Show when={descLine()}>
-            <div class="gb-phys-summary">{descLine()}</div>
-          </Show>
+          <div class="gb-phys-summary">{descLine() || "\u00A0"}</div>
 
           <Show when={props.actionSlot}>
             <div class="gb-phys-actions">{props.actionSlot}</div>
           </Show>
 
-          <Show when={props.version || props.sizeKB}>
-            <div class="gb-sub gb-mono" style={{ "text-align": "center", "margin-top": "6px", "font-size": "0.66rem" }}>
-              {props.version ? `v${props.version}` : ""}
-              {props.version && props.sizeKB ? " · " : ""}
-              {props.sizeKB ? `${props.sizeKB} KB` : ""}
-            </div>
-          </Show>
+          <div class="gb-phys-ver gb-sub gb-mono">
+            {props.version ? `v${props.version}` : ""}
+            {props.version && props.sizeKB ? " · " : ""}
+            {props.sizeKB ? `${props.sizeKB} KB` : ""}
+          </div>
 
           <div class="gb-phys-arrow" aria-hidden="true" />
         </div>

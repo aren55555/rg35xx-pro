@@ -1,9 +1,11 @@
 /* Storefront-only styles (kept out of the embedded Console Setup portal bundle) */
 
-/* 2-column Storefront Cartridge Shelf Grid */
+/* 2-column Storefront Cartridge Shelf Grid — every cartridge identical height */
 .gb-shelf-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 14px;
 }
 
@@ -11,6 +13,14 @@
   .gb-shelf-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.gb-shelf-grid .gb-phys-wrap,
+.gb-shelf-grid .gb-phys-border,
+.gb-shelf-grid .gb-phys-body {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .gb-phys-title {
@@ -28,23 +38,33 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 5px;
+  min-height: 24px;
   margin-bottom: 6px;
 }
 
 .gb-phys-summary {
+  flex: 1 1 auto;
   font-size: 0.74rem;
   color: var(--text-sec);
   text-align: center;
-  line-height: 1.35;
-  margin-bottom: 9px;
-  min-height: 2.6em;
+  line-height: 1.38;
+  margin-bottom: 10px;
+  min-height: 4.14em; /* reserves 3 lines minimum and stretches to match tallest cartridge */
 }
 
 .gb-phys-actions {
+  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 0 4px;
+}
+
+.gb-phys-ver {
+  text-align: center;
+  margin-top: 6px;
+  font-size: 0.66rem;
+  min-height: 1.2em;
 }
 
 /* Filter chips for storefront */

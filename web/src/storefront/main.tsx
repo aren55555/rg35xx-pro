@@ -122,9 +122,19 @@ function StorefrontApp() {
             badge={`${feed().items.length} ${feed().items.length === 1 ? "GAME" : "GAMES"}`}
           >
             <p class="gb-help">
-              Download any cartridge to your phone, or open <strong>Console Setup</strong> on your
-              GAYMBOIII to add games directly.
+              Download any cartridge to your phone, or copy this feed URL to add games directly in{" "}
+              <strong>Console Setup</strong> on your GAYMBOIII.
             </p>
+            <div class="gb-row" style={{ "margin-bottom": "14px" }}>
+              <button
+                type="button"
+                class="gb-btn primary"
+                onClick={() => copyText(absoluteFeedUrl(), "Game Feed URL")}
+              >
+                <TbOutlineCopy size={17} />
+                <span>Copy Game Feed URL</span>
+              </button>
+            </div>
             <Show when={categories().length > 2}>
               <div class="gb-filter-row" role="tablist" aria-label="Filter by category">
                 <For each={categories()}>
