@@ -21,6 +21,14 @@ export interface SFXStep {
   gap?: number;
 }
 
+export interface SampleDef {
+  path: string;
+  start_ms?: number;
+  end_ms?: number;
+  gain?: number;
+  exclusive?: boolean;
+}
+
 export interface SynthLabSpec {
   enabled: boolean;
   wave1?: string;
@@ -35,7 +43,109 @@ export interface SynthLabSpec {
 export interface AudioBank {
   songs?: Record<string, SongDef>;
   sfx?: Record<string, SFXStep[]>;
+  samples?: Record<string, SampleDef>;
   synth_lab?: SynthLabSpec;
+}
+
+interface DecodedWAV {
+  sampleRate: number;
+  pcm: Float32Array;
+}
+
+interface RegisteredSample {
+  path: string;
+  startSec: number;
+  durSec: number; // 0 = play to end
+  gain: number;
+  exclusive: boolean;
+}
+
+function decodeMuLaw(u: number): number {
+  const inv = ~u & 0xff;
+  const sign = inv & 0x80;
+  const exponent = (inv >> 4) & 0x07;
+  const mantissa = inv & 0x0f;
+  const sample = (((mantissa << 3) + 0x84) << exponent) - 0x84;
+  return (sign !== 0 ? -sample : sample) / 32768;
+}
+
+/**
+ * Decodes RIFF/WAVE (16-bit PCM format=1 or 8-bit ITU G.711 mu-law format=7)
+ * into mono float32 PCM — mirrors internal/audio/samples.go so mu-law speech
+ * atlases work identically across Chrome, Safari, iOS, and Firefox.
+ */
+function decodeWAV(raw: Uint8Array): DecodedWAV | null {
+  if (raw.byteLength < 12) return null;
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const tag = (off: number) =>
+    String.fromCharCode(raw[off], raw[off + 1], raw[off + 2], raw[off + 3]);
+  if (tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
+
+  let hasFmt = false;
+  let audioFormat = 0;
+  let channels = 0;
+  let sampleRate = 0;
+  let bitsPerSample = 0;
+  let dataStart = 0;
+  let dataLen = 0;
+
+  let off = 12;
+  while (off + 8 <= raw.byteLength) {
+    const id = tag(off);
+    const size = view.getUint32(off + 4, true);
+    off += 8;
+    if (off + size > raw.byteLength) break;
+    if (id === "fmt " && size >= 16) {
+      audioFormat = view.getUint16(off, true);
+      channels = view.getUint16(off + 2, true);
+      sampleRate = view.getUint32(off + 4, true);
+      bitsPerSample = view.getUint16(off + 14, true);
+      hasFmt = true;
+    } else if (id === "data") {
+      dataStart = off;
+      dataLen = size;
+    }
+    off += size + (size % 2);
+  }
+
+  if (!hasFmt || dataLen <= 0 || channels < 1 || channels > 2 || sampleRate <= 0) {
+    return null;
+  }
+
+  if (audioFormat === 1 && bitsPerSample === 16) {
+    const frameBytes = channels * 2;
+    const frames = Math.floor(dataLen / frameBytes);
+    const pcm = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) {
+      const base = dataStart + i * frameBytes;
+      const s0 = view.getInt16(base, true);
+      if (channels === 1) {
+        pcm[i] = s0 / 32768;
+      } else {
+        const s1 = view.getInt16(base + 2, true);
+        pcm[i] = (s0 + s1) / 65536;
+      }
+    }
+    return { sampleRate, pcm };
+  }
+
+  if (audioFormat === 7 && bitsPerSample === 8) {
+    const frames = Math.floor(dataLen / channels);
+    const pcm = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) {
+      const base = dataStart + i * channels;
+      const s0 = decodeMuLaw(raw[base]);
+      if (channels === 1) {
+        pcm[i] = s0;
+      } else {
+        const s1 = decodeMuLaw(raw[base + 1]);
+        pcm[i] = (s0 + s1) * 0.5;
+      }
+    }
+    return { sampleRate, pcm };
+  }
+
+  return null;
 }
 
 const DEFAULT_SONGS: Record<string, SongDef> = {
@@ -106,6 +216,12 @@ export class WebChiptuneSynth {
   private lastPlay = new Map<string, number>();
   private customSongs = new Map<string, SongDef>();
   private customSFX = new Map<string, SFXStep[]>();
+  private assetFiles = new Map<string, Uint8Array>();
+  private decodedWavs = new Map<string, DecodedWAV>();
+  private audioBuffers = new Map<string, AudioBuffer>();
+  private customSamples = new Map<string, RegisteredSample>();
+  private activeExclusiveSources = new Set<AudioBufferSourceNode>();
+  private userUnlocked = false;
 
   // Continuous dual-oscillator SynthLab nodes (for Wave Lab)
   private labOsc1: OscillatorNode | null = null;
@@ -141,6 +257,7 @@ export class WebChiptuneSynth {
   }
 
   unlock() {
+    this.userUnlocked = true;
     const ctx = this.ensureContext();
     if (!ctx) return;
     if (ctx.state === "suspended") {
@@ -152,7 +269,14 @@ export class WebChiptuneSynth {
   }
 
   isUnlocked(): boolean {
-    return this.ctx !== null && this.ctx.state === "running";
+    return this.userUnlocked || (this.ctx !== null && this.ctx.state === "running");
+  }
+
+  /** Provides extracted cartridge files (e.g. assets/numbers.wav) for WAV sample playback. */
+  setAssetFiles(files: Map<string, Uint8Array>) {
+    this.assetFiles = files;
+    this.decodedWavs.clear();
+    this.audioBuffers.clear();
   }
 
   setGameMuted(m: boolean) {
@@ -181,7 +305,9 @@ export class WebChiptuneSynth {
   reset() {
     this.customSongs.clear();
     this.customSFX.clear();
+    this.customSamples.clear();
     this.lastPlay.clear();
+    this.stopExclusiveSamples();
     this.setTrack("none");
     this.stopSynthLab();
   }
@@ -197,6 +323,7 @@ export class WebChiptuneSynth {
       this.ctx = null;
       this.master = null;
       this.noiseBuf = null;
+      this.audioBuffers.clear();
     }
   }
 
@@ -210,6 +337,25 @@ export class WebChiptuneSynth {
     if (bank.sfx) {
       for (const [k, v] of Object.entries(bank.sfx)) {
         if (k && Array.isArray(v) && v.length > 0) this.customSFX.set(k, v);
+      }
+    }
+    if (bank.samples) {
+      for (const [k, def] of Object.entries(bank.samples)) {
+        if (!k || !def?.path) continue;
+        const rel = def.path.replace(/^\.\//, "").trim();
+        const startSec = Math.max(0, (def.start_ms ?? 0) / 1000);
+        const endSec = (def.end_ms ?? 0) / 1000;
+        const durSec = endSec > startSec ? endSec - startSec : 0;
+        const gain = Math.min(1.5, def.gain && def.gain > 0 ? def.gain : 0.95);
+        this.customSamples.set(k, {
+          path: rel,
+          startSec,
+          durSec,
+          gain,
+          exclusive: Boolean(def.exclusive),
+        });
+        // Eagerly decode & cache the WAV bytes so first cue triggers with zero latency
+        this.ensureDecodedWav(rel);
       }
     }
     if (bank.synth_lab) {
@@ -273,12 +419,22 @@ export class WebChiptuneSynth {
   play(name: string) {
     if (!name || this.effectiveMuted()) return;
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== "running") return;
+    if (!ctx) return;
+    if (ctx.state !== "running") {
+      if (!this.userUnlocked) return;
+      void ctx.resume();
+    }
 
     const now = ctx.currentTime;
     const prev = this.lastPlay.get(name);
     if (prev !== undefined && now - prev < 0.045) return;
     this.lastPlay.set(name, now);
+
+    const sample = this.customSamples.get(name);
+    if (sample) {
+      this.playSample(sample, now);
+      return;
+    }
 
     const custom = this.customSFX.get(name);
     if (custom) {
@@ -458,6 +614,77 @@ export class WebChiptuneSynth {
         });
         break;
     }
+  }
+
+  private ensureDecodedWav(relPath: string): DecodedWAV | null {
+    const cached = this.decodedWavs.get(relPath);
+    if (cached) return cached;
+    const raw = this.assetFiles.get(relPath);
+    if (!raw) return null;
+    const decoded = decodeWAV(raw);
+    if (decoded) {
+      this.decodedWavs.set(relPath, decoded);
+    }
+    return decoded;
+  }
+
+  private getAudioBufferForSample(relPath: string): AudioBuffer | null {
+    if (!this.ctx) return null;
+    const cached = this.audioBuffers.get(relPath);
+    if (cached) return cached;
+    const decoded = this.ensureDecodedWav(relPath);
+    if (!decoded || decoded.pcm.length === 0) return null;
+    const buf = this.ctx.createBuffer(1, decoded.pcm.length, decoded.sampleRate);
+    buf.getChannelData(0).set(decoded.pcm);
+    this.audioBuffers.set(relPath, buf);
+    return buf;
+  }
+
+  private stopExclusiveSamples() {
+    for (const src of this.activeExclusiveSources) {
+      try {
+        src.stop();
+      } catch {
+        // ignore already stopped
+      }
+      src.disconnect();
+    }
+    this.activeExclusiveSources.clear();
+  }
+
+  private playSample(sample: RegisteredSample, now: number) {
+    if (!this.ctx || !this.master) return;
+    const buf = this.getAudioBufferForSample(sample.path);
+    if (!buf) return;
+    if (sample.exclusive) {
+      this.stopExclusiveSamples();
+    }
+    const offset = Math.max(0, Math.min(sample.startSec, buf.duration));
+    const maxDur = Math.max(0, buf.duration - offset);
+    const dur = sample.durSec > 0 ? Math.min(sample.durSec, maxDur) : maxDur;
+    if (dur <= 0.001) return;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(sample.gain, now);
+    src.connect(g);
+    g.connect(this.master);
+
+    if (sample.exclusive) {
+      this.activeExclusiveSources.add(src);
+      src.onended = () => {
+        this.activeExclusiveSources.delete(src);
+        src.disconnect();
+        g.disconnect();
+      };
+    } else {
+      src.onended = () => {
+        src.disconnect();
+        g.disconnect();
+      };
+    }
+    src.start(now, offset, dur);
   }
 
   private playCustomSFX(steps: SFXStep[], now: number) {

@@ -2279,7 +2279,54 @@ function cy(e) {
 	}, e);
 }
 // src/sim/audio.ts
-var ly = {
+function ly(e) {
+	let t = ~e & 255, n = t & 128, r = t >> 4 & 7, i = (((t & 15) << 3) + 132 << r) - 132;
+	return (n === 0 ? i : -i) / 32768;
+}
+function uy(e) {
+	if (e.byteLength < 12) return null;
+	let t = new DataView(e.buffer, e.byteOffset, e.byteLength), n = (t) => String.fromCharCode(e[t], e[t + 1], e[t + 2], e[t + 3]);
+	if (n(0) !== "RIFF" || n(8) !== "WAVE") return null;
+	let r = !1, i = 0, a = 0, o = 0, s = 0, c = 0, l = 0, u = 12;
+	for (; u + 8 <= e.byteLength;) {
+		let d = n(u), f = t.getUint32(u + 4, !0);
+		if ((u += 8) + f > e.byteLength) break;
+		d === "fmt " && f >= 16 ? (i = t.getUint16(u, !0), a = t.getUint16(u + 2, !0), o = t.getUint32(u + 4, !0), s = t.getUint16(u + 14, !0), r = !0) : d === "data" && (c = u, l = f), u += f + f % 2;
+	}
+	if (!r || l <= 0 || a < 1 || a > 2 || o <= 0) return null;
+	if (i === 1 && s === 16) {
+		let e = a * 2, n = Math.floor(l / e), r = new Float32Array(n);
+		for (let i = 0; i < n; i++) {
+			let n = c + i * e, o = t.getInt16(n, !0);
+			if (a === 1) r[i] = o / 32768;
+			else {
+				let e = t.getInt16(n + 2, !0);
+				r[i] = (o + e) / 65536;
+			}
+		}
+		return {
+			sampleRate: o,
+			pcm: r
+		};
+	}
+	if (i === 7 && s === 8) {
+		let t = Math.floor(l / a), n = new Float32Array(t);
+		for (let r = 0; r < t; r++) {
+			let t = c + r * a, i = ly(e[t]);
+			if (a === 1) n[r] = i;
+			else {
+				let a = ly(e[t + 1]);
+				n[r] = (i + a) * .5;
+			}
+		}
+		return {
+			sampleRate: o,
+			pcm: n
+		};
+	}
+	return null;
+}
+var dy = {
 	title: {
 		bpm: 120,
 		bass: [
@@ -2636,7 +2683,7 @@ var ly = {
 			0
 		]
 	}
-}, uy = [
+}, e2 = [
 	[
 		72,
 		74,
@@ -2676,10 +2723,10 @@ var ly = {
 		72
 	]
 ];
-function dy(e) {
+function t2(e) {
 	return 440 * 2 ** ((e - 69) / 12);
 }
-function e2(e) {
+function n2(e) {
 	switch ((e || "").toLowerCase().trim()) {
 		case "triangle": return "triangle";
 		case "sawtooth":
@@ -2688,9 +2735,9 @@ function e2(e) {
 		default: return "square";
 	}
 }
-var t2 = class {
+var r2 = class {
 	constructor() {
-		A(this, "ctx", null), A(this, "master", null), A(this, "noiseBuf", null), A(this, "muted", !1), A(this, "userMuted", !1), A(this, "track", "none"), A(this, "step", 0), A(this, "nextNoteTime", 0), A(this, "timerId", null), A(this, "lastPlay", /* @__PURE__ */ new Map()), A(this, "customSongs", /* @__PURE__ */ new Map()), A(this, "customSFX", /* @__PURE__ */ new Map()), A(this, "labOsc1", null), A(this, "labOsc2", null), A(this, "labGain1", null), A(this, "labGain2", null), A(this, "labDelay2", null), A(this, "labMaster", null), A(this, "labSpec", null);
+		A(this, "ctx", null), A(this, "master", null), A(this, "noiseBuf", null), A(this, "muted", !1), A(this, "userMuted", !1), A(this, "track", "none"), A(this, "step", 0), A(this, "nextNoteTime", 0), A(this, "timerId", null), A(this, "lastPlay", /* @__PURE__ */ new Map()), A(this, "customSongs", /* @__PURE__ */ new Map()), A(this, "customSFX", /* @__PURE__ */ new Map()), A(this, "assetFiles", /* @__PURE__ */ new Map()), A(this, "decodedWavs", /* @__PURE__ */ new Map()), A(this, "audioBuffers", /* @__PURE__ */ new Map()), A(this, "customSamples", /* @__PURE__ */ new Map()), A(this, "activeExclusiveSources", /* @__PURE__ */ new Set()), A(this, "userUnlocked", !1), A(this, "labOsc1", null), A(this, "labOsc2", null), A(this, "labGain1", null), A(this, "labGain2", null), A(this, "labDelay2", null), A(this, "labMaster", null), A(this, "labSpec", null);
 	}
 	ensureContext() {
 		if (typeof window > "u") return null;
@@ -2705,11 +2752,15 @@ var t2 = class {
 		return this.ctx;
 	}
 	unlock() {
+		this.userUnlocked = !0;
 		let e = this.ensureContext();
 		e && (e.state === "suspended" && e.resume(), this.labSpec?.enabled && this.applySynthLab(this.labSpec));
 	}
 	isUnlocked() {
-		return this.ctx !== null && this.ctx.state === "running";
+		return this.userUnlocked || this.ctx !== null && this.ctx.state === "running";
+	}
+	setAssetFiles(e) {
+		this.assetFiles = e, this.decodedWavs.clear(), this.audioBuffers.clear();
 	}
 	setGameMuted(e) {
 		this.muted = e, this.syncMasterGain();
@@ -2727,15 +2778,26 @@ var t2 = class {
 		this.ctx && this.master && this.master.gain.setTargetAtTime(this.effectiveMuted() ? 0 : .75, this.ctx.currentTime, .015);
 	}
 	reset() {
-		this.customSongs.clear(), this.customSFX.clear(), this.lastPlay.clear(), this.setTrack("none"), this.stopSynthLab();
+		this.customSongs.clear(), this.customSFX.clear(), this.customSamples.clear(), this.lastPlay.clear(), this.stopExclusiveSamples(), this.setTrack("none"), this.stopSynthLab();
 	}
 	close() {
-		this.reset(), this.timerId !== null && (window.clearInterval(this.timerId), this.timerId = null), this.ctx && (this.ctx.close(), this.ctx = null, this.master = null, this.noiseBuf = null);
+		this.reset(), this.timerId !== null && (window.clearInterval(this.timerId), this.timerId = null), this.ctx && (this.ctx.close(), this.ctx = null, this.master = null, this.noiseBuf = null, this.audioBuffers.clear());
 	}
 	registerBank(e) {
 		if (e) {
 			if (e.songs) for (let [t, n] of Object.entries(e.songs)) t && t !== "none" && this.customSongs.set(t, n);
 			if (e.sfx) for (let [t, n] of Object.entries(e.sfx)) t && Array.isArray(n) && n.length > 0 && this.customSFX.set(t, n);
+			if (e.samples) for (let [t, n] of Object.entries(e.samples)) {
+				if (!t || !n?.path) continue;
+				let e = n.path.replace(/^\.\//, "").trim(), r = Math.max(0, (n.start_ms ?? 0) / 1e3), i = (n.end_ms ?? 0) / 1e3, a = i > r ? i - r : 0, o = Math.min(1.5, n.gain && n.gain > 0 ? n.gain : .95);
+				this.customSamples.set(t, {
+					path: e,
+					startSec: r,
+					durSec: a,
+					gain: o,
+					exclusive: !!n.exclusive
+				}), this.ensureDecodedWav(e);
+			}
 			e.synth_lab && (this.labSpec = e.synth_lab, this.applySynthLab(e.synth_lab));
 		}
 	}
@@ -2747,7 +2809,7 @@ var t2 = class {
 	}
 	pumpMusic() {
 		if (!this.ctx || !this.master || this.ctx.state !== "running" || this.track === "none") return;
-		let e = this.customSongs.get(this.track) ?? ly[this.track];
+		let e = this.customSongs.get(this.track) ?? dy[this.track];
 		if (!e) return;
 		let t = e.lead ?? [], n = e.bass ?? [];
 		if (t.length === 0 && n.length === 0) return;
@@ -2756,11 +2818,11 @@ var t2 = class {
 			let i = this.nextNoteTime;
 			if (t.length > 0) {
 				let e = t[this.step % t.length];
-				e > 0 && this.scheduleNote(dy(e), r * .88, "square", .025, i);
+				e > 0 && this.scheduleNote(t2(e), r * .88, "square", .025, i);
 			}
 			if (n.length > 0) {
 				let e = n[this.step % n.length];
-				e > 0 && this.scheduleNote(dy(e), r * .92, "triangle", .06, i);
+				e > 0 && this.scheduleNote(t2(e), r * .92, "triangle", .06, i);
 			}
 			e.hihat_step && e.hihat_step > 0 && this.step % e.hihat_step === 0 && this.scheduleNoise(.04, .025, 6e3, 0, i), this.nextNoteTime += r, this.step++;
 		}
@@ -2768,12 +2830,21 @@ var t2 = class {
 	play(e) {
 		if (!e || this.effectiveMuted()) return;
 		let t = this.ensureContext();
-		if (!t || t.state !== "running") return;
+		if (!t) return;
+		if (t.state !== "running") {
+			if (!this.userUnlocked) return;
+			t.resume();
+		}
 		let n = t.currentTime, r = this.lastPlay.get(e);
 		if (r !== void 0 && n - r < .045) return;
 		this.lastPlay.set(e, n);
-		let i = this.customSFX.get(e);
-		if (i) this.playCustomSFX(i, n);
+		let i = this.customSamples.get(e);
+		if (i) {
+			this.playSample(i, n);
+			return;
+		}
+		let a = this.customSFX.get(e);
+		if (a) this.playCustomSFX(a, n);
 		else if (e.startsWith("voice_")) this.playVoice(e.slice(6), n);
 		else switch (e) {
 			case "jump":
@@ -2930,7 +3001,7 @@ var t2 = class {
 				], .08, "triangle", .07, .04, t), this.scheduleNoise(.4, .03, 9e3, 5e3, t);
 				break;
 			case "popstar":
-				uy[Math.floor(Math.random() * uy.length)].forEach((e, n) => this.scheduleTone(dy(e), .16, "triangle", .12, 0, t + n * .15));
+				e2[Math.floor(Math.random() * e2.length)].forEach((e, n) => this.scheduleTone(t2(e), .16, "triangle", .12, 0, t + n * .15));
 				break;
 			case "dino":
 				this.scheduleTone(300, .55, "sawtooth", .14, 110, t), this.scheduleNoise(.5, .15, 900, 200, t);
@@ -2965,6 +3036,48 @@ var t2 = class {
 			});
 		}
 	}
+	ensureDecodedWav(e) {
+		let t = this.decodedWavs.get(e);
+		if (t) return t;
+		let n = this.assetFiles.get(e);
+		if (!n) return null;
+		let r = uy(n);
+		return r && this.decodedWavs.set(e, r), r;
+	}
+	getAudioBufferForSample(e) {
+		if (!this.ctx) return null;
+		let t = this.audioBuffers.get(e);
+		if (t) return t;
+		let n = this.ensureDecodedWav(e);
+		if (!n || n.pcm.length === 0) return null;
+		let r = this.ctx.createBuffer(1, n.pcm.length, n.sampleRate);
+		return r.getChannelData(0).set(n.pcm), this.audioBuffers.set(e, r), r;
+	}
+	stopExclusiveSamples() {
+		for (let e of this.activeExclusiveSources) {
+			try {
+				e.stop();
+			} catch {}
+			e.disconnect();
+		}
+		this.activeExclusiveSources.clear();
+	}
+	playSample(e, t) {
+		if (!this.ctx || !this.master) return;
+		let n = this.getAudioBufferForSample(e.path);
+		if (!n) return;
+		e.exclusive && this.stopExclusiveSamples();
+		let r = Math.max(0, Math.min(e.startSec, n.duration)), i = Math.max(0, n.duration - r), a = e.durSec > 0 ? Math.min(e.durSec, i) : i;
+		if (a <= .001) return;
+		let o = this.ctx.createBufferSource();
+		o.buffer = n;
+		let s = this.ctx.createGain();
+		s.gain.setValueAtTime(e.gain, t), o.connect(s), s.connect(this.master), e.exclusive ? (this.activeExclusiveSources.add(o), o.onended = () => {
+			this.activeExclusiveSources.delete(o), o.disconnect(), s.disconnect();
+		}) : o.onended = () => {
+			o.disconnect(), s.disconnect();
+		}, o.start(t, r, a);
+	}
 	playCustomSFX(e, t) {
 		for (let n of e) {
 			let e = n.dur && n.dur > 0 ? n.dur : .1, r = n.vol && n.vol > 0 ? n.vol : .12, i = Math.max(0, n.delay ?? 0);
@@ -2972,7 +3085,7 @@ var t2 = class {
 				this.scheduleNoise(e, r, n.freq0 && n.freq0 > 0 ? n.freq0 : 4e3, n.freq1 ?? 0, t + i);
 				continue;
 			}
-			let a = e2(n.wave);
+			let a = n2(n.wave);
 			n.notes && n.notes.length > 0 ? this.scheduleSeq(n.notes, e, a, r, Math.max(0, n.gap ?? 0), t + i) : this.scheduleTone(n.freq0 && n.freq0 > 0 ? n.freq0 : 440, e, a, r, n.freq1 ?? 0, t + i);
 		}
 	}
@@ -2988,7 +3101,7 @@ var t2 = class {
 	}
 	scheduleSeq(e, t, n, r, i, a) {
 		e.forEach((e, o) => {
-			e > 0 && this.scheduleTone(dy(e), t, n, r, 0, a + o * i);
+			e > 0 && this.scheduleTone(t2(e), t, n, r, 0, a + o * i);
 		});
 	}
 	scheduleNoise(e, t, n, r, i) {
@@ -3013,7 +3126,7 @@ var t2 = class {
 			this.labOsc1.start(e), this.labOsc2.start(e);
 		}
 		let n = t.currentTime, r = Math.max(40, Math.min(2e3, e.freq1 || 220)), i = Math.max(40, Math.min(2e3, e.freq2 || r)), a = ((e.phase2 ?? 0) % 360 + 360) % 360 / 360, o = Math.min(.095, a / i), s = (e.op || "").toLowerCase().trim() === "sub", c = Math.min(.6, e.gain && e.gain > 0 ? e.gain : .34);
-		this.labOsc1.type = e2(e.wave1), this.labOsc2.type = e2(e.wave2), this.labOsc1.frequency.setTargetAtTime(r, n, .008), this.labOsc2.frequency.setTargetAtTime(i, n, .008), this.labDelay2.delayTime.setTargetAtTime(o, n, .008), this.labGain2.gain.setTargetAtTime(s ? -.5 : .5, n, .008), this.labMaster.gain.setTargetAtTime(c, n, .012);
+		this.labOsc1.type = n2(e.wave1), this.labOsc2.type = n2(e.wave2), this.labOsc1.frequency.setTargetAtTime(r, n, .008), this.labOsc2.frequency.setTargetAtTime(i, n, .008), this.labDelay2.delayTime.setTargetAtTime(o, n, .008), this.labGain2.gain.setTargetAtTime(s ? -.5 : .5, n, .008), this.labMaster.gain.setTargetAtTime(c, n, .012);
 	}
 	stopSynthLab() {
 		this.labSpec = null;
@@ -3024,7 +3137,7 @@ var t2 = class {
 	}
 };
 // src/sim/cartridge.ts
-async function n2(e) {
+async function i2(e) {
 	if (typeof DecompressionStream > "u") throw Error("This browser does not support DecompressionStream('gzip').");
 	let t = new DecompressionStream("gzip"), n = t.writable.getWriter(), r = new Uint8Array(e.byteLength);
 	r.set(e), n.write(r).then(() => n.close());
@@ -3038,12 +3151,12 @@ async function n2(e) {
 	for (let e of i) s.set(e, c), c += e.byteLength;
 	return s;
 }
-function r2(e, t, n) {
+function a2(e, t, n) {
 	let r = t, i = t + n;
 	for (; r < i && e[r] !== 0;) r++;
 	return new TextDecoder("utf-8").decode(e.subarray(t, r)).trim();
 }
-function i2(e) {
+function o2(e) {
 	let t = /* @__PURE__ */ new Map(), n = 0;
 	for (; n + 512 <= e.byteLength;) {
 		let r = !0;
@@ -3052,7 +3165,7 @@ function i2(e) {
 			break;
 		}
 		if (r) break;
-		let i = r2(e, n, 100), a = r2(e, n + 345, 155), o = (a ? `${a}/${i}` : i).replace(/^\.\//, ""), s = r2(e, n + 124, 12), c = Number.parseInt(s, 8) || 0, l = e[n + 156];
+		let i = a2(e, n, 100), a = a2(e, n + 345, 155), o = (a ? `${a}/${i}` : i).replace(/^\.\//, ""), s = a2(e, n + 124, 12), c = Number.parseInt(s, 8) || 0, l = e[n + 156];
 		if ((n += 512) + c > e.byteLength) break;
 		(l === 0 || l === 48) && o && t.set(o, e.slice(n, n + c));
 		let u = Math.ceil(c / 512) * 512;
@@ -3060,8 +3173,8 @@ function i2(e) {
 	}
 	return t;
 }
-async function a2(e) {
-	let t = i2(await n2(e)), n = t.get("elm.js");
+async function s2(e) {
+	let t = o2(await i2(e)), n = t.get("elm.js");
 	if (!n) {
 		for (let [e, r] of t.entries()) if (e.endsWith(".js")) {
 			n = r;
@@ -3080,7 +3193,7 @@ async function a2(e) {
 		files: t
 	};
 }
-async function o2(e) {
+async function c2(e) {
 	let t = /* @__PURE__ */ Error("No cartridge URL provided");
 	for (let n of e) {
 		let e = n.trim();
@@ -3093,7 +3206,7 @@ async function o2(e) {
 			return e.toLowerCase().endsWith(".js") ? {
 				elmCode: await n.text(),
 				files: /* @__PURE__ */ new Map()
-			} : await a2(new Uint8Array(await n.arrayBuffer()));
+			} : await s2(new Uint8Array(await n.arrayBuffer()));
 		} catch (e) {
 			t = e;
 		}
@@ -3101,7 +3214,7 @@ async function o2(e) {
 	throw t instanceof Error ? t : Error(String(t));
 }
 // src/sim/elmHost.ts
-function s2() {
+function l2() {
 	return {
 		left: !1,
 		right: !1,
@@ -3117,7 +3230,7 @@ function s2() {
 		select: !1
 	};
 }
-var c2 = class {
+var u2 = class {
 	constructor(e, t) {
 		A(this, "nowMs", 0), A(this, "nextRafId", 1), A(this, "rafQueue", []), A(this, "lastFrame", {
 			draws: [],
@@ -3250,9 +3363,9 @@ var c2 = class {
 		} : t, r = (n.left ? "1" : "0") + (n.right ? "1" : "0") + (n.up ? "1" : "0") + (n.down ? "1" : "0") + (n.a ? "1" : "0") + (n.b ? "1" : "0") + (n.x ? "1" : "0") + (n.y ? "1" : "0") + (n.l ? "1" : "0") + (n.r ? "1" : "0") + (n.start ? "1" : "0") + (n.select ? "1" : "0");
 		return r !== this.lastPadKey && this.ports.gamepads && (this.lastPadKey = r, this.ports.gamepads.send([
 			n,
-			s2(),
-			s2(),
-			s2()
+			l2(),
+			l2(),
+			l2()
 		])), this.lastFrame = {
 			draws: this.lastFrame.draws,
 			sfx: [],
@@ -3268,7 +3381,7 @@ var c2 = class {
 	dispose() {
 		this.disposed = !0, this.rafQueue = [];
 	}
-}, l2 = {
+}, d2 = {
 	" ": [
 		0,
 		0,
@@ -4168,7 +4281,7 @@ function $(e, t) {
 	});
 	return t.set(e, i), i;
 }
-var u2 = class {
+var e4 = class {
 	constructor(e) {
 		A(this, "ctx", void 0), A(this, "width", 384), A(this, "height", 240), A(this, "imageData", void 0), A(this, "pix", void 0), A(this, "alpha", 255), A(this, "sprites", /* @__PURE__ */ new Map()), A(this, "colorCache", /* @__PURE__ */ new Map()), this.ctx = e, this.imageData = e.createImageData(384, 240), this.pix = this.imageData.data;
 	}
@@ -4317,7 +4430,7 @@ var u2 = class {
 	drawText(e, t, n, r, i) {
 		let a = e;
 		for (let e = 0; e < n.length; e++) {
-			let o = l2[n[e]] ?? l2["?"];
+			let o = d2[n[e]] ?? d2["?"];
 			if (o) for (let e = 0; e < 7; e++) {
 				let n = o[e];
 				if (n !== 0) for (let o = 0; o < 5; o++) n & 1 << 4 - o && (i === 1 ? this.setPixel(a + o, t + e, r) : this.fillRect(a + o * i, t + e * i, i, i, r));
@@ -4386,7 +4499,7 @@ var u2 = class {
 			i === 1 ? this.setPixel(u, d, a) : this.fillRect(u - s, d - s, i, i, a);
 		}
 	}
-}, d2 = /* @__PURE__ */ lg("<div class=gb-sim-stage><div class=gb-sim-device role=application><div class=gb-sim-topbar><div class=\"gb-sim-led-group gb-pixel\"><span></span><span></span></div><div class=\"gb-sim-model gb-pixel\">RG35XX PRO</div><div class=gb-sim-hw-actions><button type=button></button><button type=button class=\"gb-sim-mini-btn gb-pixel\"title=\"Restart Cartridge (R)\"aria-label=\"Restart Cartridge\"></button></div></div><div class=gb-sim-bezel><div class=gb-sim-viewport><canvas class=gb-sim-canvas></canvas><div class=gb-sim-sheen></div><!><!></div><div class=\"gb-sim-bezel-foot gb-pixel\"><span>GAYMBOIII · 384×240</span><span></span></div></div><div class=gb-sim-shoulders><button>L1</button><button>R1</button></div><div class=gb-sim-deck><div class=gb-sim-dpad aria-label=D-Pad><button>▲</button><button>▼</button><button>◀</button><button>▶</button><div class=gb-sim-dpad-center aria-hidden=true></div></div><div class=gb-sim-center-col><button type=button class=\"gb-sim-menu-btn gb-pixel\">M</button><span class=\"gb-sim-caption gb-pixel\"></span></div><div class=gb-sim-abxy aria-label=\"Face Buttons\"><button>X</button><button>Y</button><button>A</button><button>B</button></div></div><div class=gb-sim-bottom-row><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">SELECT</span></div><div class=gb-sim-speaker aria-hidden=true><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">START</span></div></div></div><div class=gb-sim-legend><span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span><span><kbd>Z</kbd>/<kbd>Space</kbd> A</span><span><kbd>X</kbd> B</span><span><kbd>C</kbd>/<kbd>V</kbd> X/Y</span><span><kbd>Q</kbd>/<kbd>E</kbd> L1/R1</span><span><kbd>Enter</kbd> Start</span><span><kbd>R</kbd> Restart"), e4 = /* @__PURE__ */ lg("<button type=button class=gb-sim-audio-pill><span>Tap or press any key for sound"), t4 = /* @__PURE__ */ lg("<div class=gb-sim-overlay><div class=gb-pixel style=color:#ffb8c6;font-size:0.84rem>COULD NOT BOOT CARTRIDGE</div><div style=font-size:0.76rem;color:var(--text-sec)></div><button type=button class=\"gb-btn primary sm\">Try Again"), n4 = /* @__PURE__ */ lg("<span class=\"gb-sim-gp-badge gb-pixel connected\">GAMEPAD OK"), r4 = {
+}, t4 = /* @__PURE__ */ lg("<div class=gb-sim-stage><div class=gb-sim-device role=application><div class=gb-sim-topbar><div class=\"gb-sim-led-group gb-pixel\"><span></span><span></span></div><div class=\"gb-sim-model gb-pixel\">RG35XX PRO</div><div class=gb-sim-hw-actions><button type=button></button><button type=button class=\"gb-sim-mini-btn gb-pixel\"title=\"Restart Cartridge (R)\"aria-label=\"Restart Cartridge\"></button></div></div><div class=gb-sim-bezel><div class=gb-sim-viewport><canvas class=gb-sim-canvas></canvas><div class=gb-sim-sheen></div><!><!></div><div class=\"gb-sim-bezel-foot gb-pixel\"><span>GAYMBOIII · 384×240</span><span></span></div></div><div class=gb-sim-shoulders><button>L1</button><button>R1</button></div><div class=gb-sim-deck><div class=gb-sim-dpad aria-label=D-Pad><button>▲</button><button>▼</button><button>◀</button><button>▶</button><div class=gb-sim-dpad-center aria-hidden=true></div></div><div class=gb-sim-center-col><button type=button class=\"gb-sim-menu-btn gb-pixel\">M</button><span class=\"gb-sim-caption gb-pixel\"></span></div><div class=gb-sim-abxy aria-label=\"Face Buttons\"><button>X</button><button>Y</button><button>A</button><button>B</button></div></div><div class=gb-sim-bottom-row><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">SELECT</span></div><div class=gb-sim-speaker aria-hidden=true><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">START</span></div></div></div><div class=gb-sim-legend><span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span><span><kbd>Z</kbd>/<kbd>Space</kbd> A</span><span><kbd>X</kbd> B</span><span><kbd>C</kbd>/<kbd>V</kbd> X/Y</span><span><kbd>Q</kbd>/<kbd>E</kbd> L1/R1</span><span><kbd>Enter</kbd> Start</span><span><kbd>R</kbd> Restart"), n4 = /* @__PURE__ */ lg("<button type=button class=gb-sim-audio-pill><span>Tap or press any key for sound"), r4 = /* @__PURE__ */ lg("<div class=gb-sim-overlay><div class=gb-pixel style=color:#ffb8c6;font-size:0.84rem>COULD NOT BOOT CARTRIDGE</div><div style=font-size:0.76rem;color:var(--text-sec)></div><button type=button class=\"gb-btn primary sm\">Try Again"), i4 = /* @__PURE__ */ lg("<span class=\"gb-sim-gp-badge gb-pixel connected\">GAMEPAD OK"), a4 = {
 	ArrowLeft: "left",
 	KeyA: "left",
 	ArrowRight: "right",
@@ -4409,11 +4522,11 @@ var u2 = class {
 	Enter: "start",
 	Tab: "select",
 	ShiftRight: "select"
-}, i4 = new Set(Object.keys(r4));
-function a4(e) {
+}, o4 = new Set(Object.keys(a4));
+function s4(e) {
 	let t, n = null, r = null, i = null, a = 0, o = null, s, c = 0, l = /* @__PURE__ */ new Set(), u = /* @__PURE__ */ new Map(), [d, f] = sm("loading"), [p, m] = sm(""), [h, g] = sm(!1), [_, v] = sm(!0), [y, b] = sm(""), [ee, x] = sm({}), [S, te] = sm(60);
 	function ne() {
-		let e = s2();
+		let e = l2();
 		for (let t of l) e[t] = !0;
 		for (let t of u.values()) e[t] = !0;
 		if (typeof navigator < "u" && typeof navigator.getGamepads == "function") {
@@ -4444,9 +4557,9 @@ function a4(e) {
 	}
 	function re(t) {
 		if (T(), !n || !i) return;
-		n.clearSprites();
+		n.clearSprites(), i.setAssetFiles(t.files);
 		let o = ty(e.theme);
-		r = new c2(t.elmCode, {
+		r = new u2(t.elmCode, {
 			cartridgeId: e.cartridgeId,
 			title: e.title,
 			theme: o.id,
@@ -4480,7 +4593,7 @@ function a4(e) {
 		}), n?.renderLoadingSplash(e.title, "LOADING...", r, i);
 		let a = performance.now();
 		try {
-			let n = await o2(e.urls);
+			let n = await c2(e.urls);
 			if (t !== c) {
 				n.coverBlobUrl && URL.revokeObjectURL(n.coverBlobUrl);
 				return;
@@ -4516,9 +4629,9 @@ function a4(e) {
 	um(() => void 0, () => {
 		if (t) {
 			let e = t.getContext("2d", { alpha: !1 });
-			e && (e.imageSmoothingEnabled = !1, n = new u2(e));
+			e && (e.imageSmoothingEnabled = !1, n = new e4(e));
 		}
-		i = new t2(), v(!i.isUnlocked());
+		i = new r2(), v(!i.isUnlocked());
 		let r = (t) => {
 			if (t.metaKey || t.ctrlKey || t.altKey) return;
 			let n = t.target;
@@ -4531,10 +4644,10 @@ function a4(e) {
 				t.preventDefault(), E();
 				return;
 			}
-			let r = r4[t.code];
-			r && (i4.has(t.code) && t.preventDefault(), w(), l.add(r), C());
+			let r = a4[t.code];
+			r && (o4.has(t.code) && t.preventDefault(), w(), l.add(r), C());
 		}, a = (e) => {
-			let t = r4[e.code];
+			let t = a4[e.code];
 			t && (l.delete(t), C());
 		}, o = () => {
 			l.clear(), u.clear(), C();
@@ -4546,7 +4659,7 @@ function a4(e) {
 		n && e.urls.length > 0 && ie();
 	});
 	let O = (e) => !!ee()[e];
-	var ae = d2(), k = ae.firstChild, oe = k.firstChild, A = oe.firstChild, se = A.firstChild, ce = se.nextSibling, le = A.nextSibling.nextSibling.firstChild, ue = le.nextSibling, de = oe.nextSibling, et = de.firstChild, tt = et.firstChild, nt = tt.nextSibling.nextSibling, rt = nt.nextSibling, it = et.nextSibling.firstChild.nextSibling, at = de.nextSibling, ot = at.firstChild, st = ot.nextSibling, ct = at.nextSibling, lt = ct.firstChild, ut = lt.firstChild, dt = ut.nextSibling, en = dt.nextSibling, tn = en.nextSibling, nn = lt.nextSibling, rn = nn.firstChild, j = rn.nextSibling, an = nn.nextSibling.firstChild, M = an.nextSibling, N = M.nextSibling, P = N.nextSibling, on = ct.nextSibling.firstChild, F = on.firstChild, sn = on.nextSibling.nextSibling.firstChild, I = k.nextSibling;
+	var ae = t4(), k = ae.firstChild, oe = k.firstChild, A = oe.firstChild, se = A.firstChild, ce = se.nextSibling, le = A.nextSibling.nextSibling.firstChild, ue = le.nextSibling, de = oe.nextSibling, et = de.firstChild, tt = et.firstChild, nt = tt.nextSibling.nextSibling, rt = nt.nextSibling, it = et.nextSibling.firstChild.nextSibling, at = de.nextSibling, ot = at.firstChild, st = ot.nextSibling, ct = at.nextSibling, lt = ct.firstChild, ut = lt.firstChild, dt = ut.nextSibling, en = dt.nextSibling, tn = en.nextSibling, nn = lt.nextSibling, rn = nn.firstChild, j = rn.nextSibling, an = nn.nextSibling.firstChild, M = an.nextSibling, N = M.nextSibling, P = N.nextSibling, on = ct.nextSibling.firstChild, F = on.firstChild, sn = on.nextSibling.nextSibling.firstChild, I = k.nextSibling;
 	Q(ce, (() => {
 		var e = uh(() => d() === "running");
 		return () => e() ? "LIVE" : d() === "loading" ? "BOOT" : "ERR";
@@ -4563,7 +4676,7 @@ function a4(e) {
 	return typeof L == "function" || Array.isArray(L) ? e0(() => L, tt) : t = tt, Q(et, (() => {
 		var e = uh(() => !(d() !== "running" || !_() || h()));
 		return () => e() ? (() => {
-			var e = e4(), t = e.firstChild;
+			var e = n4(), t = e.firstChild;
 			return e._$$click = (e) => {
 				e.stopPropagation(), w();
 			}, Q(e, dm(cy, { size: 14 }), t), e;
@@ -4571,7 +4684,7 @@ function a4(e) {
 	})(), nt), Q(et, (() => {
 		var e = uh(() => d() === "error");
 		return () => e() ? (() => {
-			var e = t4(), t = e.firstChild.nextSibling, n = t.nextSibling;
+			var e = r4(), t = e.firstChild.nextSibling, n = t.nextSibling;
 			return Q(t, p), n._$$click = () => void ie(), e;
 		})() : void 0;
 	})(), rt), Q(it, (() => {
@@ -4645,7 +4758,7 @@ function a4(e) {
 		"aria-label": "Start"
 	}, () => D("start")], !1), Q(I, (() => {
 		var e = uh(() => !!y());
-		return () => e() ? n4() : void 0;
+		return () => e() ? i4() : void 0;
 	})(), null), lh(() => ({
 		e: `RG35XX Pro Simulator — ${e.title}`,
 		t: `gb-sim-led ${d()}`,
@@ -4659,18 +4772,18 @@ function a4(e) {
 }
 ug(["click"]);
 // src/sim/standalone.tsx
-var o4 = !1;
-function s4() {
-	if (o4 || typeof document > "u") return;
-	o4 = !0;
+var c4 = !1;
+function l4() {
+	if (c4 || typeof document > "u") return;
+	c4 = !0;
 	let e = document.createElement("style");
 	e.setAttribute("data-rg35xx-pro-sim", "1"), e.textContent = `${lv}
 ${uv}`, document.head.appendChild(e);
 }
-function c4(e, t) {
-	return s4(), t.theme && ny(t.theme), sg(() => dm(a4, t), e);
+function u4(e, t) {
+	return l4(), t.theme && ny(t.theme), sg(() => dm(s4, t), e);
 }
-var l4 = class extends HTMLElement {
+var d4 = class extends HTMLElement {
 	constructor(...e) {
 		super(...e), A(this, "dispose", null);
 	}
@@ -4697,7 +4810,7 @@ var l4 = class extends HTMLElement {
 		let e = (this.getAttribute("src") || "").trim();
 		if (!e) return;
 		let t = e.split(",").map((e) => e.trim()).filter(Boolean);
-		this.dispose = c4(this, {
+		this.dispose = u4(this, {
 			cartridgeId: this.getAttribute("cartridge-id") || void 0,
 			title: this.getAttribute("title") || "GAYMBOIII Cartridge",
 			coverUrl: this.getAttribute("cover") || void 0,
@@ -4706,5 +4819,5 @@ var l4 = class extends HTMLElement {
 		});
 	}
 };
-typeof customElements < "u" && !customElements.get("rg35xx-pro-sim") && customElements.define("rg35xx-pro-sim", l4);
-export { c2 as BrowserElmHost, u2 as PixelRenderer, a4 as RG35XXProSim, t2 as WebChiptuneSynth, o2 as loadCartridgeFromUrls, c4 as mountRG35XXProSim, a2 as unpackCartridgeArchive };
+typeof customElements < "u" && !customElements.get("rg35xx-pro-sim") && customElements.define("rg35xx-pro-sim", d4);
+export { u2 as BrowserElmHost, e4 as PixelRenderer, s4 as RG35XXProSim, r2 as WebChiptuneSynth, c2 as loadCartridgeFromUrls, u4 as mountRG35XXProSim, s2 as unpackCartridgeArchive };

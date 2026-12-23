@@ -152,6 +152,7 @@ export function RG35XXProSim(props: RG35XXProSimProps) {
     if (!renderer || !synth) return;
 
     renderer.clearSprites();
+    synth.setAssetFiles(cart.files);
     const themeTok = findTheme(props.theme);
 
     host = new BrowserElmHost(cart.elmCode, {
