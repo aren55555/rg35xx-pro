@@ -379,8 +379,8 @@ const portalHTMLTemplate = `<!doctype html>
   .toggle-desc { font-size: 0.76rem; color: var(--text-sec); margin-top: 2px; }
   .switch {
     position: relative;
-    width: 50px;
-    height: 28px;
+    width: 58px;
+    height: 30px;
     flex: 0 0 auto;
   }
   .switch input {
@@ -392,29 +392,47 @@ const portalHTMLTemplate = `<!doctype html>
   .switch-track {
     position: absolute;
     inset: 0;
-    background: var(--slider-empty);
+    background: var(--bg);
     border: 2px solid var(--card-border);
     border-radius: 3px;
     transition: background-color 140ms ease, border-color 140ms ease;
+  }
+  .switch-track::before {
+    content: "OFF";
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.58rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: var(--muted);
   }
   .switch-track::after {
     content: "";
     position: absolute;
     left: 2px;
     top: 2px;
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     background: var(--text-sec);
     border-radius: 2px;
     transition: transform 140ms ease, background-color 140ms ease;
   }
   .switch input:checked + .switch-track {
-    background: var(--cta);
-    border-color: var(--cta-border);
+    background: var(--ok);
+    border-color: var(--text);
+  }
+  .switch input:checked + .switch-track::before {
+    content: "ON";
+    left: 7px;
+    right: auto;
+    color: var(--bg);
   }
   .switch input:checked + .switch-track::after {
-    transform: translateX(22px);
-    background: var(--text);
+    transform: translateX(28px);
+    background: var(--bg);
   }
 
   /* Buttons */
@@ -567,40 +585,73 @@ const portalHTMLTemplate = `<!doctype html>
   .cart-rules summary::-webkit-details-marker { display: none; }
   .cart-rules-body { margin-top: 10px; }
 
-  /* Selectable Option Cards (Wi-Fi Mode — mirrors sysMenu rows) */
+  /* Selectable Radio Option Cards (Wi-Fi Mode — unmistakable checked state) */
   .mode-card {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 10px 11px;
+    gap: 11px;
+    padding: 11px 12px;
     border: 2px solid var(--card-border);
+    border-left-width: 5px;
     border-radius: 3px;
-    background: var(--card);
-    margin-bottom: 8px;
+    background: var(--bg);
+    margin-bottom: 9px;
     cursor: pointer;
+    opacity: 0.76;
+    transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
   }
   .mode-card:last-child { margin-bottom: 0; }
   .mode-card.active {
     background: var(--row-sel);
     border-color: var(--row-sel-border);
+    border-left-color: var(--ok);
+    opacity: 1;
+    box-shadow: 3px 3px 0 rgba(2, 1, 6, 0.55);
   }
   .mode-bullet {
-    width: 14px;
-    height: 14px;
-    margin-top: 2px;
-    border: 2px solid var(--text-sec);
-    border-radius: 2px;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+    background: var(--panel);
     flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: center;
+    font-size: 0.85rem;
+    font-weight: 900;
+    line-height: 1;
+    color: transparent;
   }
   .mode-card.active .mode-bullet {
-    border-color: var(--text);
-    background: var(--text);
+    border-color: var(--ok);
+    background: var(--ok);
+    color: var(--bg);
   }
-  .mode-title { font-size: 0.88rem; font-weight: 800; color: var(--text); }
-  .mode-desc { font-size: 0.76rem; color: var(--text-sec); margin-top: 2px; line-height: 1.35; }
+  .mode-bullet::after { content: "\2713"; }
+  .mode-content { flex: 1 1 auto; min-width: 0; }
+  .mode-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mode-title { font-size: 0.9rem; font-weight: 800; color: var(--text); }
+  .mode-tag {
+    display: none;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.62rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    padding: 2px 6px;
+    border-radius: 2px;
+    background: var(--ok);
+    color: var(--bg);
+    flex: 0 0 auto;
+  }
+  .mode-card.active .mode-tag { display: inline-block; }
+  .mode-desc { font-size: 0.77rem; color: var(--text-sec); margin-top: 3px; line-height: 1.38; }
 
   /* Subtle Advanced Drawer */
   details.advanced {
@@ -706,6 +757,35 @@ const portalHTMLTemplate = `<!doctype html>
           <button type="submit" class="btn primary mono" id="btnUnlock">UNLOCK</button>
         </div>
         <div class="sub" id="lockMsg" style="color:#ffb8c6;margin-top:8px"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- First-Time Setup: Prompt Parent to Create Passcode -->
+  <div class="panel" id="setupCard" style="display:none">
+    <div class="panel-head">
+      <h2 class="panel-title mono">Create Parent Passcode</h2>
+      <span class="badge-pill mono">FIRST SETUP</span>
+    </div>
+    <div class="panel-body">
+      <p class="help">Welcome! Create a parent passcode so kids can't change play limits, Wi-Fi settings, or games on this GAYMBOIII. Your phone can save it for 1-tap Face ID or Touch ID next time.</p>
+      <form id="setupPassForm" onsubmit="setupPasscode(event)" autocomplete="on">
+        <input type="text" name="username" value="gaymboiii-parent" autocomplete="username" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
+        <div class="field">
+          <label for="inSetupPass">Choose a Passcode (4+ characters)</label>
+          <input type="password" id="inSetupPass" name="new-password" autocomplete="new-password" placeholder="e.g. a PIN or short phrase" required>
+        </div>
+        <div class="field">
+          <label for="inSetupConf">Confirm Passcode</label>
+          <input type="password" id="inSetupConf" name="confirm-password" autocomplete="new-password" placeholder="Enter passcode again" required>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button type="submit" class="btn primary mono">SAVE PASSCODE &amp; CONTINUE</button>
+        </div>
+        <div class="sub" id="setupMsg" style="color:#ffb8c6;margin-top:8px"></div>
+        <div style="text-align:center;margin-top:12px">
+          <button type="button" class="btn sm" style="background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)" onclick="skipPasscodeSetup()">Skip for now</button>
+        </div>
       </form>
     </div>
   </div>
@@ -965,25 +1045,34 @@ const portalHTMLTemplate = `<!doctype html>
 
           <div class="field">
             <label>When can GAYMBOIII use Wi-Fi?</label>
-            <div id="netModes">
-              <div class="mode-card" data-mode="NETWORK_MODE_OFFLINE_ONLY" onclick="selectNetMode('NETWORK_MODE_OFFLINE_ONLY', true)">
-                <span class="mode-bullet"></span>
-                <div>
-                  <div class="mode-title">Always Offline (Recommended)</div>
+            <div id="netModes" role="radiogroup" aria-label="Wi-Fi access mode">
+              <div class="mode-card" role="radio" aria-checked="false" tabindex="0" data-mode="NETWORK_MODE_OFFLINE_ONLY" onclick="selectNetMode('NETWORK_MODE_OFFLINE_ONLY', true)">
+                <span class="mode-bullet" aria-hidden="true"></span>
+                <div class="mode-content">
+                  <div class="mode-head">
+                    <div class="mode-title">Always Offline (Recommended)</div>
+                    <span class="mode-tag">SELECTED</span>
+                  </div>
                   <div class="mode-desc">Safest everyday setting. Never connects to the internet.</div>
                 </div>
               </div>
-              <div class="mode-card" data-mode="NETWORK_MODE_LAN_COOP" onclick="selectNetMode('NETWORK_MODE_LAN_COOP', true)">
-                <span class="mode-bullet"></span>
-                <div>
-                  <div class="mode-title">Nearby Friends Only</div>
+              <div class="mode-card" role="radio" aria-checked="false" tabindex="0" data-mode="NETWORK_MODE_LAN_COOP" onclick="selectNetMode('NETWORK_MODE_LAN_COOP', true)">
+                <span class="mode-bullet" aria-hidden="true"></span>
+                <div class="mode-content">
+                  <div class="mode-head">
+                    <div class="mode-title">Nearby Friends Only</div>
+                    <span class="mode-tag">SELECTED</span>
+                  </div>
                   <div class="mode-desc">Local multiplayer on your home network, with no internet.</div>
                 </div>
               </div>
-              <div class="mode-card" data-mode="NETWORK_MODE_PARENT_OTA" onclick="selectNetMode('NETWORK_MODE_PARENT_OTA', true)">
-                <span class="mode-bullet"></span>
-                <div>
-                  <div class="mode-title">Home Wi-Fi for New Games</div>
+              <div class="mode-card" role="radio" aria-checked="false" tabindex="0" data-mode="NETWORK_MODE_PARENT_OTA" onclick="selectNetMode('NETWORK_MODE_PARENT_OTA', true)">
+                <span class="mode-bullet" aria-hidden="true"></span>
+                <div class="mode-content">
+                  <div class="mode-head">
+                    <div class="mode-title">Home Wi-Fi for New Games</div>
+                    <span class="mode-tag">SELECTED</span>
+                  </div>
                   <div class="mode-desc">Connects to your Wi-Fi only while you're in Parent Mode to download games.</div>
                 </div>
               </div>
@@ -1371,7 +1460,11 @@ function pickTheme(t, liveSave) {
 
 function selectNetMode(mode, liveSave) {
   selectedNetMode = mode || "NETWORK_MODE_OFFLINE_ONLY";
-  document.querySelectorAll(".mode-card").forEach(c => c.classList.toggle("active", c.dataset.mode === selectedNetMode));
+  document.querySelectorAll(".mode-card").forEach(c => {
+    const isSel = c.dataset.mode === selectedNetMode;
+    c.classList.toggle("active", isSel);
+    c.setAttribute("aria-checked", isSel ? "true" : "false");
+  });
   const wifiBox = document.getElementById("wifiBox");
   const hasWifi = !!(currentSettings && currentSettings.network && currentSettings.network.homeWifi && currentSettings.network.homeWifi.ssid);
   wifiBox.style.display = (selectedNetMode === "NETWORK_MODE_OFFLINE_ONLY" && !hasWifi) ? "none" : "block";
@@ -1883,6 +1976,7 @@ function showLockedView(msg) {
   portalUnlocked = false;
   if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
   document.getElementById("portalBody").style.display = "none";
+  document.getElementById("setupCard").style.display = "none";
   document.getElementById("lockCard").style.display = "block";
   setConnPill("locked", "LOCKED");
   document.getElementById("lockMsg").textContent = msg || "";
@@ -1892,15 +1986,67 @@ function showLockedView(msg) {
   }, 60);
 }
 
+function showSetupView() {
+  portalUnlocked = false;
+  if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+  document.getElementById("portalBody").style.display = "none";
+  document.getElementById("lockCard").style.display = "none";
+  document.getElementById("setupCard").style.display = "block";
+  setConnPill("locked", "SETUP");
+  document.getElementById("setupMsg").textContent = "";
+  setTimeout(() => {
+    const el = document.getElementById("inSetupPass");
+    if (el) el.focus();
+  }, 60);
+}
+
 function showUnlockedView() {
   portalUnlocked = true;
   document.getElementById("lockCard").style.display = "none";
+  document.getElementById("setupCard").style.display = "none";
   document.getElementById("portalBody").style.display = "block";
   setConnPill("", "LIVE");
   updatePasscodeUI();
   updateDownloadLink();
   loadSettings().then(() => { refreshStatus(); loadCartridges(); });
   if (!statusTimer) statusTimer = setInterval(refreshStatus, 2500);
+}
+
+async function setupPasscode(ev) {
+  ev.preventDefault();
+  const nw = document.getElementById("inSetupPass").value;
+  const cf = document.getElementById("inSetupConf").value;
+  const msgEl = document.getElementById("setupMsg");
+  if (nw.trim().length < 4) {
+    msgEl.textContent = "Passcode must be at least 4 characters.";
+    return;
+  }
+  if (nw !== cf) {
+    msgEl.textContent = "Passcodes do not match.";
+    return;
+  }
+  msgEl.textContent = "Saving passcode...";
+  try {
+    const res = await rpc("SetParentPasscode", {
+      currentPasscode: "",
+      newPasscode: nw,
+      disable: false
+    });
+    passcodeConfigured = !!res.passcodeConfigured;
+    unlockToken = res.unlockToken || "";
+    document.getElementById("inSetupPass").value = "";
+    document.getElementById("inSetupConf").value = "";
+    msgEl.textContent = "";
+    showUnlockedView();
+    toast("Parent passcode set! Welcome to GAYMBOIII.");
+  } catch (e) {
+    msgEl.textContent = e.message;
+  }
+}
+
+function skipPasscodeSetup() {
+  showUnlockedView();
+  toast("You can set a parent passcode anytime on the Safety tab.");
 }
 
 async function unlockPortal(ev) {
@@ -1987,6 +2133,8 @@ async function boot() {
     if (st.passcodeConfigured && !st.unlocked) {
       const msg = st.lockoutRemainingSec > 0 ? ("Too many tries. Please wait " + st.lockoutRemainingSec + "s.") : "";
       showLockedView(msg);
+    } else if (!st.passcodeConfigured) {
+      showSetupView();
     } else {
       showUnlockedView();
     }
