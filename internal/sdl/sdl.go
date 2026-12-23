@@ -420,6 +420,10 @@ func (h *Host) PollInput() InputState {
 		if absFloat32(ry) > absFloat32(st.RightY) {
 			st.RightY = ry
 		}
+		pad.LeftX = lx
+		pad.LeftY = ly
+		pad.RightX = rx
+		pad.RightY = ry
 		if C.SDL_GameControllerGetAxis(ctrl, C.SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 8000 {
 			st.L2 = true
 			pad.L = true
@@ -463,6 +467,18 @@ func (h *Host) PollInput() InputState {
 	st.Pads[0].R = st.Pads[0].R || st.R1 || st.R2
 	st.Pads[0].Start = st.Pads[0].Start || st.Start
 	st.Pads[0].Select = st.Pads[0].Select || st.Select
+	if absFloat32(st.LeftX) > absFloat32(st.Pads[0].LeftX) {
+		st.Pads[0].LeftX = st.LeftX
+	}
+	if absFloat32(st.LeftY) > absFloat32(st.Pads[0].LeftY) {
+		st.Pads[0].LeftY = st.LeftY
+	}
+	if absFloat32(st.RightX) > absFloat32(st.Pads[0].RightX) {
+		st.Pads[0].RightX = st.RightX
+	}
+	if absFloat32(st.RightY) > absFloat32(st.Pads[0].RightY) {
+		st.Pads[0].RightY = st.RightY
+	}
 
 	return st
 }

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Config controls Elm runtime initialization flags and Node.js V8 JIT binary path.
@@ -21,6 +22,7 @@ type Config struct {
 	Debug      bool
 	TitleBoss  int            // 1..11; 0 picks randomly
 	Seed       int            // optional >0 seed flag for elm-canvas-v1 games
+	EpochMs    int64          // optional Unix epoch milliseconds (>0); defaults to current wall clock
 	ExtraFlags map[string]any // optional extra JSON flags merged into init flags
 	NodePath   string         // optional explicit path to node binary
 }
@@ -51,10 +53,15 @@ func BuildFlags(cfg Config) map[string]any {
 	if seed <= 0 {
 		seed = 1 + rand.IntN(2147483646) //nolint:gosec // non-cryptographic game RNG seed
 	}
+	epochMs := cfg.EpochMs
+	if epochMs <= 0 {
+		epochMs = time.Now().UnixMilli()
+	}
 	flags := map[string]any{
 		"debug":     cfg.Debug,
 		"titleBoss": titleBoss,
 		"seed":      seed,
+		"epochMs":   epochMs,
 	}
 	maps.Copy(flags, cfg.ExtraFlags)
 	return flags
@@ -217,7 +224,7 @@ function stepRaf(dtMs) {
   }
 }
 
-function decodePad(m) {
+function decodePad(m, lx, ly, rx, ry) {
   return {
     left: (m & 1) !== 0,
     right: (m & 2) !== 0,
@@ -230,7 +237,11 @@ function decodePad(m) {
     y: (m & 256) !== 0,
     l: (m & 512) !== 0,
     r: (m & 1024) !== 0,
-    select: (m & 2048) !== 0
+    select: (m & 2048) !== 0,
+    lx: (lx || 0) / 1000,
+    ly: (ly || 0) / 1000,
+    rx: (rx || 0) / 1000,
+    ry: (ry || 0) / 1000
   };
 }
 
@@ -270,11 +281,15 @@ process.stdin.on('data', (chunk) => {
       const m1 = parseInt(parts[3], 10) || 0;
       const m2 = parseInt(parts[4], 10) || 0;
       const m3 = parseInt(parts[5], 10) || 0;
-      const padKey = m0 + ',' + m1 + ',' + m2 + ',' + m3;
+      const lx0 = parseInt(parts[6], 10) || 0;
+      const ly0 = parseInt(parts[7], 10) || 0;
+      const rx0 = parseInt(parts[8], 10) || 0;
+      const ry0 = parseInt(parts[9], 10) || 0;
+      const padKey = m0 + ',' + m1 + ',' + m2 + ',' + m3 + ',' + lx0 + ',' + ly0 + ',' + rx0 + ',' + ry0;
       if (padKey !== lastPadKey) {
         lastPadKey = padKey;
         if (app.ports && app.ports.gamepads) {
-          app.ports.gamepads.send([decodePad(m0), decodePad(m1), decodePad(m2), decodePad(m3)]);
+          app.ports.gamepads.send([decodePad(m0, lx0, ly0, rx0, ry0), decodePad(m1, 0, 0, 0, 0), decodePad(m2, 0, 0, 0, 0), decodePad(m3, 0, 0, 0, 0)]);
         }
       }
       lastFrame = { draws: [], sfx: [], muted: lastFrame.muted };
@@ -538,12 +553,17 @@ func (h *Host) DispatchKey(down bool, code string, repeat bool) error {
 
 // Step advances Elm by dtMs milliseconds in V8 JIT and returns the emitted frame.
 func (h *Host) Step(dtMs float64) (Frame, error) {
-	if _, err := fmt.Fprintf(h.stdinBuf, "S %.3f %d %d %d %d\n",
+	p0 := h.lastPads[0]
+	if _, err := fmt.Fprintf(h.stdinBuf, "S %.3f %d %d %d %d %d %d %d %d\n",
 		dtMs,
-		padMask(h.lastPads[0]),
+		padMask(p0),
 		padMask(h.lastPads[1]),
 		padMask(h.lastPads[2]),
 		padMask(h.lastPads[3]),
+		quantizeAxis(p0.LeftX),
+		quantizeAxis(p0.LeftY),
+		quantizeAxis(p0.RightX),
+		quantizeAxis(p0.RightY),
 	); err != nil {
 		return Frame{}, fmt.Errorf("elm step %d write: %w", h.frameCount, err)
 	}
@@ -736,8 +756,8 @@ func (h *Host) readFrameLines() error {
 				X:      parseF(f[2]),
 				Y:      parseF(f[3]),
 				Anchor: parseI(f[4]),
-				Flip:   f[5] == "1",
-				Flash:  f[6] == "1",
+				Flip:   f[5] == "1" || f[5] == "true",
+				Flash:  f[6] == "1" || f[6] == "true",
 				Scale:  parseF(f[7]),
 			})
 		case 't':
@@ -759,7 +779,7 @@ func (h *Host) readFrameLines() error {
 				Y:      parseF(f[2]),
 				W:      parseF(f[3]),
 				Color:  f[4],
-				Filled: f[5] == "1",
+				Filled: f[5] == "1" || f[5] == "true",
 			})
 		case 'l':
 			f := splitTab7Tail(line)
@@ -837,4 +857,16 @@ func parseF(s string) float64 {
 func parseI(s string) int {
 	v, _ := strconv.Atoi(s)
 	return v
+}
+
+func quantizeAxis(v float64) int {
+	if v < -1 {
+		v = -1
+	} else if v > 1 {
+		v = 1
+	}
+	if v > 0 {
+		return int(v*1000.0 + 0.5)
+	}
+	return int(v*1000.0 - 0.5)
 }

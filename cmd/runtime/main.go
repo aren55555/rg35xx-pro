@@ -576,6 +576,10 @@ func runElmSession(
 				R:      in.Pads[i].R,
 				Start:  in.Pads[i].Start,
 				Select: in.Pads[i].Select,
+				LeftX:  float64(in.Pads[i].LeftX),
+				LeftY:  float64(in.Pads[i].LeftY),
+				RightX: float64(in.Pads[i].RightX),
+				RightY: float64(in.Pads[i].RightY),
 			}
 		}
 		if err := elm.SendGamepads(pads); err != nil {

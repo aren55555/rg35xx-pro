@@ -307,6 +307,10 @@ func (p InputPacket) ToSDLInput() sdl.InputState {
 		R:      st.R1 || st.R2,
 		Start:  st.Start,
 		Select: st.Select,
+		LeftX:  st.LeftX,
+		LeftY:  st.LeftY,
+		RightX: st.RightX,
+		RightY: st.RightY,
 	}
 	return st
 }

@@ -13,7 +13,7 @@ type Config struct {
 	AudioEnabled  bool
 }
 
-// PadSnapshot captures one player's full RG35XX Pro / gamepad button state for gameports.
+// PadSnapshot captures one player's full RG35XX Pro / gamepad button and analog stick state for gameports.
 type PadSnapshot struct {
 	Left   bool
 	Right  bool
@@ -27,6 +27,10 @@ type PadSnapshot struct {
 	R      bool
 	Start  bool
 	Select bool
+	LeftX  float32
+	LeftY  float32
+	RightX float32
+	RightY float32
 }
 
 // InputState captures the live handheld/gamepad + keyboard button and stick state.
