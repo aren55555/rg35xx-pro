@@ -161,9 +161,9 @@ var allThemes = []ThemePalette{
 		ConfirmBg:       fb.RGB(78, 24, 68),
 		StatusBg:        fb.RGB(48, 22, 98),
 		Swatch:          fb.RGB(168, 108, 255),
-		QRBg:            fb.RGB(246, 240, 255),
-		QRModule:        fb.RGB(28, 12, 62),
-		QRFinder:        fb.RGB(84, 34, 174),
+		QRBg:            fb.RGB(184, 146, 255),
+		QRModule:        fb.RGB(20, 8, 48),
+		QRFinder:        fb.RGB(58, 18, 128),
 	},
 	{
 		ID:    ThemeRuby,
@@ -232,9 +232,9 @@ var allThemes = []ThemePalette{
 		ConfirmBg:       fb.RGB(112, 18, 42),
 		StatusBg:        fb.RGB(88, 18, 34),
 		Swatch:          fb.RGB(248, 66, 98),
-		QRBg:            fb.RGB(255, 242, 245),
-		QRModule:        fb.RGB(52, 10, 20),
-		QRFinder:        fb.RGB(168, 20, 52),
+		QRBg:            fb.RGB(252, 136, 162),
+		QRModule:        fb.RGB(38, 6, 14),
+		QRFinder:        fb.RGB(116, 14, 38),
 	},
 	{
 		ID:    ThemeTeal,
@@ -303,9 +303,9 @@ var allThemes = []ThemePalette{
 		ConfirmBg:       fb.RGB(64, 26, 48),
 		StatusBg:        fb.RGB(10, 80, 58),
 		Swatch:          fb.RGB(32, 226, 168),
-		QRBg:            fb.RGB(238, 255, 249),
-		QRModule:        fb.RGB(6, 44, 32),
-		QRFinder:        fb.RGB(12, 124, 90),
+		QRBg:            fb.RGB(88, 232, 188),
+		QRModule:        fb.RGB(4, 36, 26),
+		QRFinder:        fb.RGB(10, 96, 70),
 	},
 	{
 		ID:    ThemeStealth,
@@ -374,9 +374,9 @@ var allThemes = []ThemePalette{
 		ConfirmBg:       fb.RGB(72, 24, 34),
 		StatusBg:        fb.RGB(38, 40, 48),
 		Swatch:          fb.RGB(184, 188, 198),
-		QRBg:            fb.RGB(244, 246, 250),
-		QRModule:        fb.RGB(16, 17, 22),
-		QRFinder:        fb.RGB(58, 62, 74),
+		QRBg:            fb.RGB(168, 174, 188),
+		QRModule:        fb.RGB(14, 15, 20),
+		QRFinder:        fb.RGB(46, 50, 62),
 	},
 	{
 		ID:    ThemeForest,
@@ -445,9 +445,9 @@ var allThemes = []ThemePalette{
 		ConfirmBg:       fb.RGB(64, 32, 34),
 		StatusBg:        fb.RGB(12, 74, 38),
 		Swatch:          fb.RGB(44, 198, 104),
-		QRBg:            fb.RGB(238, 252, 243),
+		QRBg:            fb.RGB(94, 214, 134),
 		QRModule:        fb.RGB(4, 35, 18), // #042312
-		QRFinder:        fb.RGB(20, 126, 66),
+		QRFinder:        fb.RGB(14, 92, 46),
 	},
 }
 
