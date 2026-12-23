@@ -62,6 +62,35 @@ just deploy-overlay                # Deploy Stage 5 offline lockdown + direct-bo
 
 ---
 
+## Build & Distribute Your Own GAYMBOIII Game
+
+Anyone can build and distribute signed **GAYMBOIII Cartridges** (`.gbcart.tar.gz`) — parents choose which publishers to trust on their handheld's keyring, and load approved cartridges straight from the Parent Portal (Connect RPC).
+
+1. **Start from a template:**
+   - **Elm Canvas (`elm-canvas-v1`, 384×240 @ 60 FPS):** copy [`templates/cartridge-elm/`](templates/cartridge-elm/)
+   - **Native ARM64 (`native-arm64`, C/Go/Rust/Roc + SDL2):** copy [`templates/cartridge-native/`](templates/cartridge-native/)
+2. **Fill out `cartridge.toml` + `96×72` `cover.png`:**
+   - Every cartridge **must** declare an **`esrb_rating`** (`"E"`, `"E10+"`, `"T"`, `"M"`, or `"RP"`) plus optional `content_descriptors` (e.g. `["Mild Cartoon Violence"]`), which are shown to parents before loading and on the Library dock.
+3. **Test locally:**
+   - Run `just sim-game path/to/elm.js` (browser simulator) or `just library-local` (native 640×480 SDL2 window).
+4. **Sign & publish for free on GitHub (Pages + Releases):**
+   ```bash
+   # Generate your own Ed25519 publisher keypair once (never commit the private key!)
+   just cartridge-keygen --out ~/.config/gaymboiii/my-studio.ed25519
+
+   # Build, pack, sign, and generate a static catalog + mobile download page
+   just build-games --offline
+   just pack-cartridges --key ~/.config/gaymboiii/my-studio.ed25519 --publisher-id my-studio
+   just build-catalog --base-url https://github.com/<you>/<repo>/releases/download/v1.0.0 \
+     --key ~/.config/gaymboiii/my-studio.ed25519 --publisher-id my-studio --publisher-name "My Studio"
+   ```
+   Upload `.build/cartridges/*.gbcart.tar.gz` to a GitHub Release and publish `.build/catalog/` to GitHub Pages (see [`.github/workflows/publish-catalog.yml`](.github/workflows/publish-catalog.yml) for a full automated example).
+5. **Share with parents:** Share your **Catalog URL** and **64-char Ed25519 public key hex**. Parents add your key once under **Trusted Publishers Keyring** in the Parent Portal (`M` → Parent Connect), then tap **Check Catalog → Load** to install your games live onto the handheld.
+
+Full schema, port/runtime contracts, and publishing reference: **[Cartridge Specification (v1)](docs/cartridge-spec.md)**.
+
+---
+
 ## Core Principles
 
 - **Nothing is permanent:** The RG35XX Pro has **no internal OS storage**—everything boots from the removable **TF1 microSD card**. Both stock OEM cards stay untouched in safe storage as a 100% factory fallback.

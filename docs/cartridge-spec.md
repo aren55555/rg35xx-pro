@@ -61,6 +61,7 @@ id = "my-game"              # Lowercase slug matching ^[a-z0-9][a-z0-9-]*$ (glob
 title = "My Game"           # Display name shown on the Library shelf & Parent Portal
 version = "1.0.0"           # Semver string shown to parents
 version_code = 1            # Monotonic positive integer (>= 1) for unambiguous upgrades
+esrb_rating = "E"           # REQUIRED ESRB rating: "E" | "E10+" | "T" | "M" | "RP"
 runtime = "elm-canvas-v1"   # "elm-canvas-v1" or "native-arm64"
 entrypoint = "elm.js"       # Relative path to the built entrypoint inside the cartridge
 
@@ -68,6 +69,7 @@ entrypoint = "elm.js"       # Relative path to the built entrypoint inside the c
 summary = "Short 1-sentence description for catalogs and Parent Portal."
 author = "Your Studio"
 category = "arcade"         # "arcade" | "educational" | "puzzle" | "creative"
+content_descriptors = []    # Optional ESRB descriptors, e.g. ["Mild Fantasy Violence"]
 tags = ["retro", "action"]
 cover = "cover.png"         # Relative path to 96x72 PNG (default: "cover.png")
 min_os_api = 1              # Minimum rg-runtime cartridge API level required (currently 1)
@@ -84,6 +86,19 @@ daily_limit_minutes = 0     # 0 = inherit global daily limit
 [build]
 assets = ["assets/*.json", "assets/levels/*.dat"]
 ```
+
+### ESRB Age Ratings (Required)
+Every cartridge **must** set `esrb_rating` in `cartridge.toml` (enforced by both `rgtool cartridge pack` and `rg-runtime` installation verification):
+
+| Value | Meaning | Typical Examples |
+| --- | --- | --- |
+| `"E"` | **Everyone** | Educational games, puzzles, creative toys, non-violent arcade |
+| `"E10+"` | **Everyone 10+** | Mild cartoon/fantasy violence (e.g., retro action-adventure) |
+| `"T"` | **Teen** | Action games with stronger combat or themes |
+| `"M"` | **Mature 17+** | Mature content |
+| `"RP"` | **Rating Pending** | Work-in-progress / unrated prototype builds |
+
+Include `content_descriptors` (e.g. `["Mild Fantasy Violence"]`) whenever applicable — they are surfaced directly to parents in both the Parent Portal and static catalog page before loading.
 
 ### Cover Art (`cover.png`)
 - **Resolution:** `96 × 72` pixels (4:3 aspect ratio, matching the Library cartridge inset window). Larger PNGs are downscaled automatically, but pixel-exact `96 × 72` PNGs render sharpest.
@@ -175,26 +190,38 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
 
 ## 6. Signing, Static Catalogs & Third-Party Publishing
 
-### Publishing Your Own Catalog (GitHub Releases + GitHub Pages)
-```bash
-# 1. Generate your Ed25519 publisher keypair (never commit the private key!)
-rgtool cartridge keygen --out ~/.config/gaymboiii/my-studio.ed25519
+### Publishing Your Own Catalog for Free on GitHub (Releases + Pages)
+You can host your own third-party GAYMBOIII game catalog with zero server cost:
 
-# 2. Pack & sign your cartridges
-rgtool cartridge pack --key ~/.config/gaymboiii/my-studio.ed25519 --publisher-id my-studio
+1. **Create a public GitHub repository** for your game(s) and generate your own Ed25519 publisher keypair:
+   ```bash
+   rgtool cartridge keygen --out ~/.config/gaymboiii/my-studio.ed25519
+   ```
+   - Save the **private key** outside git (or in a GitHub Actions secret like `GAYMBOIII_SIGNING_KEY_HEX` for automated publishing — see [`.github/workflows/publish-catalog.yml`](../.github/workflows/publish-catalog.yml)).
+   - Share the **64-char hex public key** with parents so they can add you to their handheld's **Trusted Publishers Keyring**.
+2. **Pack, sign, and generate the catalog:**
+   ```bash
+   rgtool cartridge pack --key ~/.config/gaymboiii/my-studio.ed25519 --publisher-id my-studio
+   rgtool cartridge catalog \
+     --dir .build/cartridges \
+     --base-url https://github.com/<you>/<repo>/releases/download/cartridges-latest \
+     --key ~/.config/gaymboiii/my-studio.ed25519 \
+     --publisher-id my-studio \
+     --publisher-name "My Studio" \
+     --out-dir .build/catalog
+   ```
+3. **Host on GitHub:**
+   - Upload `.build/cartridges/*.gbcart.tar.gz` to a GitHub Release (`cartridges-latest` or versioned tag).
+   - Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) and deploy `.build/catalog/` (`index.html`, `catalog.pb`, `catalog.sig`, `catalog.json`, `covers/*.png`).
+4. **Test locally on LAN before publishing:**
+   ```bash
+   rgtool cartridge serve --dir .build/cartridges --key ~/.config/gaymboiii/my-studio.ed25519
+   ```
+   Paste the printed LAN Catalog URL into the Parent Portal → **Discover & Load Remote Cartridges**.
 
-# 3. Build a signed static catalog + mobile-friendly download page
-rgtool cartridge catalog \
-  --dir .build/cartridges \
-  --base-url https://github.com/<user>/<repo>/releases/download/v1.0.0 \
-  --key ~/.config/gaymboiii/my-studio.ed25519 \
-  --publisher-id my-studio \
-  --publisher-name "My Studio" \
-  --out-dir .build/catalog
-```
-
-Upload `.build/cartridges/*.gbcart.tar.gz` to a GitHub Release and publish `.build/catalog/` (`index.html`, `catalog.pb`, `catalog.sig`, `catalog.json`, `covers/*.png`) to GitHub Pages.
-
-### Installing on Any GAYMBOIII Handheld (Connect RPC)
-1. **Trust the publisher (once, for third-party keys):** Open **`M` → Parent Connect** on the handheld, open the Parent Portal on a phone, and add the publisher's 64-character hex Ed25519 public key under **Trusted Publishers Keyring** (stored in `DeviceSettings.network.update_policy.publishers` via `gaymboiii.v1.ParentService/UpdateSettings`).
-2. **Install the cartridge:** Download `<id>-<version>.gbcart.tar.gz` to the phone, connect to `GAYMBOIII-*`, and tap **Install `.gbcart.tar.gz`** in the Parent Portal (calls `gaymboiii.v1.ParentService/InstallCartridge` over Connect binary protobuf). The cartridge verifies and appears immediately on the Library shelf without rebooting.
+### Installing on Any GAYMBOIII Handheld (Parent-Controlled via Connect RPC)
+1. **Trust the publisher (once, for third-party keys):** Open **`M` → Parent Connect** on the handheld, open the Parent Portal on a phone, and add the publisher's 64-character hex Ed25519 public key + Catalog URL under **Trusted Publishers Keyring** (stored in `DeviceSettings.network.update_policy.publishers` via `gaymboiii.v1.ParentService/UpdateSettings`).
+2. **Load a cartridge (two ways):**
+   - **Remote Discovery (Home Wi-Fi Parent OTA mode):** Tap **Check Catalog** (`ParentService/DiscoverCartridges`), review the ESRB rating + summary, and tap **Load** (`ParentService/InstallRemoteCartridge`).
+   - **Offline SoftAP Upload (Phone-as-Courier):** Download `<id>-<version>.gbcart.tar.gz` to the phone from your GitHub Pages `index.html`, join `GAYMBOIII-*`, and tap **Install `.gbcart.tar.gz`** (`ParentService/InstallCartridge` over Connect binary protobuf).
+   - Either way, the handheld verifies the Ed25519 signature + SHA-256 digests and hot-loads the cartridge immediately onto the Library shelf without rebooting.
