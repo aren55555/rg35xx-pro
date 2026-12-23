@@ -251,7 +251,9 @@ body {
 }
 
 .gb-tab-ico {
-  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
 }
 

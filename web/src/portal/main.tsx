@@ -1,5 +1,15 @@
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { For, Match, Show, Switch, render } from "@solidjs/web";
+import {
+  TbOutlineBellRinging,
+  TbOutlineClock,
+  TbOutlineDeviceGamepad2,
+  TbOutlineDeviceNintendo,
+  TbOutlineDownload,
+  TbOutlinePower,
+  TbOutlineShieldLock,
+  TbOutlineUpload,
+} from "solid-icons/tb";
 import "../ui/console.css";
 import { applyThemeToDocument, findTheme } from "../ui/theme";
 import { ConsoleShell } from "../ui/ConsoleShell";
@@ -37,10 +47,10 @@ type TabID = "console" | "time" | "games" | "safety";
 type NetMode = "NETWORK_MODE_OFFLINE_ONLY" | "NETWORK_MODE_LAN_COOP" | "NETWORK_MODE_PARENT_OTA";
 
 const TABS: readonly DockTab<TabID>[] = [
-  { id: "console", icon: "▣", label: "Console" },
-  { id: "time", icon: "⏱", label: "Time" },
-  { id: "games", icon: "▶", label: "Games" },
-  { id: "safety", icon: "🔒", label: "Safety" },
+  { id: "console", icon: () => <TbOutlineDeviceNintendo size={20} />, label: "Console" },
+  { id: "time", icon: () => <TbOutlineClock size={20} />, label: "Time" },
+  { id: "games", icon: () => <TbOutlineDeviceGamepad2 size={20} />, label: "Games" },
+  { id: "safety", icon: () => <TbOutlineShieldLock size={20} />, label: "Safety" },
 ];
 
 const WIFI_MODES: readonly RadioOption<NetMode>[] = [
@@ -938,10 +948,12 @@ function PortalApp() {
                 </p>
                 <div class="gb-row">
                   <button type="button" class="gb-btn primary" onClick={syncClock}>
-                    Match Phone Clock
+                    <TbOutlineClock size={17} />
+                    <span>Match Phone Clock</span>
                   </button>
                   <button type="button" class="gb-btn" onClick={pingConsole}>
-                    Play Chime
+                    <TbOutlineBellRinging size={17} />
+                    <span>Play Chime</span>
                   </button>
                 </div>
               </OSPanel>
@@ -1211,14 +1223,16 @@ function PortalApp() {
                 </p>
                 <div class="gb-row" style={{ "margin-bottom": "12px" }}>
                   <button type="button" class="gb-btn primary" onClick={discoverGames}>
-                    Check for New Games
+                    <TbOutlineDownload size={17} />
+                    <span>Check for New Games</span>
                   </button>
                   <button
                     type="button"
                     class="gb-btn"
                     onClick={() => cartFileInput?.click()}
                   >
-                    Add Game File
+                    <TbOutlineUpload size={17} />
+                    <span>Add Game File</span>
                   </button>
                   <input
                     ref={cartFileInput}
@@ -1437,7 +1451,8 @@ function PortalApp() {
                 </p>
                 <div class="gb-row">
                   <button type="button" class="gb-btn danger" onClick={disconnect}>
-                    Done — Turn Off Wi-Fi
+                    <TbOutlinePower size={17} />
+                    <span>Done — Turn Off Wi-Fi</span>
                   </button>
                 </div>
               </OSPanel>

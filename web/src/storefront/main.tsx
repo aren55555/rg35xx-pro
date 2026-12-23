@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { Errored, For, Loading, Show, render } from "@solidjs/web";
+import { TbOutlineCopy, TbOutlineDownload, TbOutlineRss } from "solid-icons/tb";
 import "../ui/console.css";
 import { applyThemeToDocument } from "../ui/theme";
 import { ConsoleShell } from "../ui/ConsoleShell";
@@ -126,10 +127,12 @@ function StorefrontApp() {
                 class="gb-btn primary"
                 onClick={() => copyText(absoluteFeedUrl(), "RSS feed link")}
               >
-                Copy RSS Feed Link
+                <TbOutlineCopy size={17} />
+                <span>Copy RSS Feed Link</span>
               </button>
               <a class="gb-btn" href="feed.xml">
-                RSS Feed (XML)
+                <TbOutlineRss size={17} />
+                <span>RSS Feed (XML)</span>
               </a>
             </div>
           </OSPanel>
@@ -170,7 +173,8 @@ function StorefrontApp() {
                       coverUrl={item.coverUrl}
                       actionSlot={
                         <a class="gb-btn primary sm" style={{ width: "100%" }} href={item.downloadUrl} download>
-                          Download Cartridge
+                          <TbOutlineDownload size={15} />
+                          <span>Download</span>
                         </a>
                       }
                     />

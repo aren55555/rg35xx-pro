@@ -192,7 +192,7 @@ export function ColorSwatchPicker(props: ColorSwatchPickerProps) {
 
 export interface DockTab<T extends string> {
   id: T;
-  icon: string;
+  icon: () => JSX.Element;
   label: string;
 }
 
@@ -215,7 +215,7 @@ export function ConsoleDockTabs<T extends string>(props: ConsoleDockTabsProps<T>
             onClick={() => props.onChange(tab.id)}
           >
             <span class="gb-tab-ico" aria-hidden="true">
-              {tab.icon}
+              {tab.icon()}
             </span>
             <span>{tab.label}</span>
           </button>
