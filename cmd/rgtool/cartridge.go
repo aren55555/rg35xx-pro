@@ -6,10 +6,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/aren55555/rg35xx-pro/internal/builder"
 	"github.com/aren55555/rg35xx-pro/internal/cartridge"
@@ -26,8 +29,9 @@ func runCartridgeCmd(args []string, stdout, stderr io.Writer) error {
 		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge verify  [--pubkey hex] <file.gbcart.tar.gz>")
 		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge install [--data-dir .build/gaymboiii] [--pubkey hex] <file.gbcart.tar.gz>...")
 		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge catalog [--dir .build/cartridges] [--base-url https://...] [--key path] [--out-dir .build/catalog]")
+		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge serve   [--dir .build/cartridges] [--addr :8090] [--key path]")
 		if len(args) == 0 {
-			return errors.New("missing cartridge subcommand (expected: keygen, pack, inspect, verify, install, catalog)")
+			return errors.New("missing cartridge subcommand (expected: keygen, pack, inspect, verify, install, catalog, serve)")
 		}
 		return nil
 	}
@@ -45,6 +49,8 @@ func runCartridgeCmd(args []string, stdout, stderr io.Writer) error {
 		return runCartridgeInstall(args[1:], stdout, stderr)
 	case "catalog":
 		return runCartridgeCatalog(args[1:], stdout, stderr)
+	case "serve":
+		return runCartridgeServe(args[1:], stdout, stderr)
 	default:
 		return fmt.Errorf("unknown cartridge subcommand %q", args[0])
 	}
@@ -247,6 +253,101 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 	}
 	_, _ = fmt.Fprintf(stdout, "Generated signed catalog (%d cartridges) in %s\n", len(cat.Entries), *outDir)
 	return nil
+}
+
+func runCartridgeServe(args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("cartridge serve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dir := fs.String("dir", ".build/cartridges", "directory containing signed .gbcart.tar.gz archives")
+	addr := fs.String("addr", ":8090", "HTTP listen address")
+	keyPath := fs.String("key", cartridge.DefaultSigningKeyPath(), "path to Ed25519 publisher private key")
+	publisherID := fs.String("publisher-id", cartridge.BuiltinPublisherID, "publisher ID")
+	publisherName := fs.String("publisher-name", cartridge.BuiltinPublisherName, "publisher display name")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	priv, err := cartridge.LoadPrivateKey(*keyPath)
+	if err != nil {
+		return fmt.Errorf("load signing key %s: %w", *keyPath, err)
+	}
+	matches, err := filepath.Glob(filepath.Join(*dir, "*.gbcart.tar.gz"))
+	if err != nil {
+		return err
+	}
+	sort.Strings(matches)
+	if len(matches) == 0 {
+		return fmt.Errorf("no *.gbcart.tar.gz archives found in %s (run 'just pack-cartridges' first)", *dir)
+	}
+
+	stageDir, err := os.MkdirTemp("", "rgtool-catalog-serve-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(stageDir) }()
+
+	// Link/copy archives into stageDir so relative catalog URLs resolve directly.
+	stagedArcs := make([]string, 0, len(matches))
+	for _, src := range matches {
+		dst := filepath.Join(stageDir, filepath.Base(src))
+		raw, err := os.ReadFile(src)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(dst, raw, 0o644); err != nil {
+			return err
+		}
+		stagedArcs = append(stagedArcs, dst)
+	}
+
+	cat, err := cartridge.BuildCatalog(cartridge.CatalogOptions{
+		ArchivePaths:  stagedArcs,
+		PublisherID:   *publisherID,
+		PublisherName: *publisherName,
+		PrivateKey:    priv,
+		OutDir:        stageDir,
+	})
+	if err != nil {
+		return err
+	}
+
+	ln, err := net.Listen("tcp4", *addr)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = ln.Close() }()
+
+	port := 8090
+	if tcpAddr, ok := ln.Addr().(*net.TCPAddr); ok {
+		port = tcpAddr.Port
+	}
+	lanIP := detectServeLANIP()
+	_, _ = fmt.Fprintf(stdout, "Serving signed GAYMBOIII cartridge catalog (%d cartridges):\n", len(cat.Entries))
+	_, _ = fmt.Fprintf(stdout, "  Catalog URL: http://%s:%d/\n", lanIP, port)
+	_, _ = fmt.Fprintf(stdout, "  Publisher:   %s (%s)\n", cat.PublisherName, cat.PublisherPubkeyHex)
+	_, _ = fmt.Fprintln(stdout, "  Paste the Catalog URL into the Parent Portal -> Discover & Load Remote Cartridges.")
+
+	fsHandler := http.FileServer(http.Dir(stageDir))
+	srv := &http.Server{
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			fsHandler.ServeHTTP(w, r)
+		}),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	return srv.Serve(ln)
+}
+
+func detectServeLANIP() string {
+	conn, err := net.Dial("udp4", "1.1.1.1:80")
+	if err == nil {
+		defer func() { _ = conn.Close() }()
+		if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok && addr.IP != nil && !addr.IP.IsLoopback() {
+			return addr.IP.String()
+		}
+	}
+	return "127.0.0.1"
 }
 
 func cliKeyring(extraPubHex string) cartridge.Keyring {

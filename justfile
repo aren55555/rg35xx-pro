@@ -64,6 +64,10 @@ pack-cartridges *ARGS:
 build-catalog *ARGS:
     {{mise}} go run ./cmd/rgtool cartridge catalog {{ARGS}}
 
+# Serve a live signed cartridge catalog on your LAN for Parent Portal remote discovery testing
+serve-catalog *ARGS:
+    {{mise}} go run ./cmd/rgtool cartridge serve {{ARGS}}
+
 # Generate a publisher Ed25519 signing keypair (outside git at ~/.config/gaymboiii/publisher.ed25519)
 cartridge-keygen *ARGS:
     {{mise}} go run ./cmd/rgtool cartridge keygen {{ARGS}}
