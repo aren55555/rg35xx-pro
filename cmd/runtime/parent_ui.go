@@ -190,7 +190,9 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 	pillCol := fb.RGB(255, 206, 112)
 	switch snap.State {
 	case parentconn.StateWaitingPhone:
-		if snap.IsLocalDev {
+		if snap.IsHomeWiFi {
+			pillTxt = "HOME WIFI"
+		} else if snap.IsLocalDev {
 			pillTxt = "LOCAL LAN"
 		} else {
 			pillTxt = "WIFI AP ON"
@@ -211,9 +213,10 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 
 	// Choose which QR payload to render.
 	showPortalQR := snap.IsLocalDev ||
+		snap.IsHomeWiFi ||
 		qrMode == 2 ||
 		(qrMode == 0 && (snap.State == parentconn.StatePhoneJoined || snap.State == parentconn.StatePortalActive))
-	if qrMode == 1 && !snap.IsLocalDev {
+	if qrMode == 1 && !snap.IsLocalDev && !snap.IsHomeWiFi {
 		showPortalQR = false
 	}
 
@@ -221,7 +224,7 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 	qrCaption := "1. SCAN TO JOIN WIFI"
 	if showPortalQR && snap.PortalURL != "" {
 		qrPayload = snap.PortalURL
-		if snap.IsLocalDev {
+		if snap.IsLocalDev || snap.IsHomeWiFi {
 			qrCaption = "SCAN TO OPEN PORTAL"
 		} else {
 			qrCaption = "2. SCAN FOR PORTAL"
@@ -261,7 +264,17 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 	rw := (px + panelW - 10) - rx
 	ry := qy
 
-	if !snap.IsLocalDev {
+	if snap.IsHomeWiFi {
+		c.DrawText(rx, ry, "HOME WIFI OTA MODE", pal.TextPrimary, 1)
+		c.DrawText(rx, ry+12, "SCAN QR ON PHONE:", pal.TextMuted, 1)
+		credY := ry + 28
+		c.FillRect(rx, credY, rw, 44, pal.HeaderBg)
+		c.DrawRect(rx, credY, rw, 44, pal.PanelDivider)
+		c.DrawText(rx+6, credY+8, "WIFI:", pal.TextMuted, 1)
+		c.DrawText(rx+38, credY+8, truncateUpper(snap.HomeSSID, 19), pal.TextPrimary, 1)
+		shortURL := strings.TrimPrefix(snap.PortalURL, "http://")
+		c.DrawText(rx+6, credY+24, truncateUpper(shortURL, 24), pal.TextSecondary, 1)
+	} else if !snap.IsLocalDev {
 		c.DrawText(rx, ry, "STEP 1: SCAN QR", pal.TextPrimary, 1)
 		c.DrawText(rx, ry+11, "POINT PHONE CAMERA", pal.TextMuted, 1)
 		c.DrawText(rx, ry+22, "TAP JOIN WIFI", pal.TextMuted, 1)

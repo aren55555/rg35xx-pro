@@ -459,7 +459,16 @@ const portalHTMLTemplate = `<!doctype html>
   </div>
 
   <div class="card">
-    <h2>Cartridges <span id="cartCount">0</span></h2>
+    <h2>Discover &amp; Load Remote Cartridges</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="inDiscoverUrl" placeholder="Catalog URL (blank = all trusted publishers)" style="flex:1 1 200px">
+      <button class="primary btn-sm" onclick="discoverCartridges()">Check Catalog</button>
+    </div>
+    <div id="discoverList" class="sub">Tap <strong>Check Catalog</strong> to discover signed cartridges from your remote host (requires Parent OTA Home Wi-Fi or local dev LAN).</div>
+  </div>
+
+  <div class="card">
+    <h2>Installed Cartridges <span id="cartCount">0</span></h2>
     <div id="cartList" class="sub">Loading installed cartridges...</div>
     <div class="row" style="margin-top:8px">
       <button class="primary" onclick="document.getElementById('upCartFile').click()">Install .gbcart.tar.gz</button>
@@ -850,6 +859,65 @@ async function uninstallCartridge(id, title) {
     toast("Removed " + title + " (saves preserved).");
     await Promise.all([loadCartridges(), loadSettings()]);
   } catch (e) { toast("Remove failed: " + e.message, true); }
+}
+
+async function discoverCartridges() {
+  const box = document.getElementById("discoverList");
+  const urlOverride = document.getElementById("inDiscoverUrl").value.trim();
+  box.textContent = "Fetching & verifying signed catalog...";
+  toast("Checking remote cartridge catalog...");
+  try {
+    const res = await rpc("DiscoverCartridges", { catalogUrl: urlOverride });
+    const items = res.cartridges || [];
+    const errs = res.errors || [];
+    box.innerHTML = "";
+    errs.forEach(er => {
+      const p = document.createElement("div");
+      p.className = "sub";
+      p.style.color = "#ff99ad";
+      p.textContent = "Catalog error (" + (er.catalogUrl || er.publisherId) + "): " + er.error;
+      box.appendChild(p);
+    });
+    if (items.length === 0) {
+      if (errs.length === 0) box.textContent = "No remote catalogs configured. Set Pinned Catalog URL (or enter one above) and tap Check Catalog.";
+      return;
+    }
+    items.forEach(item => {
+      const e = item.entry || {};
+      const m = e.manifest || {};
+      const kb = Math.ceil((parseInt(e.archiveSizeBytes, 10) || 0) / 1024);
+      const st = item.status || "";
+      let actionHtml = '<span class="pill" style="font-size:0.7rem">INSTALLED</span>';
+      if (st === "REMOTE_CARTRIDGE_STATUS_AVAILABLE") {
+        actionHtml = '<button class="primary btn-sm" onclick="installRemote(\'' + escHtml(item.catalogUrl) + '\', \'' + escHtml(m.id) + '\', \'' + escHtml(m.title) + '\')">Load</button>';
+      } else if (st === "REMOTE_CARTRIDGE_STATUS_UPDATE_AVAILABLE") {
+        actionHtml = '<button class="primary btn-sm" onclick="installRemote(\'' + escHtml(item.catalogUrl) + '\', \'' + escHtml(m.id) + '\', \'' + escHtml(m.title) + '\')">Update</button>';
+      }
+      const div = document.createElement("div");
+      div.className = "cart-row";
+      div.innerHTML =
+        '<img class="cart-cover" src="' + escHtml(e.coverUrl) + '" alt="' + escHtml(m.title) + '">' +
+        '<div class="cart-info">' +
+          '<div class="title-name">' + escHtml(m.title) + ' <span class="sub">v' + escHtml(m.version) + '</span></div>' +
+          '<div class="cart-meta">' + escHtml(fmtCategory(m.category)) + ' &middot; ' + kb + ' KB &middot; ' + escHtml(item.publisherName || item.publisherId) + '</div>' +
+        '</div>' +
+        actionHtml;
+      box.appendChild(div);
+    });
+    toast("Discovered " + items.length + " verified remote cartridge(s).");
+  } catch (e) {
+    box.textContent = "Discovery failed: " + e.message;
+    toast("Discovery failed: " + e.message, true);
+  }
+}
+
+async function installRemote(catalogUrl, id, title) {
+  toast("Downloading & verifying " + title + " on handheld...");
+  try {
+    const res = await rpc("InstallRemoteCartridge", { catalogUrl: catalogUrl, cartridgeId: id });
+    toast("Loaded " + (res.cartridge.manifest.title || title) + " (" + res.verifiedPublisherName + ")!");
+    await Promise.all([loadCartridges(), loadSettings(), discoverCartridges()]);
+  } catch (e) { toast("Remote install failed: " + e.message, true); }
 }
 
 async function uploadPB(input) {

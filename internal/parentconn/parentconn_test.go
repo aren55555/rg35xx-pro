@@ -446,4 +446,40 @@ func TestCartridgeConnectRPCUploadKeyringAndUninstall(t *testing.T) {
 	if err != nil || uninstRes.Msg.Id != "math-blaster" || uninstRes.Msg.DeletedSaves || changes.Load() != 2 {
 		t.Fatalf("UninstallCartridge failed: err=%v resp=%+v changes=%d", err, uninstRes, changes.Load())
 	}
+
+	// 6. Remote catalog discovery + one-tap InstallRemoteCartridge over Connect RPC!
+	hostDir := t.TempDir()
+	hostedArc := filepath.Join(hostDir, "math-blaster-1.0.0.gbcart.tar.gz")
+	if err := os.WriteFile(hostedArc, arcBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cartridge.BuildCatalog(cartridge.CatalogOptions{
+		ArchivePaths:  []string{hostedArc},
+		PublisherID:   "friend-studio",
+		PublisherName: "Friend Studio",
+		PrivateKey:    priv,
+		OutDir:        hostDir,
+	}); err != nil {
+		t.Fatalf("BuildCatalog: %v", err)
+	}
+	catSrv := httptest.NewServer(http.FileServer(http.Dir(hostDir)))
+	defer catSrv.Close()
+
+	discRes, err := client.DiscoverCartridges(ctx, connect.NewRequest(&settingspb.DiscoverCartridgesRequest{
+		CatalogUrl: catSrv.URL,
+	}))
+	if err != nil || len(discRes.Msg.Errors) != 0 || len(discRes.Msg.Cartridges) != 1 {
+		t.Fatalf("DiscoverCartridges failed: err=%v resp=%+v", err, discRes)
+	}
+	if discRes.Msg.Cartridges[0].Status != settingspb.RemoteCartridgeStatus_REMOTE_CARTRIDGE_STATUS_AVAILABLE {
+		t.Fatalf("expected AVAILABLE status, got %v", discRes.Msg.Cartridges[0].Status)
+	}
+
+	remInst, err := client.InstallRemoteCartridge(ctx, connect.NewRequest(&settingspb.InstallRemoteCartridgeRequest{
+		CatalogUrl:  catSrv.URL,
+		CartridgeId: "math-blaster",
+	}))
+	if err != nil || remInst.Msg.VerifiedPublisherName != "Friend Studio" || changes.Load() != 3 {
+		t.Fatalf("InstallRemoteCartridge failed: err=%v resp=%+v changes=%d", err, remInst, changes.Load())
+	}
 }

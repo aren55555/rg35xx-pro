@@ -21,6 +21,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RemoteCartridgeStatus int32
+
+const (
+	RemoteCartridgeStatus_REMOTE_CARTRIDGE_STATUS_UNSPECIFIED      RemoteCartridgeStatus = 0
+	RemoteCartridgeStatus_REMOTE_CARTRIDGE_STATUS_AVAILABLE        RemoteCartridgeStatus = 1
+	RemoteCartridgeStatus_REMOTE_CARTRIDGE_STATUS_UPDATE_AVAILABLE RemoteCartridgeStatus = 2
+	RemoteCartridgeStatus_REMOTE_CARTRIDGE_STATUS_INSTALLED        RemoteCartridgeStatus = 3
+)
+
+// Enum value maps for RemoteCartridgeStatus.
+var (
+	RemoteCartridgeStatus_name = map[int32]string{
+		0: "REMOTE_CARTRIDGE_STATUS_UNSPECIFIED",
+		1: "REMOTE_CARTRIDGE_STATUS_AVAILABLE",
+		2: "REMOTE_CARTRIDGE_STATUS_UPDATE_AVAILABLE",
+		3: "REMOTE_CARTRIDGE_STATUS_INSTALLED",
+	}
+	RemoteCartridgeStatus_value = map[string]int32{
+		"REMOTE_CARTRIDGE_STATUS_UNSPECIFIED":      0,
+		"REMOTE_CARTRIDGE_STATUS_AVAILABLE":        1,
+		"REMOTE_CARTRIDGE_STATUS_UPDATE_AVAILABLE": 2,
+		"REMOTE_CARTRIDGE_STATUS_INSTALLED":        3,
+	}
+)
+
+func (x RemoteCartridgeStatus) Enum() *RemoteCartridgeStatus {
+	p := new(RemoteCartridgeStatus)
+	*p = x
+	return p
+}
+
+func (x RemoteCartridgeStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RemoteCartridgeStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_gaymboiii_v1_parent_proto_enumTypes[0].Descriptor()
+}
+
+func (RemoteCartridgeStatus) Type() protoreflect.EnumType {
+	return &file_gaymboiii_v1_parent_proto_enumTypes[0]
+}
+
+func (x RemoteCartridgeStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RemoteCartridgeStatus.Descriptor instead.
+func (RemoteCartridgeStatus) EnumDescriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{0}
+}
+
 type GetStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1297,6 +1349,360 @@ func (x *UninstallCartridgeResponse) GetDeletedSaves() bool {
 	return false
 }
 
+type DiscoveredCartridge struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Entry                *CatalogEntry          `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	PublisherId          string                 `protobuf:"bytes,2,opt,name=publisher_id,json=publisherId,proto3" json:"publisher_id,omitempty"`
+	PublisherName        string                 `protobuf:"bytes,3,opt,name=publisher_name,json=publisherName,proto3" json:"publisher_name,omitempty"`
+	CatalogUrl           string                 `protobuf:"bytes,4,opt,name=catalog_url,json=catalogUrl,proto3" json:"catalog_url,omitempty"`
+	Status               RemoteCartridgeStatus  `protobuf:"varint,5,opt,name=status,proto3,enum=gaymboiii.v1.RemoteCartridgeStatus" json:"status,omitempty"`
+	InstalledVersion     string                 `protobuf:"bytes,6,opt,name=installed_version,json=installedVersion,proto3" json:"installed_version,omitempty"`
+	InstalledVersionCode uint32                 `protobuf:"varint,7,opt,name=installed_version_code,json=installedVersionCode,proto3" json:"installed_version_code,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *DiscoveredCartridge) Reset() {
+	*x = DiscoveredCartridge{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoveredCartridge) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoveredCartridge) ProtoMessage() {}
+
+func (x *DiscoveredCartridge) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoveredCartridge.ProtoReflect.Descriptor instead.
+func (*DiscoveredCartridge) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *DiscoveredCartridge) GetEntry() *CatalogEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
+func (x *DiscoveredCartridge) GetPublisherId() string {
+	if x != nil {
+		return x.PublisherId
+	}
+	return ""
+}
+
+func (x *DiscoveredCartridge) GetPublisherName() string {
+	if x != nil {
+		return x.PublisherName
+	}
+	return ""
+}
+
+func (x *DiscoveredCartridge) GetCatalogUrl() string {
+	if x != nil {
+		return x.CatalogUrl
+	}
+	return ""
+}
+
+func (x *DiscoveredCartridge) GetStatus() RemoteCartridgeStatus {
+	if x != nil {
+		return x.Status
+	}
+	return RemoteCartridgeStatus_REMOTE_CARTRIDGE_STATUS_UNSPECIFIED
+}
+
+func (x *DiscoveredCartridge) GetInstalledVersion() string {
+	if x != nil {
+		return x.InstalledVersion
+	}
+	return ""
+}
+
+func (x *DiscoveredCartridge) GetInstalledVersionCode() uint32 {
+	if x != nil {
+		return x.InstalledVersionCode
+	}
+	return 0
+}
+
+type CatalogError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PublisherId   string                 `protobuf:"bytes,1,opt,name=publisher_id,json=publisherId,proto3" json:"publisher_id,omitempty"`
+	CatalogUrl    string                 `protobuf:"bytes,2,opt,name=catalog_url,json=catalogUrl,proto3" json:"catalog_url,omitempty"`
+	Error         string                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogError) Reset() {
+	*x = CatalogError{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogError) ProtoMessage() {}
+
+func (x *CatalogError) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogError.ProtoReflect.Descriptor instead.
+func (*CatalogError) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *CatalogError) GetPublisherId() string {
+	if x != nil {
+		return x.PublisherId
+	}
+	return ""
+}
+
+func (x *CatalogError) GetCatalogUrl() string {
+	if x != nil {
+		return x.CatalogUrl
+	}
+	return ""
+}
+
+func (x *CatalogError) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type DiscoverCartridgesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional explicit catalog URL to query. When empty, queries all enabled
+	// TrustedPublisher catalog URLs (plus legacy update_policy.catalog_url).
+	CatalogUrl    string `protobuf:"bytes,1,opt,name=catalog_url,json=catalogUrl,proto3" json:"catalog_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverCartridgesRequest) Reset() {
+	*x = DiscoverCartridgesRequest{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverCartridgesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverCartridgesRequest) ProtoMessage() {}
+
+func (x *DiscoverCartridgesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverCartridgesRequest.ProtoReflect.Descriptor instead.
+func (*DiscoverCartridgesRequest) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DiscoverCartridgesRequest) GetCatalogUrl() string {
+	if x != nil {
+		return x.CatalogUrl
+	}
+	return ""
+}
+
+type DiscoverCartridgesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cartridges    []*DiscoveredCartridge `protobuf:"bytes,1,rep,name=cartridges,proto3" json:"cartridges,omitempty"`
+	Errors        []*CatalogError        `protobuf:"bytes,2,rep,name=errors,proto3" json:"errors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverCartridgesResponse) Reset() {
+	*x = DiscoverCartridgesResponse{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverCartridgesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverCartridgesResponse) ProtoMessage() {}
+
+func (x *DiscoverCartridgesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverCartridgesResponse.ProtoReflect.Descriptor instead.
+func (*DiscoverCartridgesResponse) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *DiscoverCartridgesResponse) GetCartridges() []*DiscoveredCartridge {
+	if x != nil {
+		return x.Cartridges
+	}
+	return nil
+}
+
+func (x *DiscoverCartridgesResponse) GetErrors() []*CatalogError {
+	if x != nil {
+		return x.Errors
+	}
+	return nil
+}
+
+type InstallRemoteCartridgeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CatalogUrl    string                 `protobuf:"bytes,1,opt,name=catalog_url,json=catalogUrl,proto3" json:"catalog_url,omitempty"`
+	CartridgeId   string                 `protobuf:"bytes,2,opt,name=cartridge_id,json=cartridgeId,proto3" json:"cartridge_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstallRemoteCartridgeRequest) Reset() {
+	*x = InstallRemoteCartridgeRequest{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallRemoteCartridgeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallRemoteCartridgeRequest) ProtoMessage() {}
+
+func (x *InstallRemoteCartridgeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallRemoteCartridgeRequest.ProtoReflect.Descriptor instead.
+func (*InstallRemoteCartridgeRequest) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *InstallRemoteCartridgeRequest) GetCatalogUrl() string {
+	if x != nil {
+		return x.CatalogUrl
+	}
+	return ""
+}
+
+func (x *InstallRemoteCartridgeRequest) GetCartridgeId() string {
+	if x != nil {
+		return x.CartridgeId
+	}
+	return ""
+}
+
+type InstallRemoteCartridgeResponse struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Cartridge             *InstalledCartridge    `protobuf:"bytes,1,opt,name=cartridge,proto3" json:"cartridge,omitempty"`
+	VerifiedPublisherName string                 `protobuf:"bytes,2,opt,name=verified_publisher_name,json=verifiedPublisherName,proto3" json:"verified_publisher_name,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *InstallRemoteCartridgeResponse) Reset() {
+	*x = InstallRemoteCartridgeResponse{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallRemoteCartridgeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallRemoteCartridgeResponse) ProtoMessage() {}
+
+func (x *InstallRemoteCartridgeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallRemoteCartridgeResponse.ProtoReflect.Descriptor instead.
+func (*InstallRemoteCartridgeResponse) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *InstallRemoteCartridgeResponse) GetCartridge() *InstalledCartridge {
+	if x != nil {
+		return x.Cartridge
+	}
+	return nil
+}
+
+func (x *InstallRemoteCartridgeResponse) GetVerifiedPublisherName() string {
+	if x != nil {
+		return x.VerifiedPublisherName
+	}
+	return ""
+}
+
 var File_gaymboiii_v1_parent_proto protoreflect.FileDescriptor
 
 const file_gaymboiii_v1_parent_proto_rawDesc = "" +
@@ -1384,7 +1790,42 @@ const file_gaymboiii_v1_parent_proto_rawDesc = "" +
 	"\fdelete_saves\x18\x02 \x01(\bR\vdeleteSaves\"Q\n" +
 	"\x1aUninstallCartridgeResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
-	"\rdeleted_saves\x18\x02 \x01(\bR\fdeletedSaves2\xa9\b\n" +
+	"\rdeleted_saves\x18\x02 \x01(\bR\fdeletedSaves\"\xd2\x02\n" +
+	"\x13DiscoveredCartridge\x120\n" +
+	"\x05entry\x18\x01 \x01(\v2\x1a.gaymboiii.v1.CatalogEntryR\x05entry\x12!\n" +
+	"\fpublisher_id\x18\x02 \x01(\tR\vpublisherId\x12%\n" +
+	"\x0epublisher_name\x18\x03 \x01(\tR\rpublisherName\x12\x1f\n" +
+	"\vcatalog_url\x18\x04 \x01(\tR\n" +
+	"catalogUrl\x12;\n" +
+	"\x06status\x18\x05 \x01(\x0e2#.gaymboiii.v1.RemoteCartridgeStatusR\x06status\x12+\n" +
+	"\x11installed_version\x18\x06 \x01(\tR\x10installedVersion\x124\n" +
+	"\x16installed_version_code\x18\a \x01(\rR\x14installedVersionCode\"h\n" +
+	"\fCatalogError\x12!\n" +
+	"\fpublisher_id\x18\x01 \x01(\tR\vpublisherId\x12\x1f\n" +
+	"\vcatalog_url\x18\x02 \x01(\tR\n" +
+	"catalogUrl\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"<\n" +
+	"\x19DiscoverCartridgesRequest\x12\x1f\n" +
+	"\vcatalog_url\x18\x01 \x01(\tR\n" +
+	"catalogUrl\"\x93\x01\n" +
+	"\x1aDiscoverCartridgesResponse\x12A\n" +
+	"\n" +
+	"cartridges\x18\x01 \x03(\v2!.gaymboiii.v1.DiscoveredCartridgeR\n" +
+	"cartridges\x122\n" +
+	"\x06errors\x18\x02 \x03(\v2\x1a.gaymboiii.v1.CatalogErrorR\x06errors\"c\n" +
+	"\x1dInstallRemoteCartridgeRequest\x12\x1f\n" +
+	"\vcatalog_url\x18\x01 \x01(\tR\n" +
+	"catalogUrl\x12!\n" +
+	"\fcartridge_id\x18\x02 \x01(\tR\vcartridgeId\"\x98\x01\n" +
+	"\x1eInstallRemoteCartridgeResponse\x12>\n" +
+	"\tcartridge\x18\x01 \x01(\v2 .gaymboiii.v1.InstalledCartridgeR\tcartridge\x126\n" +
+	"\x17verified_publisher_name\x18\x02 \x01(\tR\x15verifiedPublisherName*\xbc\x01\n" +
+	"\x15RemoteCartridgeStatus\x12'\n" +
+	"#REMOTE_CARTRIDGE_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
+	"!REMOTE_CARTRIDGE_STATUS_AVAILABLE\x10\x01\x12,\n" +
+	"(REMOTE_CARTRIDGE_STATUS_UPDATE_AVAILABLE\x10\x02\x12%\n" +
+	"!REMOTE_CARTRIDGE_STATUS_INSTALLED\x10\x032\x87\n" +
+	"\n" +
 	"\rParentService\x12L\n" +
 	"\tGetStatus\x12\x1e.gaymboiii.v1.GetStatusRequest\x1a\x1f.gaymboiii.v1.GetStatusResponse\x12R\n" +
 	"\vGetSettings\x12 .gaymboiii.v1.GetSettingsRequest\x1a!.gaymboiii.v1.GetSettingsResponse\x12[\n" +
@@ -1398,7 +1839,9 @@ const file_gaymboiii_v1_parent_proto_rawDesc = "" +
 	"Disconnect\x12\x1f.gaymboiii.v1.DisconnectRequest\x1a .gaymboiii.v1.DisconnectResponse\x12[\n" +
 	"\x0eListCartridges\x12#.gaymboiii.v1.ListCartridgesRequest\x1a$.gaymboiii.v1.ListCartridgesResponse\x12a\n" +
 	"\x10InstallCartridge\x12%.gaymboiii.v1.InstallCartridgeRequest\x1a&.gaymboiii.v1.InstallCartridgeResponse\x12g\n" +
-	"\x12UninstallCartridge\x12'.gaymboiii.v1.UninstallCartridgeRequest\x1a(.gaymboiii.v1.UninstallCartridgeResponseB@Z>github.com/aren55555/rg35xx-pro/internal/settingspb;settingspbb\x06proto3"
+	"\x12UninstallCartridge\x12'.gaymboiii.v1.UninstallCartridgeRequest\x1a(.gaymboiii.v1.UninstallCartridgeResponse\x12g\n" +
+	"\x12DiscoverCartridges\x12'.gaymboiii.v1.DiscoverCartridgesRequest\x1a(.gaymboiii.v1.DiscoverCartridgesResponse\x12s\n" +
+	"\x16InstallRemoteCartridge\x12+.gaymboiii.v1.InstallRemoteCartridgeRequest\x1a,.gaymboiii.v1.InstallRemoteCartridgeResponseB@Z>github.com/aren55555/rg35xx-pro/internal/settingspb;settingspbb\x06proto3"
 
 var (
 	file_gaymboiii_v1_parent_proto_rawDescOnce sync.Once
@@ -1412,76 +1855,94 @@ func file_gaymboiii_v1_parent_proto_rawDescGZIP() []byte {
 	return file_gaymboiii_v1_parent_proto_rawDescData
 }
 
-var file_gaymboiii_v1_parent_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_gaymboiii_v1_parent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_gaymboiii_v1_parent_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_gaymboiii_v1_parent_proto_goTypes = []any{
-	(*GetStatusRequest)(nil),             // 0: gaymboiii.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),            // 1: gaymboiii.v1.GetStatusResponse
-	(*GetSettingsRequest)(nil),           // 2: gaymboiii.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),          // 3: gaymboiii.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),        // 4: gaymboiii.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),       // 5: gaymboiii.v1.UpdateSettingsResponse
-	(*ImportSettingsBinaryRequest)(nil),  // 6: gaymboiii.v1.ImportSettingsBinaryRequest
-	(*ImportSettingsBinaryResponse)(nil), // 7: gaymboiii.v1.ImportSettingsBinaryResponse
-	(*SyncClockRequest)(nil),             // 8: gaymboiii.v1.SyncClockRequest
-	(*SyncClockResponse)(nil),            // 9: gaymboiii.v1.SyncClockResponse
-	(*PingRequest)(nil),                  // 10: gaymboiii.v1.PingRequest
-	(*PingResponse)(nil),                 // 11: gaymboiii.v1.PingResponse
-	(*SetThemeRequest)(nil),              // 12: gaymboiii.v1.SetThemeRequest
-	(*SetThemeResponse)(nil),             // 13: gaymboiii.v1.SetThemeResponse
-	(*AdjustSessionRequest)(nil),         // 14: gaymboiii.v1.AdjustSessionRequest
-	(*AdjustSessionResponse)(nil),        // 15: gaymboiii.v1.AdjustSessionResponse
-	(*DisconnectRequest)(nil),            // 16: gaymboiii.v1.DisconnectRequest
-	(*DisconnectResponse)(nil),           // 17: gaymboiii.v1.DisconnectResponse
-	(*InstalledCartridge)(nil),           // 18: gaymboiii.v1.InstalledCartridge
-	(*ListCartridgesRequest)(nil),        // 19: gaymboiii.v1.ListCartridgesRequest
-	(*ListCartridgesResponse)(nil),       // 20: gaymboiii.v1.ListCartridgesResponse
-	(*InstallCartridgeRequest)(nil),      // 21: gaymboiii.v1.InstallCartridgeRequest
-	(*InstallCartridgeResponse)(nil),     // 22: gaymboiii.v1.InstallCartridgeResponse
-	(*UninstallCartridgeRequest)(nil),    // 23: gaymboiii.v1.UninstallCartridgeRequest
-	(*UninstallCartridgeResponse)(nil),   // 24: gaymboiii.v1.UninstallCartridgeResponse
-	(*DeviceSettings)(nil),               // 25: gaymboiii.v1.DeviceSettings
-	(ColorTheme)(0),                      // 26: gaymboiii.v1.ColorTheme
-	(*CartridgeManifest)(nil),            // 27: gaymboiii.v1.CartridgeManifest
+	(RemoteCartridgeStatus)(0),             // 0: gaymboiii.v1.RemoteCartridgeStatus
+	(*GetStatusRequest)(nil),               // 1: gaymboiii.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),              // 2: gaymboiii.v1.GetStatusResponse
+	(*GetSettingsRequest)(nil),             // 3: gaymboiii.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),            // 4: gaymboiii.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),          // 5: gaymboiii.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),         // 6: gaymboiii.v1.UpdateSettingsResponse
+	(*ImportSettingsBinaryRequest)(nil),    // 7: gaymboiii.v1.ImportSettingsBinaryRequest
+	(*ImportSettingsBinaryResponse)(nil),   // 8: gaymboiii.v1.ImportSettingsBinaryResponse
+	(*SyncClockRequest)(nil),               // 9: gaymboiii.v1.SyncClockRequest
+	(*SyncClockResponse)(nil),              // 10: gaymboiii.v1.SyncClockResponse
+	(*PingRequest)(nil),                    // 11: gaymboiii.v1.PingRequest
+	(*PingResponse)(nil),                   // 12: gaymboiii.v1.PingResponse
+	(*SetThemeRequest)(nil),                // 13: gaymboiii.v1.SetThemeRequest
+	(*SetThemeResponse)(nil),               // 14: gaymboiii.v1.SetThemeResponse
+	(*AdjustSessionRequest)(nil),           // 15: gaymboiii.v1.AdjustSessionRequest
+	(*AdjustSessionResponse)(nil),          // 16: gaymboiii.v1.AdjustSessionResponse
+	(*DisconnectRequest)(nil),              // 17: gaymboiii.v1.DisconnectRequest
+	(*DisconnectResponse)(nil),             // 18: gaymboiii.v1.DisconnectResponse
+	(*InstalledCartridge)(nil),             // 19: gaymboiii.v1.InstalledCartridge
+	(*ListCartridgesRequest)(nil),          // 20: gaymboiii.v1.ListCartridgesRequest
+	(*ListCartridgesResponse)(nil),         // 21: gaymboiii.v1.ListCartridgesResponse
+	(*InstallCartridgeRequest)(nil),        // 22: gaymboiii.v1.InstallCartridgeRequest
+	(*InstallCartridgeResponse)(nil),       // 23: gaymboiii.v1.InstallCartridgeResponse
+	(*UninstallCartridgeRequest)(nil),      // 24: gaymboiii.v1.UninstallCartridgeRequest
+	(*UninstallCartridgeResponse)(nil),     // 25: gaymboiii.v1.UninstallCartridgeResponse
+	(*DiscoveredCartridge)(nil),            // 26: gaymboiii.v1.DiscoveredCartridge
+	(*CatalogError)(nil),                   // 27: gaymboiii.v1.CatalogError
+	(*DiscoverCartridgesRequest)(nil),      // 28: gaymboiii.v1.DiscoverCartridgesRequest
+	(*DiscoverCartridgesResponse)(nil),     // 29: gaymboiii.v1.DiscoverCartridgesResponse
+	(*InstallRemoteCartridgeRequest)(nil),  // 30: gaymboiii.v1.InstallRemoteCartridgeRequest
+	(*InstallRemoteCartridgeResponse)(nil), // 31: gaymboiii.v1.InstallRemoteCartridgeResponse
+	(*DeviceSettings)(nil),                 // 32: gaymboiii.v1.DeviceSettings
+	(ColorTheme)(0),                        // 33: gaymboiii.v1.ColorTheme
+	(*CartridgeManifest)(nil),              // 34: gaymboiii.v1.CartridgeManifest
+	(*CatalogEntry)(nil),                   // 35: gaymboiii.v1.CatalogEntry
 }
 var file_gaymboiii_v1_parent_proto_depIdxs = []int32{
-	25, // 0: gaymboiii.v1.GetSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
-	25, // 1: gaymboiii.v1.UpdateSettingsRequest.settings:type_name -> gaymboiii.v1.DeviceSettings
-	25, // 2: gaymboiii.v1.UpdateSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
-	25, // 3: gaymboiii.v1.ImportSettingsBinaryResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
-	26, // 4: gaymboiii.v1.SetThemeRequest.theme:type_name -> gaymboiii.v1.ColorTheme
-	26, // 5: gaymboiii.v1.SetThemeResponse.theme:type_name -> gaymboiii.v1.ColorTheme
-	27, // 6: gaymboiii.v1.InstalledCartridge.manifest:type_name -> gaymboiii.v1.CartridgeManifest
-	18, // 7: gaymboiii.v1.ListCartridgesResponse.cartridges:type_name -> gaymboiii.v1.InstalledCartridge
-	18, // 8: gaymboiii.v1.InstallCartridgeResponse.cartridge:type_name -> gaymboiii.v1.InstalledCartridge
-	0,  // 9: gaymboiii.v1.ParentService.GetStatus:input_type -> gaymboiii.v1.GetStatusRequest
-	2,  // 10: gaymboiii.v1.ParentService.GetSettings:input_type -> gaymboiii.v1.GetSettingsRequest
-	4,  // 11: gaymboiii.v1.ParentService.UpdateSettings:input_type -> gaymboiii.v1.UpdateSettingsRequest
-	6,  // 12: gaymboiii.v1.ParentService.ImportSettingsBinary:input_type -> gaymboiii.v1.ImportSettingsBinaryRequest
-	8,  // 13: gaymboiii.v1.ParentService.SyncClock:input_type -> gaymboiii.v1.SyncClockRequest
-	10, // 14: gaymboiii.v1.ParentService.Ping:input_type -> gaymboiii.v1.PingRequest
-	12, // 15: gaymboiii.v1.ParentService.SetTheme:input_type -> gaymboiii.v1.SetThemeRequest
-	14, // 16: gaymboiii.v1.ParentService.AdjustSession:input_type -> gaymboiii.v1.AdjustSessionRequest
-	16, // 17: gaymboiii.v1.ParentService.Disconnect:input_type -> gaymboiii.v1.DisconnectRequest
-	19, // 18: gaymboiii.v1.ParentService.ListCartridges:input_type -> gaymboiii.v1.ListCartridgesRequest
-	21, // 19: gaymboiii.v1.ParentService.InstallCartridge:input_type -> gaymboiii.v1.InstallCartridgeRequest
-	23, // 20: gaymboiii.v1.ParentService.UninstallCartridge:input_type -> gaymboiii.v1.UninstallCartridgeRequest
-	1,  // 21: gaymboiii.v1.ParentService.GetStatus:output_type -> gaymboiii.v1.GetStatusResponse
-	3,  // 22: gaymboiii.v1.ParentService.GetSettings:output_type -> gaymboiii.v1.GetSettingsResponse
-	5,  // 23: gaymboiii.v1.ParentService.UpdateSettings:output_type -> gaymboiii.v1.UpdateSettingsResponse
-	7,  // 24: gaymboiii.v1.ParentService.ImportSettingsBinary:output_type -> gaymboiii.v1.ImportSettingsBinaryResponse
-	9,  // 25: gaymboiii.v1.ParentService.SyncClock:output_type -> gaymboiii.v1.SyncClockResponse
-	11, // 26: gaymboiii.v1.ParentService.Ping:output_type -> gaymboiii.v1.PingResponse
-	13, // 27: gaymboiii.v1.ParentService.SetTheme:output_type -> gaymboiii.v1.SetThemeResponse
-	15, // 28: gaymboiii.v1.ParentService.AdjustSession:output_type -> gaymboiii.v1.AdjustSessionResponse
-	17, // 29: gaymboiii.v1.ParentService.Disconnect:output_type -> gaymboiii.v1.DisconnectResponse
-	20, // 30: gaymboiii.v1.ParentService.ListCartridges:output_type -> gaymboiii.v1.ListCartridgesResponse
-	22, // 31: gaymboiii.v1.ParentService.InstallCartridge:output_type -> gaymboiii.v1.InstallCartridgeResponse
-	24, // 32: gaymboiii.v1.ParentService.UninstallCartridge:output_type -> gaymboiii.v1.UninstallCartridgeResponse
-	21, // [21:33] is the sub-list for method output_type
-	9,  // [9:21] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	32, // 0: gaymboiii.v1.GetSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
+	32, // 1: gaymboiii.v1.UpdateSettingsRequest.settings:type_name -> gaymboiii.v1.DeviceSettings
+	32, // 2: gaymboiii.v1.UpdateSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
+	32, // 3: gaymboiii.v1.ImportSettingsBinaryResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
+	33, // 4: gaymboiii.v1.SetThemeRequest.theme:type_name -> gaymboiii.v1.ColorTheme
+	33, // 5: gaymboiii.v1.SetThemeResponse.theme:type_name -> gaymboiii.v1.ColorTheme
+	34, // 6: gaymboiii.v1.InstalledCartridge.manifest:type_name -> gaymboiii.v1.CartridgeManifest
+	19, // 7: gaymboiii.v1.ListCartridgesResponse.cartridges:type_name -> gaymboiii.v1.InstalledCartridge
+	19, // 8: gaymboiii.v1.InstallCartridgeResponse.cartridge:type_name -> gaymboiii.v1.InstalledCartridge
+	35, // 9: gaymboiii.v1.DiscoveredCartridge.entry:type_name -> gaymboiii.v1.CatalogEntry
+	0,  // 10: gaymboiii.v1.DiscoveredCartridge.status:type_name -> gaymboiii.v1.RemoteCartridgeStatus
+	26, // 11: gaymboiii.v1.DiscoverCartridgesResponse.cartridges:type_name -> gaymboiii.v1.DiscoveredCartridge
+	27, // 12: gaymboiii.v1.DiscoverCartridgesResponse.errors:type_name -> gaymboiii.v1.CatalogError
+	19, // 13: gaymboiii.v1.InstallRemoteCartridgeResponse.cartridge:type_name -> gaymboiii.v1.InstalledCartridge
+	1,  // 14: gaymboiii.v1.ParentService.GetStatus:input_type -> gaymboiii.v1.GetStatusRequest
+	3,  // 15: gaymboiii.v1.ParentService.GetSettings:input_type -> gaymboiii.v1.GetSettingsRequest
+	5,  // 16: gaymboiii.v1.ParentService.UpdateSettings:input_type -> gaymboiii.v1.UpdateSettingsRequest
+	7,  // 17: gaymboiii.v1.ParentService.ImportSettingsBinary:input_type -> gaymboiii.v1.ImportSettingsBinaryRequest
+	9,  // 18: gaymboiii.v1.ParentService.SyncClock:input_type -> gaymboiii.v1.SyncClockRequest
+	11, // 19: gaymboiii.v1.ParentService.Ping:input_type -> gaymboiii.v1.PingRequest
+	13, // 20: gaymboiii.v1.ParentService.SetTheme:input_type -> gaymboiii.v1.SetThemeRequest
+	15, // 21: gaymboiii.v1.ParentService.AdjustSession:input_type -> gaymboiii.v1.AdjustSessionRequest
+	17, // 22: gaymboiii.v1.ParentService.Disconnect:input_type -> gaymboiii.v1.DisconnectRequest
+	20, // 23: gaymboiii.v1.ParentService.ListCartridges:input_type -> gaymboiii.v1.ListCartridgesRequest
+	22, // 24: gaymboiii.v1.ParentService.InstallCartridge:input_type -> gaymboiii.v1.InstallCartridgeRequest
+	24, // 25: gaymboiii.v1.ParentService.UninstallCartridge:input_type -> gaymboiii.v1.UninstallCartridgeRequest
+	28, // 26: gaymboiii.v1.ParentService.DiscoverCartridges:input_type -> gaymboiii.v1.DiscoverCartridgesRequest
+	30, // 27: gaymboiii.v1.ParentService.InstallRemoteCartridge:input_type -> gaymboiii.v1.InstallRemoteCartridgeRequest
+	2,  // 28: gaymboiii.v1.ParentService.GetStatus:output_type -> gaymboiii.v1.GetStatusResponse
+	4,  // 29: gaymboiii.v1.ParentService.GetSettings:output_type -> gaymboiii.v1.GetSettingsResponse
+	6,  // 30: gaymboiii.v1.ParentService.UpdateSettings:output_type -> gaymboiii.v1.UpdateSettingsResponse
+	8,  // 31: gaymboiii.v1.ParentService.ImportSettingsBinary:output_type -> gaymboiii.v1.ImportSettingsBinaryResponse
+	10, // 32: gaymboiii.v1.ParentService.SyncClock:output_type -> gaymboiii.v1.SyncClockResponse
+	12, // 33: gaymboiii.v1.ParentService.Ping:output_type -> gaymboiii.v1.PingResponse
+	14, // 34: gaymboiii.v1.ParentService.SetTheme:output_type -> gaymboiii.v1.SetThemeResponse
+	16, // 35: gaymboiii.v1.ParentService.AdjustSession:output_type -> gaymboiii.v1.AdjustSessionResponse
+	18, // 36: gaymboiii.v1.ParentService.Disconnect:output_type -> gaymboiii.v1.DisconnectResponse
+	21, // 37: gaymboiii.v1.ParentService.ListCartridges:output_type -> gaymboiii.v1.ListCartridgesResponse
+	23, // 38: gaymboiii.v1.ParentService.InstallCartridge:output_type -> gaymboiii.v1.InstallCartridgeResponse
+	25, // 39: gaymboiii.v1.ParentService.UninstallCartridge:output_type -> gaymboiii.v1.UninstallCartridgeResponse
+	29, // 40: gaymboiii.v1.ParentService.DiscoverCartridges:output_type -> gaymboiii.v1.DiscoverCartridgesResponse
+	31, // 41: gaymboiii.v1.ParentService.InstallRemoteCartridge:output_type -> gaymboiii.v1.InstallRemoteCartridgeResponse
+	28, // [28:42] is the sub-list for method output_type
+	14, // [14:28] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_gaymboiii_v1_parent_proto_init() }
@@ -1496,13 +1957,14 @@ func file_gaymboiii_v1_parent_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gaymboiii_v1_parent_proto_rawDesc), len(file_gaymboiii_v1_parent_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   25,
+			NumEnums:      1,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_gaymboiii_v1_parent_proto_goTypes,
 		DependencyIndexes: file_gaymboiii_v1_parent_proto_depIdxs,
+		EnumInfos:         file_gaymboiii_v1_parent_proto_enumTypes,
 		MessageInfos:      file_gaymboiii_v1_parent_proto_msgTypes,
 	}.Build()
 	File_gaymboiii_v1_parent_proto = out.File

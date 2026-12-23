@@ -65,6 +65,12 @@ const (
 	// ParentServiceUninstallCartridgeProcedure is the fully-qualified name of the ParentService's
 	// UninstallCartridge RPC.
 	ParentServiceUninstallCartridgeProcedure = "/gaymboiii.v1.ParentService/UninstallCartridge"
+	// ParentServiceDiscoverCartridgesProcedure is the fully-qualified name of the ParentService's
+	// DiscoverCartridges RPC.
+	ParentServiceDiscoverCartridgesProcedure = "/gaymboiii.v1.ParentService/DiscoverCartridges"
+	// ParentServiceInstallRemoteCartridgeProcedure is the fully-qualified name of the ParentService's
+	// InstallRemoteCartridge RPC.
+	ParentServiceInstallRemoteCartridgeProcedure = "/gaymboiii.v1.ParentService/InstallRemoteCartridge"
 )
 
 // ParentServiceClient is a client for the gaymboiii.v1.ParentService service.
@@ -81,6 +87,8 @@ type ParentServiceClient interface {
 	ListCartridges(context.Context, *connect.Request[settingspb.ListCartridgesRequest]) (*connect.Response[settingspb.ListCartridgesResponse], error)
 	InstallCartridge(context.Context, *connect.Request[settingspb.InstallCartridgeRequest]) (*connect.Response[settingspb.InstallCartridgeResponse], error)
 	UninstallCartridge(context.Context, *connect.Request[settingspb.UninstallCartridgeRequest]) (*connect.Response[settingspb.UninstallCartridgeResponse], error)
+	DiscoverCartridges(context.Context, *connect.Request[settingspb.DiscoverCartridgesRequest]) (*connect.Response[settingspb.DiscoverCartridgesResponse], error)
+	InstallRemoteCartridge(context.Context, *connect.Request[settingspb.InstallRemoteCartridgeRequest]) (*connect.Response[settingspb.InstallRemoteCartridgeResponse], error)
 }
 
 // NewParentServiceClient constructs a client for the gaymboiii.v1.ParentService service. By
@@ -166,23 +174,37 @@ func NewParentServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(parentServiceMethods.ByName("UninstallCartridge")),
 			connect.WithClientOptions(opts...),
 		),
+		discoverCartridges: connect.NewClient[settingspb.DiscoverCartridgesRequest, settingspb.DiscoverCartridgesResponse](
+			httpClient,
+			baseURL+ParentServiceDiscoverCartridgesProcedure,
+			connect.WithSchema(parentServiceMethods.ByName("DiscoverCartridges")),
+			connect.WithClientOptions(opts...),
+		),
+		installRemoteCartridge: connect.NewClient[settingspb.InstallRemoteCartridgeRequest, settingspb.InstallRemoteCartridgeResponse](
+			httpClient,
+			baseURL+ParentServiceInstallRemoteCartridgeProcedure,
+			connect.WithSchema(parentServiceMethods.ByName("InstallRemoteCartridge")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // parentServiceClient implements ParentServiceClient.
 type parentServiceClient struct {
-	getStatus            *connect.Client[settingspb.GetStatusRequest, settingspb.GetStatusResponse]
-	getSettings          *connect.Client[settingspb.GetSettingsRequest, settingspb.GetSettingsResponse]
-	updateSettings       *connect.Client[settingspb.UpdateSettingsRequest, settingspb.UpdateSettingsResponse]
-	importSettingsBinary *connect.Client[settingspb.ImportSettingsBinaryRequest, settingspb.ImportSettingsBinaryResponse]
-	syncClock            *connect.Client[settingspb.SyncClockRequest, settingspb.SyncClockResponse]
-	ping                 *connect.Client[settingspb.PingRequest, settingspb.PingResponse]
-	setTheme             *connect.Client[settingspb.SetThemeRequest, settingspb.SetThemeResponse]
-	adjustSession        *connect.Client[settingspb.AdjustSessionRequest, settingspb.AdjustSessionResponse]
-	disconnect           *connect.Client[settingspb.DisconnectRequest, settingspb.DisconnectResponse]
-	listCartridges       *connect.Client[settingspb.ListCartridgesRequest, settingspb.ListCartridgesResponse]
-	installCartridge     *connect.Client[settingspb.InstallCartridgeRequest, settingspb.InstallCartridgeResponse]
-	uninstallCartridge   *connect.Client[settingspb.UninstallCartridgeRequest, settingspb.UninstallCartridgeResponse]
+	getStatus              *connect.Client[settingspb.GetStatusRequest, settingspb.GetStatusResponse]
+	getSettings            *connect.Client[settingspb.GetSettingsRequest, settingspb.GetSettingsResponse]
+	updateSettings         *connect.Client[settingspb.UpdateSettingsRequest, settingspb.UpdateSettingsResponse]
+	importSettingsBinary   *connect.Client[settingspb.ImportSettingsBinaryRequest, settingspb.ImportSettingsBinaryResponse]
+	syncClock              *connect.Client[settingspb.SyncClockRequest, settingspb.SyncClockResponse]
+	ping                   *connect.Client[settingspb.PingRequest, settingspb.PingResponse]
+	setTheme               *connect.Client[settingspb.SetThemeRequest, settingspb.SetThemeResponse]
+	adjustSession          *connect.Client[settingspb.AdjustSessionRequest, settingspb.AdjustSessionResponse]
+	disconnect             *connect.Client[settingspb.DisconnectRequest, settingspb.DisconnectResponse]
+	listCartridges         *connect.Client[settingspb.ListCartridgesRequest, settingspb.ListCartridgesResponse]
+	installCartridge       *connect.Client[settingspb.InstallCartridgeRequest, settingspb.InstallCartridgeResponse]
+	uninstallCartridge     *connect.Client[settingspb.UninstallCartridgeRequest, settingspb.UninstallCartridgeResponse]
+	discoverCartridges     *connect.Client[settingspb.DiscoverCartridgesRequest, settingspb.DiscoverCartridgesResponse]
+	installRemoteCartridge *connect.Client[settingspb.InstallRemoteCartridgeRequest, settingspb.InstallRemoteCartridgeResponse]
 }
 
 // GetStatus calls gaymboiii.v1.ParentService.GetStatus.
@@ -245,6 +267,16 @@ func (c *parentServiceClient) UninstallCartridge(ctx context.Context, req *conne
 	return c.uninstallCartridge.CallUnary(ctx, req)
 }
 
+// DiscoverCartridges calls gaymboiii.v1.ParentService.DiscoverCartridges.
+func (c *parentServiceClient) DiscoverCartridges(ctx context.Context, req *connect.Request[settingspb.DiscoverCartridgesRequest]) (*connect.Response[settingspb.DiscoverCartridgesResponse], error) {
+	return c.discoverCartridges.CallUnary(ctx, req)
+}
+
+// InstallRemoteCartridge calls gaymboiii.v1.ParentService.InstallRemoteCartridge.
+func (c *parentServiceClient) InstallRemoteCartridge(ctx context.Context, req *connect.Request[settingspb.InstallRemoteCartridgeRequest]) (*connect.Response[settingspb.InstallRemoteCartridgeResponse], error) {
+	return c.installRemoteCartridge.CallUnary(ctx, req)
+}
+
 // ParentServiceHandler is an implementation of the gaymboiii.v1.ParentService service.
 type ParentServiceHandler interface {
 	GetStatus(context.Context, *connect.Request[settingspb.GetStatusRequest]) (*connect.Response[settingspb.GetStatusResponse], error)
@@ -259,6 +291,8 @@ type ParentServiceHandler interface {
 	ListCartridges(context.Context, *connect.Request[settingspb.ListCartridgesRequest]) (*connect.Response[settingspb.ListCartridgesResponse], error)
 	InstallCartridge(context.Context, *connect.Request[settingspb.InstallCartridgeRequest]) (*connect.Response[settingspb.InstallCartridgeResponse], error)
 	UninstallCartridge(context.Context, *connect.Request[settingspb.UninstallCartridgeRequest]) (*connect.Response[settingspb.UninstallCartridgeResponse], error)
+	DiscoverCartridges(context.Context, *connect.Request[settingspb.DiscoverCartridgesRequest]) (*connect.Response[settingspb.DiscoverCartridgesResponse], error)
+	InstallRemoteCartridge(context.Context, *connect.Request[settingspb.InstallRemoteCartridgeRequest]) (*connect.Response[settingspb.InstallRemoteCartridgeResponse], error)
 }
 
 // NewParentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -340,6 +374,18 @@ func NewParentServiceHandler(svc ParentServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(parentServiceMethods.ByName("UninstallCartridge")),
 		connect.WithHandlerOptions(opts...),
 	)
+	parentServiceDiscoverCartridgesHandler := connect.NewUnaryHandler(
+		ParentServiceDiscoverCartridgesProcedure,
+		svc.DiscoverCartridges,
+		connect.WithSchema(parentServiceMethods.ByName("DiscoverCartridges")),
+		connect.WithHandlerOptions(opts...),
+	)
+	parentServiceInstallRemoteCartridgeHandler := connect.NewUnaryHandler(
+		ParentServiceInstallRemoteCartridgeProcedure,
+		svc.InstallRemoteCartridge,
+		connect.WithSchema(parentServiceMethods.ByName("InstallRemoteCartridge")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/gaymboiii.v1.ParentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ParentServiceGetStatusProcedure:
@@ -366,6 +412,10 @@ func NewParentServiceHandler(svc ParentServiceHandler, opts ...connect.HandlerOp
 			parentServiceInstallCartridgeHandler.ServeHTTP(w, r)
 		case ParentServiceUninstallCartridgeProcedure:
 			parentServiceUninstallCartridgeHandler.ServeHTTP(w, r)
+		case ParentServiceDiscoverCartridgesProcedure:
+			parentServiceDiscoverCartridgesHandler.ServeHTTP(w, r)
+		case ParentServiceInstallRemoteCartridgeProcedure:
+			parentServiceInstallRemoteCartridgeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -421,4 +471,12 @@ func (UnimplementedParentServiceHandler) InstallCartridge(context.Context, *conn
 
 func (UnimplementedParentServiceHandler) UninstallCartridge(context.Context, *connect.Request[settingspb.UninstallCartridgeRequest]) (*connect.Response[settingspb.UninstallCartridgeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gaymboiii.v1.ParentService.UninstallCartridge is not implemented"))
+}
+
+func (UnimplementedParentServiceHandler) DiscoverCartridges(context.Context, *connect.Request[settingspb.DiscoverCartridgesRequest]) (*connect.Response[settingspb.DiscoverCartridgesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gaymboiii.v1.ParentService.DiscoverCartridges is not implemented"))
+}
+
+func (UnimplementedParentServiceHandler) InstallRemoteCartridge(context.Context, *connect.Request[settingspb.InstallRemoteCartridgeRequest]) (*connect.Response[settingspb.InstallRemoteCartridgeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gaymboiii.v1.ParentService.InstallRemoteCartridge is not implemented"))
 }

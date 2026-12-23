@@ -366,6 +366,73 @@ func (p *parentRPC) UninstallCartridge(ctx context.Context, req *connect.Request
 	}), nil
 }
 
+func (p *parentRPC) DiscoverCartridges(ctx context.Context, req *connect.Request[settingspb.DiscoverCartridgesRequest]) (*connect.Response[settingspb.DiscoverCartridgesResponse], error) {
+	s := p.s
+	if s.hooks.Cartridges == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("cartridge store unavailable"))
+	}
+	s.noteClientContact(clientIPFromCtx(ctx), true, "CHECKING CATALOG...")
+
+	ds := s.hooks.Settings.Snapshot()
+	keyring := cartridge.KeyringFromSettings(ds)
+	var fallbackURL string
+	if ds.Network != nil && ds.Network.UpdatePolicy != nil {
+		fallbackURL = ds.Network.UpdatePolicy.CatalogUrl
+	}
+	found, errs := cartridge.Discover(ctx, nil, keyring, s.hooks.Cartridges, fallbackURL, req.Msg.GetCatalogUrl())
+	s.noteClientContact(clientIPFromCtx(ctx), true, fmt.Sprintf("FOUND %d REMOTE", len(found)))
+	return connect.NewResponse(&settingspb.DiscoverCartridgesResponse{
+		Cartridges: found,
+		Errors:     errs,
+	}), nil
+}
+
+func (p *parentRPC) InstallRemoteCartridge(ctx context.Context, req *connect.Request[settingspb.InstallRemoteCartridgeRequest]) (*connect.Response[settingspb.InstallRemoteCartridgeResponse], error) {
+	s := p.s
+	if s.hooks.Cartridges == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("cartridge store unavailable"))
+	}
+	catalogURL := strings.TrimSpace(req.Msg.GetCatalogUrl())
+	cartID := strings.TrimSpace(req.Msg.GetCartridgeId())
+	if catalogURL == "" || !cartridge.IsValidID(cartID) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("catalog_url and valid cartridge_id are required"))
+	}
+
+	s.noteClientContact(clientIPFromCtx(ctx), true, "FETCHING "+strings.ToUpper(cartID))
+	ds := s.hooks.Settings.Snapshot()
+	keyring := cartridge.KeyringFromSettings(ds)
+
+	inst, pub, err := cartridge.InstallFromCatalog(ctx, nil, catalogURL, cartID, keyring, s.hooks.Cartridges, cartridge.VerifyOptions{})
+	if err != nil {
+		code := connect.CodeInvalidArgument
+		msg := err.Error()
+		if strings.Contains(msg, "untrusted") || strings.Contains(msg, "disabled in device keyring") || strings.Contains(msg, "signature") {
+			code = connect.CodePermissionDenied
+		}
+		return nil, connect.NewError(code, err)
+	}
+
+	s.hooks.Settings.SyncTitles([]settings.TitleSummary{
+		{
+			ID:             inst.Manifest.Id,
+			Title:          inst.Manifest.Title,
+			PolicyDefaults: inst.Manifest.PolicyDefaults,
+		},
+	})
+	s.noteClientContact(clientIPFromCtx(ctx), true, "LOADED "+strings.ToUpper(inst.Manifest.Title))
+	if s.hooks.OnCartridgesChanged != nil {
+		s.hooks.OnCartridgesChanged()
+	}
+	if s.hooks.OnPing != nil {
+		s.hooks.OnPing()
+	}
+
+	return connect.NewResponse(&settingspb.InstallRemoteCartridgeResponse{
+		Cartridge:             s.installedToProto(inst, s.hooks.Settings.Snapshot()),
+		VerifiedPublisherName: pub.Name,
+	}), nil
+}
+
 func (s *Session) installedToProto(inst cartridge.Installed, ds *settingspb.DeviceSettings) *settingspb.InstalledCartridge {
 	return &settingspb.InstalledCartridge{
 		Manifest:   inst.Manifest,

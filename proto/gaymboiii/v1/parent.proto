@@ -24,6 +24,8 @@ service ParentService {
   rpc ListCartridges(ListCartridgesRequest) returns (ListCartridgesResponse);
   rpc InstallCartridge(InstallCartridgeRequest) returns (InstallCartridgeResponse);
   rpc UninstallCartridge(UninstallCartridgeRequest) returns (UninstallCartridgeResponse);
+  rpc DiscoverCartridges(DiscoverCartridgesRequest) returns (DiscoverCartridgesResponse);
+  rpc InstallRemoteCartridge(InstallRemoteCartridgeRequest) returns (InstallRemoteCartridgeResponse);
 }
 
 message GetStatusRequest {}
@@ -141,4 +143,48 @@ message UninstallCartridgeRequest {
 message UninstallCartridgeResponse {
   string id = 1;
   bool deleted_saves = 2;
+}
+
+enum RemoteCartridgeStatus {
+  REMOTE_CARTRIDGE_STATUS_UNSPECIFIED = 0;
+  REMOTE_CARTRIDGE_STATUS_AVAILABLE = 1;
+  REMOTE_CARTRIDGE_STATUS_UPDATE_AVAILABLE = 2;
+  REMOTE_CARTRIDGE_STATUS_INSTALLED = 3;
+}
+
+message DiscoveredCartridge {
+  CatalogEntry entry = 1;
+  string publisher_id = 2;
+  string publisher_name = 3;
+  string catalog_url = 4;
+  RemoteCartridgeStatus status = 5;
+  string installed_version = 6;
+  uint32 installed_version_code = 7;
+}
+
+message CatalogError {
+  string publisher_id = 1;
+  string catalog_url = 2;
+  string error = 3;
+}
+
+message DiscoverCartridgesRequest {
+  // Optional explicit catalog URL to query. When empty, queries all enabled
+  // TrustedPublisher catalog URLs (plus legacy update_policy.catalog_url).
+  string catalog_url = 1;
+}
+
+message DiscoverCartridgesResponse {
+  repeated DiscoveredCartridge cartridges = 1;
+  repeated CatalogError errors = 2;
+}
+
+message InstallRemoteCartridgeRequest {
+  string catalog_url = 1;
+  string cartridge_id = 2;
+}
+
+message InstallRemoteCartridgeResponse {
+  InstalledCartridge cartridge = 1;
+  string verified_publisher_name = 2;
 }

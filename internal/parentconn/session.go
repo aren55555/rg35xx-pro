@@ -65,6 +65,8 @@ type Hooks struct {
 type Snapshot struct {
 	State            State
 	IsLocalDev       bool
+	IsHomeWiFi       bool
+	HomeSSID         string
 	SSID             string
 	Password         string
 	WiFiPayload      string
@@ -96,6 +98,8 @@ type Session struct {
 	mu             sync.RWMutex
 	state          State
 	isLocalDev     bool
+	isHomeWiFi     bool
+	homeSSID       string
 	portalURL      string
 	clientIP       string
 	lastEvent      string
@@ -250,6 +254,8 @@ func (s *Session) Snapshot() Snapshot {
 	return Snapshot{
 		State:            s.state,
 		IsLocalDev:       s.isLocalDev,
+		IsHomeWiFi:       s.isHomeWiFi,
+		HomeSSID:         s.homeSSID,
 		SSID:             s.ssid,
 		Password:         s.password,
 		WiFiPayload:      fmt.Sprintf("WIFI:T:WPA;S:%s;P:%s;;", s.ssid, s.password),
@@ -323,12 +329,45 @@ func (s *Session) runLifecycle() {
 		return
 	}
 
-	ap, useHardwareAP, err := startPlatformAP(s.ssid, s.password, s.gatewayIP, func(clientIP string) {
-		s.noteClientContact(clientIP, false, "PHONE JOINED WIFI")
-	})
-	if err != nil {
-		s.setError(err.Error())
-		return
+	var (
+		ap            *platformAP
+		useHardwareAP bool
+		isHomeWiFi    bool
+		homeSSID      string
+		listenHTTP    string
+		portalHost    string
+		isLocalDev    bool
+		err           error
+	)
+
+	// When Parent OTA mode is enabled with saved home Wi-Fi credentials, join home Wi-Fi first
+	// so the parent can browse remote catalogs while staying connected on the LAN.
+	// Falls back automatically to the ephemeral SoftAP if home Wi-Fi is unreachable.
+	ds := s.hooks.Settings.Snapshot()
+	if ds.Network != nil &&
+		ds.Network.Mode == settingspb.NetworkMode_NETWORK_MODE_PARENT_OTA &&
+		ds.Network.HomeWifi != nil &&
+		ds.Network.HomeWifi.Ssid != "" {
+		s.mu.Lock()
+		s.lastEvent = "JOINING HOME WIFI..."
+		s.mu.Unlock()
+		if staAP, lanIP, staErr := startPlatformHomeWiFi(ds.Network.HomeWifi.Ssid, ds.Network.HomeWifi.Psk); staErr == nil && staAP != nil && lanIP != "" {
+			ap = staAP
+			isHomeWiFi = true
+			homeSSID = ds.Network.HomeWifi.Ssid
+			listenHTTP = lanIP + ":80"
+			portalHost = lanIP
+		}
+	}
+
+	if !isHomeWiFi {
+		ap, useHardwareAP, err = startPlatformAP(s.ssid, s.password, s.gatewayIP, func(clientIP string) {
+			s.noteClientContact(clientIP, false, "PHONE JOINED WIFI")
+		})
+		if err != nil {
+			s.setError(err.Error())
+			return
+		}
 	}
 	if s.isStopped() {
 		if ap != nil {
@@ -337,11 +376,9 @@ func (s *Session) runLifecycle() {
 		return
 	}
 
-	var listenHTTP string
-	var portalHost string
-	var isLocalDev bool
-
-	if useHardwareAP {
+	if isHomeWiFi {
+		// listenHTTP and portalHost already set to the DHCP LAN IP; no captive DNS needed.
+	} else if useHardwareAP {
 		listenHTTP = s.gatewayIP + ":80"
 		portalHost = s.gatewayIP
 
@@ -392,6 +429,8 @@ func (s *Session) runLifecycle() {
 	s.httpLn = ln
 	s.httpSrv = srv
 	s.isLocalDev = isLocalDev
+	s.isHomeWiFi = isHomeWiFi
+	s.homeSSID = homeSSID
 	s.portalURL = portalURL
 	s.state = StateWaitingPhone
 	s.lastEvent = ""

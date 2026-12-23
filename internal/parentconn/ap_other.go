@@ -9,6 +9,10 @@ func startPlatformAP(_, _, _ string, _ func(clientIP string)) (*platformAP, bool
 	return nil, false, nil
 }
 
+func startPlatformHomeWiFi(_, _ string) (*platformAP, string, error) {
+	return nil, "", nil
+}
+
 func (a *platformAP) Close() {}
 
 func applySystemClock(_ int64) error {

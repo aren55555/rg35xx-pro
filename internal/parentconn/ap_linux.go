@@ -5,6 +5,7 @@ package parentconn
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -165,6 +166,101 @@ opt lease 3600
 	return ap, true, nil
 }
 
+// startPlatformHomeWiFi joins a saved home Wi-Fi network in station mode so the parent
+// can access the Parent Portal on the LAN while the handheld reaches remote cartridge catalogs.
+func startPlatformHomeWiFi(ssid, psk string) (*platformAP, string, error) {
+	if !hasHardwareWiFi() {
+		return nil, "", nil
+	}
+	cleanupStaleAP()
+
+	if matches, err := filepath.Glob("/sys/bus/sdio/devices/*/power/control"); err == nil {
+		for _, p := range matches {
+			_ = os.WriteFile(p, []byte("on\n"), 0o644)
+		}
+	}
+	_ = runShellCmd(3*time.Second, "rfkill", "unblock", "wifi")
+	if err := runShellCmd(6*time.Second, "modprobe", "8821cs"); err != nil {
+		if insErr := runShellCmd(6*time.Second, "insmod", rtl8821Mod); insErr != nil {
+			return nil, "", fmt.Errorf("load 8821cs: %w", insErr)
+		}
+	}
+	if !waitForFile("/sys/class/net/"+apIface, 5*time.Second) {
+		cleanupStaleAP()
+		return nil, "", fmt.Errorf("wlan0 did not appear")
+	}
+	_ = runShellCmd(3*time.Second, "ip", "addr", "flush", "dev", apIface)
+	if err := runShellCmd(3*time.Second, "ip", "link", "set", apIface, "up"); err != nil {
+		cleanupStaleAP()
+		return nil, "", fmt.Errorf("ip link up: %w", err)
+	}
+
+	var wpaCfg string
+	if psk == "" {
+		wpaCfg = fmt.Sprintf("ctrl_interface=%s\nnetwork={\n    ssid=%q\n    key_mgmt=NONE\n}\n", apCtrlDir, ssid)
+	} else {
+		wpaCfg = fmt.Sprintf("ctrl_interface=%s\nnetwork={\n    ssid=%q\n    psk=%q\n}\n", apCtrlDir, ssid, psk)
+	}
+	if err := os.WriteFile(apWpaConf, []byte(wpaCfg), 0o600); err != nil {
+		cleanupStaleAP()
+		return nil, "", fmt.Errorf("write station wpa conf: %w", err)
+	}
+	if err := runShellCmd(5*time.Second, "wpa_supplicant", "-B", "-i", apIface, "-D", "nl80211", "-c", apWpaConf, "-f", apWpaLog); err != nil {
+		cleanupStaleAP()
+		return nil, "", fmt.Errorf("start wpa_supplicant station: %w", err)
+	}
+	if !waitForStationCompleted(10 * time.Second) {
+		cleanupStaleAP()
+		return nil, "", fmt.Errorf("did not associate to %q", ssid)
+	}
+
+	// Obtain IPv4 + gateway + DNS via BusyBox udhcpc.
+	if err := runShellCmd(12*time.Second, "udhcpc", "-i", apIface, "-n", "-q", "-t", "6", "-T", "2", "-s", "/usr/share/udhcpc/default.script"); err != nil {
+		cleanupStaleAP()
+		return nil, "", fmt.Errorf("dhcp lease failed on %q: %w", ssid, err)
+	}
+	lanIP := ifaceIPv4(apIface)
+	if lanIP == "" {
+		cleanupStaleAP()
+		return nil, "", fmt.Errorf("no IPv4 address assigned on %s", apIface)
+	}
+
+	return &platformAP{stopCh: make(chan struct{})}, lanIP, nil
+}
+
+func waitForStationCompleted(timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		out, err := exec.CommandContext(ctx, "wpa_cli", "-p", apCtrlDir, "-i", apIface, "status").Output()
+		cancel()
+		if err == nil && strings.Contains(string(out), "wpa_state=COMPLETED") {
+			return true
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return false
+}
+
+func ifaceIPv4(name string) string {
+	iface, err := net.InterfaceByName(name)
+	if err != nil {
+		return ""
+	}
+	addrs, err := iface.Addrs()
+	if err != nil {
+		return ""
+	}
+	for _, a := range addrs {
+		if ipNet, ok := a.(*net.IPNet); ok && ipNet.IP != nil {
+			if ip4 := ipNet.IP.To4(); ip4 != nil && !ip4.IsLoopback() {
+				return ip4.String()
+			}
+		}
+	}
+	return ""
+}
+
 func (a *platformAP) Close() {
 	if a == nil {
 		return
@@ -184,6 +280,7 @@ func cleanupStaleAP() {
 	_ = runShellCmd(2*time.Second, "wpa_cli", "-p", apCtrlDir, "-i", apIface, "terminate")
 	_ = runShellCmd(2*time.Second, "pkill", "-f", apWpaConf)
 	_ = runShellCmd(2*time.Second, "pkill", "-f", apDhcpConf)
+	_ = runShellCmd(2*time.Second, "pkill", "-f", "udhcpc.*"+apIface)
 	time.Sleep(250 * time.Millisecond)
 	_ = runShellCmd(2*time.Second, "ip", "addr", "flush", "dev", apIface)
 	_ = runShellCmd(2*time.Second, "ip", "link", "set", apIface, "down")
