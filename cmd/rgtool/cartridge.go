@@ -221,10 +221,11 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 	dir := fs.String("dir", ".build/cartridges", "directory containing signed .gbcart.tar.gz archives")
 	baseURL := fs.String("base-url", "", "base HTTPS download URL for .gbcart.tar.gz release assets")
 	coverBaseURL := fs.String("cover-base-url", "", "optional base HTTPS URL for covers/<id>.png")
+	siteURL := fs.String("site-url", "", "optional public page URL for RSS <channel><link>")
 	keyPath := fs.String("key", cartridge.DefaultSigningKeyPath(), "path to Ed25519 publisher private key")
 	publisherID := fs.String("publisher-id", cartridge.BuiltinPublisherID, "publisher ID")
 	publisherName := fs.String("publisher-name", cartridge.BuiltinPublisherName, "publisher display name")
-	outDir := fs.String("out-dir", ".build/catalog", "output directory for catalog.pb, catalog.sig, catalog.json, index.html")
+	outDir := fs.String("out-dir", ".build/catalog", "output directory for RSS 2.0 feed.xml, covers/, and index.html")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -246,6 +247,7 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 		ArchivePaths:  matches,
 		BaseURL:       *baseURL,
 		CoverBaseURL:  *coverBaseURL,
+		SiteURL:       *siteURL,
 		PublisherID:   *publisherID,
 		PublisherName: *publisherName,
 		PrivateKey:    priv,
@@ -254,7 +256,7 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(stdout, "Generated signed catalog (%d cartridges) in %s\n", len(cat.Entries), *outDir)
+	_, _ = fmt.Fprintf(stdout, "Generated signed RSS 2.0 game feed (%s, %d cartridges) in %s\n", cartridge.RSSFeedFilename, len(cat.Entries), *outDir)
 	return nil
 }
 
@@ -325,16 +327,19 @@ func runCartridgeServe(args []string, stdout, stderr io.Writer) error {
 		port = tcpAddr.Port
 	}
 	lanIP := detectServeLANIP()
-	_, _ = fmt.Fprintf(stdout, "Serving signed GAYMBOIII cartridge catalog (%d cartridges):\n", len(cat.Entries))
-	_, _ = fmt.Fprintf(stdout, "  Catalog URL: http://%s:%d/\n", lanIP, port)
-	_, _ = fmt.Fprintf(stdout, "  Publisher:   %s (%s)\n", cat.PublisherName, cat.PublisherPubkeyHex)
-	_, _ = fmt.Fprintln(stdout, "  Paste the Catalog URL into the Parent Portal -> Discover & Load Remote Cartridges.")
+	_, _ = fmt.Fprintf(stdout, "Serving signed GAYMBOIII RSS 2.0 game feed (%d cartridges):\n", len(cat.Entries))
+	_, _ = fmt.Fprintf(stdout, "  RSS Feed URL: http://%s:%d/%s\n", lanIP, port, cartridge.RSSFeedFilename)
+	_, _ = fmt.Fprintf(stdout, "  Publisher:    %s (%s)\n", cat.PublisherName, cat.PublisherPubkeyHex)
+	_, _ = fmt.Fprintln(stdout, "  Paste the RSS Feed URL into the Parent Portal -> Safety -> Advanced -> Custom Game RSS Feed URL.")
 
 	fsHandler := http.FileServer(http.Dir(stageDir))
 	srv := &http.Server{
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Access-Control-Allow-Origin", "*")
+			if strings.HasSuffix(r.URL.Path, ".xml") || strings.HasSuffix(r.URL.Path, ".rss") {
+				w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
+			}
 			fsHandler.ServeHTTP(w, r)
 		}),
 		ReadHeaderTimeout: 5 * time.Second,

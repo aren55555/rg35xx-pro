@@ -88,13 +88,14 @@ jobs:
               .build/cartridges/*.gbcart.tar.gz
           fi
 
-      - name: Generate signed static catalog for GitHub Pages
+      - name: Generate signed RSS 2.0 game feed for GitHub Pages
         env:
           TAG: ${{ steps.tag.outputs.value }}
         run: |
           mise exec -- go run ./cmd/rgtool cartridge catalog \
             --dir .build/cartridges \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
+            --site-url "https://resume.arenpatel.com/rg35xx-pro/" \
             --key "${RUNNER_TEMP}/publisher.ed25519" \
             --out-dir .build/catalog
           ls -la .build/catalog .build/catalog/covers

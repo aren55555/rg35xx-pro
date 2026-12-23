@@ -14,28 +14,26 @@ import (
 	"strings"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
 const (
-	// MaxCatalogBytes caps a downloaded catalog.pb payload (4 MiB).
+	// MaxCatalogBytes caps a downloaded RSS 2.0 feed payload (4 MiB).
 	MaxCatalogBytes int64 = 4 << 20
 )
 
-// VerifyCatalogKeyring checks catalogRaw + sigRaw against enabled publishers in keyring.
-func (k Keyring) VerifyCatalog(cat *settingspb.CartridgeCatalog, catalogRaw, sigRaw []byte) (*settingspb.TrustedPublisher, error) {
+// VerifyCatalog checks an RSS 2.0 CartridgeCatalog + Ed25519 signature against enabled publishers in keyring.
+func (k Keyring) VerifyCatalog(cat *settingspb.CartridgeCatalog, sigRaw []byte) (*settingspb.TrustedPublisher, error) {
 	if cat == nil {
 		return nil, errors.New("nil cartridge catalog")
 	}
 	if len(sigRaw) != ed25519.SignatureSize {
-		return nil, fmt.Errorf("invalid catalog signature size %d (expected %d)", len(sigRaw), ed25519.SignatureSize)
+		return nil, fmt.Errorf("invalid feed signature size %d (expected %d)", len(sigRaw), ed25519.SignatureSize)
 	}
 	wantHex := strings.ToLower(strings.TrimSpace(cat.PublisherPubkeyHex))
 	if wantHex != "" {
 		if _, err := ParsePublicKeyHex(wantHex); err != nil {
-			return nil, fmt.Errorf("catalog publisher_pubkey_hex invalid: %w", err)
+			return nil, fmt.Errorf("feed publisher_pubkey_hex invalid: %w", err)
 		}
 	}
 
@@ -55,7 +53,7 @@ func (k Keyring) VerifyCatalog(cat *settingspb.CartridgeCatalog, catalogRaw, sig
 		if err != nil {
 			continue
 		}
-		if VerifyCatalog(catalogRaw, sigRaw, pub) {
+		if VerifyRSSCatalog(cat, sigRaw, pub) {
 			if !p.Enabled {
 				matchedDisabled = true
 				continue
@@ -64,18 +62,19 @@ func (k Keyring) VerifyCatalog(cat *settingspb.CartridgeCatalog, catalogRaw, sig
 		}
 	}
 	if matchedDisabled {
-		return nil, fmt.Errorf("catalog publisher %q is disabled in device keyring", cat.PublisherId)
+		return nil, fmt.Errorf("feed publisher %q is disabled in device keyring", cat.PublisherId)
 	}
 	if wantHex != "" {
-		return nil, fmt.Errorf("untrusted or invalid catalog signature for publisher %q (%s...)", cat.PublisherId, wantHex[:min(12, len(wantHex))])
+		return nil, fmt.Errorf("untrusted or invalid RSS feed signature for publisher %q (%s...)", cat.PublisherId, wantHex[:min(12, len(wantHex))])
 	}
-	return nil, errors.New("catalog signature did not verify against any enabled trusted publisher")
+	return nil, errors.New("RSS feed signature did not verify against any enabled trusted publisher")
 }
 
-// FetchCatalog downloads catalog.pb and catalog.sig from catalogURL, verifies the Ed25519
-// signature against keyring, and resolves relative download_url and cover_url entries.
-func FetchCatalog(ctx context.Context, client *http.Client, catalogURL string, keyring Keyring) (*settingspb.CartridgeCatalog, *settingspb.TrustedPublisher, error) {
-	baseURL, pbURL, sigURL, err := resolveCatalogEndpoints(catalogURL)
+// FetchCatalog downloads a signed GAYMBOIII RSS 2.0 feed (feed.xml) from feedURL,
+// verifies its Ed25519 <gb:signature> against keyring, and resolves relative
+// enclosure and cover URLs against the feed's base URL.
+func FetchCatalog(ctx context.Context, client *http.Client, feedURL string, keyring Keyring) (*settingspb.CartridgeCatalog, *settingspb.TrustedPublisher, error) {
+	baseURL, resolvedFeedURL, err := resolveFeedEndpoint(feedURL)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -83,24 +82,18 @@ func FetchCatalog(ctx context.Context, client *http.Client, catalogURL string, k
 		client = &http.Client{Timeout: 15 * time.Second}
 	}
 
-	pbBytes, err := httpGetLimited(ctx, client, pbURL, MaxCatalogBytes)
+	xmlBytes, err := httpGetLimited(ctx, client, resolvedFeedURL, MaxCatalogBytes)
 	if err != nil {
-		return nil, nil, fmt.Errorf("fetch %s: %w", pbURL, err)
-	}
-	sigBytes, err := httpGetLimited(ctx, client, sigURL, 1024)
-	if err != nil {
-		return nil, nil, fmt.Errorf("fetch %s: %w", sigURL, err)
+		return nil, nil, fmt.Errorf("fetch %s: %w", resolvedFeedURL, err)
 	}
 
-	cat := &settingspb.CartridgeCatalog{}
-	if err := proto.Unmarshal(pbBytes, cat); err != nil {
-		return nil, nil, fmt.Errorf("unmarshal catalog.pb: %w", err)
-	}
-	if cat.FormatVersion != CurrentFormatVersion {
-		return nil, nil, fmt.Errorf("unsupported catalog format_version %d", cat.FormatVersion)
+	cat, sigBytes, err := ParseRSSCatalog(xmlBytes)
+	if err != nil {
+		return nil, nil, err
 	}
 
-	pub, err := keyring.VerifyCatalog(cat, pbBytes, sigBytes)
+	// Verify Ed25519 signature BEFORE resolving relative URLs so signed relative paths match.
+	pub, err := keyring.VerifyCatalog(cat, sigBytes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -261,33 +254,57 @@ func InstallFromCatalog(ctx context.Context, client *http.Client, catalogURL, ca
 	return store.InstallArchive(bytes.NewReader(arcBytes), keyring, opts)
 }
 
-func resolveCatalogEndpoints(raw string) (baseURL *url.URL, pbURL, sigURL string, err error) {
+func resolveFeedEndpoint(raw string) (baseURL *url.URL, feedURL string, err error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
-		return nil, "", "", errors.New("catalog URL is empty")
+		return nil, "", errors.New("RSS feed URL is empty")
 	}
 	u, err := url.Parse(s)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, "", "", fmt.Errorf("catalog URL must be http:// or https:// (got %q)", raw)
+		return nil, "", fmt.Errorf("RSS feed URL must be http:// or https:// (got %q)", raw)
 	}
-	p := u.Path
-	for _, suffix := range []string{"/catalog.pb", "/catalog.json", "/index.html"} {
-		if strings.HasSuffix(p, suffix) {
-			p = strings.TrimSuffix(p, suffix)
-			break
-		}
-	}
-	if !strings.HasSuffix(p, "/") {
-		p += "/"
-	}
-	base := *u
-	base.Path = p
-	base.RawQuery = ""
-	base.Fragment = ""
 
-	pbRef, _ := url.Parse("catalog.pb")
-	sigRef, _ := url.Parse("catalog.sig")
-	return &base, base.ResolveReference(pbRef).String(), base.ResolveReference(sigRef).String(), nil
+	p := u.Path
+	// If the caller supplied a site directory (e.g. https://host/rg35xx-pro/ or /index.html),
+	// automatically resolve to feed.xml inside that directory. If they supplied an explicit
+	// feed path (e.g. /feed.xml, /games.rss, /rss), fetch that URL directly!
+	switch {
+	case p == "" || strings.HasSuffix(p, "/"):
+		if p == "" {
+			p = "/"
+		}
+		base := *u
+		base.Path = p
+		base.RawQuery = ""
+		base.Fragment = ""
+		ref, _ := url.Parse(RSSFeedFilename)
+		return &base, base.ResolveReference(ref).String(), nil
+	case strings.HasSuffix(p, "/index.html"):
+		base := *u
+		base.Path = strings.TrimSuffix(p, "index.html")
+		base.RawQuery = ""
+		base.Fragment = ""
+		ref, _ := url.Parse(RSSFeedFilename)
+		return &base, base.ResolveReference(ref).String(), nil
+	default:
+		// Check if last path segment looks like a file (has a dot like feed.xml / games.rss)
+		// vs a bare directory path without trailing slash (like /rg35xx-pro).
+		slash := strings.LastIndex(p, "/")
+		lastSeg := p[slash+1:]
+		if !strings.Contains(lastSeg, ".") && !strings.EqualFold(lastSeg, "rss") && !strings.EqualFold(lastSeg, "feed") {
+			base := *u
+			base.Path = p + "/"
+			base.RawQuery = ""
+			base.Fragment = ""
+			ref, _ := url.Parse(RSSFeedFilename)
+			return &base, base.ResolveReference(ref).String(), nil
+		}
+		base := *u
+		base.Path = p[:slash+1]
+		base.RawQuery = ""
+		base.Fragment = ""
+		return &base, u.String(), nil
+	}
 }
 
 func resolveRelativeURL(base *url.URL, raw string) (string, error) {
@@ -303,6 +320,7 @@ func httpGetLimited(ctx context.Context, client *http.Client, targetURL string, 
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("Accept", "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.5")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

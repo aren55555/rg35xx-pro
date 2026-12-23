@@ -188,23 +188,60 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
 
 ---
 
-## 6. Signing, Static Catalogs & Third-Party Publishing
+## 6. Signing, RSS 2.0 Distribution & Third-Party Publishing
 
-### Publishing Your Own Catalog for Free on GitHub (Releases + Pages)
-You can host your own third-party GAYMBOIII game catalog with zero server cost:
+Remote game discovery on GAYMBOIII uses **standard RSS 2.0 (`feed.xml`)** — just like podcasts distribute audio files via `<enclosure>` — extended with a lightweight `gb:` XML namespace (`https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0`) and an Ed25519 `<gb:signature>`.
+
+### RSS 2.0 Feed Format (`feed.xml`)
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:gb="https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0">
+  <channel>
+    <title>My Studio</title>
+    <link>https://my-studio.github.io/my-games/</link>
+    <description>Signed GAYMBOIII cartridges published by My Studio.</description>
+    <lastBuildDate>Mon, 22 Dec 2026 19:00:00 +0000</lastBuildDate>
+    <gb:publisherId>my-studio</gb:publisherId>
+    <gb:pubkey>64-char-lowercase-hex-ed25519-pubkey</gb:pubkey>
+    <gb:signature>128-char-hex-ed25519-signature</gb:signature>
+    <item>
+      <title>My Game</title>
+      <guid isPermaLink="false">my-game@1.0.0</guid>
+      <description>Short summary shown in Parent Portal.</description>
+      <enclosure url="https://github.com/you/repo/releases/download/cartridges-latest/my-game-1.0.0.gbcart.tar.gz" length="48210" type="application/gzip"/>
+      <gb:id>my-game</gb:id>
+      <gb:version>1.0.0</gb:version>
+      <gb:versionCode>1</gb:versionCode>
+      <gb:esrb>E</gb:esrb>
+      <gb:category>arcade</gb:category>
+      <gb:runtime>elm-canvas-v1</gb:runtime>
+      <gb:sortWeight>50</gb:sortWeight>
+      <gb:cover url="covers/my-game.png"/>
+      <gb:sha256>sha256-hex-of-gbcart-tar-gz</gb:sha256>
+    </item>
+  </channel>
+</rss>
+```
+
+- **Self-contained & Signed:** `<gb:signature>` is a hex-encoded 64-byte Ed25519 signature over the domain-separated canonical payload (`gaymboiii-rss-v1\n` + publisher ID/pubkey + sorted item lines), so `feed.xml` works as a single file at any HTTPS URL and survives XML formatting changes while preventing feed tampering.
+- **Standard RSS Reader Compatible:** Parents and players can also subscribe to `feed.xml` in any normal RSS reader (NetNewsWire, Feedly, Reeder) to be notified when new games drop.
+
+### Publishing Your Own RSS Game Feed for Free on GitHub (Releases + Pages)
+You can host your own third-party GAYMBOIII RSS game feed with zero server cost:
 
 1. **Create a public GitHub repository** for your game(s) and generate your own Ed25519 publisher keypair:
    ```bash
    rgtool cartridge keygen --out ~/.config/gaymboiii/my-studio.ed25519
    ```
    - Save the **private key** outside git (or in a GitHub Actions secret like `GAYMBOIII_SIGNING_KEY_HEX` for automated publishing — see [`.github/workflows/publish-catalog.yml`](../.github/workflows/publish-catalog.yml)).
-   - Share the **64-char hex public key** with parents so they can add you to their handheld's **Trusted Publishers Keyring**.
-2. **Pack, sign, and generate the catalog:**
+   - Share your **RSS Feed URL** (`https://<you>.github.io/<repo>/feed.xml`) and **64-char hex public key** with parents so they can add you to their handheld's **Trusted Game Publishers**.
+2. **Pack, sign, and generate `feed.xml`:**
    ```bash
    rgtool cartridge pack --key ~/.config/gaymboiii/my-studio.ed25519 --publisher-id my-studio
    rgtool cartridge catalog \
      --dir .build/cartridges \
      --base-url https://github.com/<you>/<repo>/releases/download/cartridges-latest \
+     --site-url https://<you>.github.io/<repo>/ \
      --key ~/.config/gaymboiii/my-studio.ed25519 \
      --publisher-id my-studio \
      --publisher-name "My Studio" \
@@ -212,16 +249,16 @@ You can host your own third-party GAYMBOIII game catalog with zero server cost:
    ```
 3. **Host on GitHub:**
    - Upload `.build/cartridges/*.gbcart.tar.gz` to a GitHub Release (`cartridges-latest` or versioned tag).
-   - Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) and deploy `.build/catalog/` (`index.html`, `catalog.pb`, `catalog.sig`, `catalog.json`, `covers/*.png`).
+   - Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) and deploy `.build/catalog/` (`feed.xml`, `index.html`, `covers/*.png`).
 4. **Test locally on LAN before publishing:**
    ```bash
    rgtool cartridge serve --dir .build/cartridges --key ~/.config/gaymboiii/my-studio.ed25519
    ```
-   Paste the printed LAN Catalog URL into the Parent Portal → **Discover & Load Remote Cartridges**.
+   Paste the printed LAN `http://<lan-ip>:8090/feed.xml` URL into the Parent Portal → **Safety → Advanced & Backup → Custom Game RSS Feed URL**.
 
 ### Installing on Any GAYMBOIII Handheld (Parent-Controlled via Connect RPC)
-1. **Trust the publisher (once, for third-party keys):** Open **`M` → Parent Connect** on the handheld, open the Parent Portal on a phone, and add the publisher's 64-character hex Ed25519 public key + Catalog URL under **Trusted Publishers Keyring** (stored in `DeviceSettings.network.update_policy.publishers` via `gaymboiii.v1.ParentService/UpdateSettings`).
+1. **Trust the publisher (once, for third-party feeds):** Open **`M` → Parent Connect** on the handheld, open the Parent Portal on a phone, and add the publisher's 64-character hex Ed25519 public key + RSS Feed URL under **Safety → Advanced & Backup → Trusted Game Publishers**.
 2. **Load a cartridge (two ways):**
-   - **Remote Discovery (Home Wi-Fi Parent OTA mode):** Tap **Check Catalog** (`ParentService/DiscoverCartridges`), review the ESRB rating + summary, and tap **Load** (`ParentService/InstallRemoteCartridge`).
-   - **Offline SoftAP Upload (Phone-as-Courier):** Download `<id>-<version>.gbcart.tar.gz` to the phone from your GitHub Pages `index.html`, join `GAYMBOIII-*`, and tap **Install `.gbcart.tar.gz`** (`ParentService/InstallCartridge` over Connect binary protobuf).
+   - **Remote RSS Discovery (Home Wi-Fi Parent mode):** Go to **Games → Check for New Games** (`ParentService/DiscoverCartridges`), review the ESRB rating + summary, and tap **Add** (`ParentService/InstallRemoteCartridge`).
+   - **Offline SoftAP Upload (Phone-as-Courier):** Download `<id>-<version>.gbcart.tar.gz` to the phone from the publisher's web page or RSS enclosure, join `GAYMBOIII-*`, and tap **Games → Add Game File** (`ParentService/InstallCartridge`).
    - Either way, the handheld verifies the Ed25519 signature + SHA-256 digests and hot-loads the cartridge immediately onto the Library shelf without rebooting.

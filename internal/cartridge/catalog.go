@@ -11,17 +11,15 @@ import (
 	"strings"
 	"time"
 
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
-
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
-// CatalogOptions configures static GitHub Releases / GitHub Pages catalog generation.
+// CatalogOptions configures static RSS 2.0 cartridge feed generation.
 type CatalogOptions struct {
 	ArchivePaths  []string
 	BaseURL       string // Base HTTPS URL where .gbcart.tar.gz files are hosted (e.g. GitHub Release download URL)
 	CoverBaseURL  string // Optional base URL for covers/<id>.png (defaults to relative "covers/")
+	SiteURL       string // Optional public web page URL for RSS <channel><link>
 	PublisherID   string
 	PublisherName string
 	PrivateKey    ed25519.PrivateKey
@@ -30,8 +28,8 @@ type CatalogOptions struct {
 }
 
 // BuildCatalog verifies a set of signed .gbcart.tar.gz archives against PrivateKey, extracts
-// cover PNGs, and writes catalog.pb, catalog.json, catalog.sig, and a mobile-ready index.html
-// into opts.OutDir for hosting on GitHub Pages / GitHub Releases.
+// cover PNGs, and writes a signed RSS 2.0 feed (feed.xml) plus a mobile-ready index.html
+// into opts.OutDir for hosting on GitHub Pages / GitHub Releases or any static web server.
 func BuildCatalog(opts CatalogOptions) (*settingspb.CartridgeCatalog, error) {
 	if len(opts.ArchivePaths) == 0 {
 		return nil, errors.New("at least one .gbcart.tar.gz archive is required")
@@ -149,24 +147,11 @@ func BuildCatalog(opts CatalogOptions) (*settingspb.CartridgeCatalog, error) {
 		Entries:            entries,
 	}
 
-	pbBytes, err := proto.MarshalOptions{Deterministic: true}.Marshal(cat)
+	rssBytes, err := MarshalRSSCatalog(cat, opts.SiteURL, opts.PrivateKey)
 	if err != nil {
-		return nil, fmt.Errorf("marshal catalog.pb: %w", err)
-	}
-	sigBytes := SignCatalog(pbBytes, opts.PrivateKey)
-	jsonBytes, err := protojson.MarshalOptions{Multiline: true, Indent: "  ", EmitUnpopulated: true}.Marshal(cat)
-	if err != nil {
-		return nil, fmt.Errorf("marshal catalog.json: %w", err)
-	}
-	jsonBytes = append(jsonBytes, '\n')
-
-	if err := os.WriteFile(filepath.Join(opts.OutDir, "catalog.pb"), pbBytes, 0o644); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(opts.OutDir, "catalog.sig"), sigBytes, 0o644); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(filepath.Join(opts.OutDir, "catalog.json"), jsonBytes, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(opts.OutDir, RSSFeedFilename), rssBytes, 0o644); err != nil {
 		return nil, err
 	}
 	if err := os.WriteFile(filepath.Join(opts.OutDir, "index.html"), []byte(renderCatalogHTML(cat)), 0o644); err != nil {
@@ -182,7 +167,8 @@ func renderCatalogHTML(cat *settingspb.CartridgeCatalog) string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GAYMBOIII Cartridge Catalog</title>
+<title>GAYMBOIII Cartridge Feed</title>
+<link rel="alternate" type="application/rss+xml" title="GAYMBOIII Games RSS Feed" href="feed.xml">
 <style>
   :root { --bg:#0c061a; --card:#170d2e; --bdr:#4a2a8c; --acc:#a86eff; --txt:#f3ecff; --mut:#a694cc; --ok:#5ce088; }
   * { box-sizing:border-box; }
@@ -239,7 +225,7 @@ func renderCatalogHTML(cat *settingspb.CartridgeCatalog) string {
 	_, _ = fmt.Fprintf(&b, `  <div class="pub">
     <strong>Publisher:</strong> %s (<code>%s</code>)<br>
     <strong>Ed25519 Public Key:</strong> <code>%s</code><br>
-    <strong>Machine Index:</strong> <a href="catalog.json" style="color:#d0b2ff">catalog.json</a> &middot; <a href="catalog.pb" style="color:#d0b2ff">catalog.pb</a> &middot; <a href="catalog.sig" style="color:#d0b2ff">catalog.sig</a>
+    <strong>RSS 2.0 Feed:</strong> <a href="feed.xml" style="color:#d0b2ff">feed.xml</a> (subscribe in GAYMBOIII Parent Portal or any RSS reader)
   </div>
 </div>
 </body>

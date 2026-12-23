@@ -1,6 +1,7 @@
 package cartridge
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -140,9 +141,31 @@ func TestRemoteCatalogDiscoverAndInstall(t *testing.T) {
 		t.Fatalf("expected UPDATE_AVAILABLE for v2, got found=%+v errs=%v", found, errs)
 	}
 
-	// 6. Tampering with the hosted .gbcart.tar.gz breaks archive_sha256 before extraction!
+	// 6. Tampering with feed.xml (e.g. changing ESRB rating) breaks Ed25519 signature immediately!
+	feedPath := filepath.Join(hostDir, RSSFeedFilename)
+	origFeed, err := os.ReadFile(feedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tamperedFeed := []byte(string(origFeed))
+	if replaced := bytes.Replace(tamperedFeed, []byte("<gb:esrb>E</gb:esrb>"), []byte("<gb:esrb>M</gb:esrb>"), 1); bytes.Equal(replaced, origFeed) {
+		t.Fatal("expected <gb:esrb>E</gb:esrb> in generated feed.xml")
+	} else {
+		_ = os.WriteFile(feedPath, replaced, 0o644)
+	}
+	if _, _, err := FetchCatalog(ctx, srv.Client(), srv.URL+"/feed.xml", kr); err == nil {
+		t.Fatal("expected signature verification failure on tampered RSS feed.xml")
+	}
+	_ = os.WriteFile(feedPath, origFeed, 0o644)
+
+	// Explicit /feed.xml URL works directly!
+	if gotCat, _, err := FetchCatalog(ctx, srv.Client(), srv.URL+"/feed.xml", kr); err != nil || len(gotCat.Entries) != 1 {
+		t.Fatalf("FetchCatalog(/feed.xml) failed: err=%v cat=%+v", err, gotCat)
+	}
+
+	// 7. Tampering with the hosted .gbcart.tar.gz breaks archive_sha256 before extraction!
 	_ = os.WriteFile(arcV2, []byte("corrupted-bytes"), 0o644)
-	if _, _, err := InstallFromCatalog(ctx, srv.Client(), srv.URL, "star-runner", kr, store, VerifyOptions{}); err == nil {
+	if _, _, err := InstallFromCatalog(ctx, srv.Client(), srv.URL+"/feed.xml", "star-runner", kr, store, VerifyOptions{}); err == nil {
 		t.Fatal("expected archive_sha256 mismatch error on tampered remote download")
 	}
 }

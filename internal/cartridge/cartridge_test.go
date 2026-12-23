@@ -174,7 +174,7 @@ func TestPackInstallUpgradeUninstallAndCatalog(t *testing.T) {
 		t.Fatalf("upgrade clobbered save file: err=%v data=%q", err, string(rawSave))
 	}
 
-	// Verify catalog generation and signature.
+	// Verify RSS 2.0 feed generation and Ed25519 signature.
 	catOut := filepath.Join(t.TempDir(), "catalog")
 	cat, err := BuildCatalog(CatalogOptions{
 		ArchivePaths:  []string{arcV2},
@@ -190,16 +190,16 @@ func TestPackInstallUpgradeUninstallAndCatalog(t *testing.T) {
 	if len(cat.Entries) != 1 || !strings.HasSuffix(cat.Entries[0].DownloadUrl, "astro-math-1.1.0.gbcart.tar.gz") {
 		t.Fatalf("unexpected catalog entries: %+v", cat.Entries)
 	}
-	catPB, err := os.ReadFile(filepath.Join(catOut, "catalog.pb"))
+	feedXML, err := os.ReadFile(filepath.Join(catOut, RSSFeedFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
-	catSig, err := os.ReadFile(filepath.Join(catOut, "catalog.sig"))
+	parsedCat, feedSig, err := ParseRSSCatalog(feedXML)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("ParseRSSCatalog: %v", err)
 	}
-	if !VerifyCatalog(catPB, catSig, pub) {
-		t.Fatal("catalog.sig failed verification")
+	if !VerifyRSSCatalog(parsedCat, feedSig, pub) {
+		t.Fatal("feed.xml gb:signature failed verification")
 	}
 
 	// Uninstall preserving saves by default.

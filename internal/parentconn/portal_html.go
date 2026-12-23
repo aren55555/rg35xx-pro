@@ -1112,8 +1112,8 @@ const portalHTMLTemplate = `<!doctype html>
         <div class="adv-body">
           <div class="adv-section">
             <div class="field">
-              <label for="inCatalogUrl">Custom Game Catalog URL</label>
-              <input type="text" id="inCatalogUrl" placeholder="Default official catalog" oninput="scheduleSave(650,'Catalog URL updated')" onchange="scheduleSave(0,'Catalog URL updated')">
+              <label for="inCatalogUrl">Custom Game RSS Feed URL</label>
+              <input type="text" id="inCatalogUrl" placeholder="https://.../feed.xml (blank = official feed)" oninput="scheduleSave(650,'Game feed URL updated')" onchange="scheduleSave(0,'Game feed URL updated')">
             </div>
           </div>
 
@@ -1121,14 +1121,14 @@ const portalHTMLTemplate = `<!doctype html>
             <div class="field"><label>Trusted Game Publishers</label></div>
             <div id="pubList" class="sub">Loading publishers...</div>
             <details style="margin-top:8px">
-              <summary class="sub" style="cursor:pointer">+ Add trusted publisher key</summary>
+              <summary class="sub" style="cursor:pointer">+ Add trusted publisher &amp; RSS feed</summary>
               <div style="margin-top:8px">
                 <div class="grid2 field">
                   <div><label>Publisher ID</label><input type="text" id="newPubId" placeholder="friend-studio"></div>
                   <div><label>Name</label><input type="text" id="newPubName" placeholder="Friend Studio"></div>
                 </div>
                 <div class="field"><label>Ed25519 Public Key (64 hex chars)</label><input type="text" id="newPubKey" placeholder="64 lowercase hex chars"></div>
-                <div class="field"><label>Catalog URL (optional)</label><input type="text" id="newPubCat" placeholder="https://..."></div>
+                <div class="field"><label>RSS 2.0 Feed URL (optional)</label><input type="text" id="newPubCat" placeholder="https://.../feed.xml"></div>
                 <button class="btn sm" onclick="addPublisher()">Add Publisher</button>
               </div>
             </details>
