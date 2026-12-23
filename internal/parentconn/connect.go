@@ -68,7 +68,7 @@ func (s *Session) connectAuthInterceptor() connect.UnaryInterceptorFunc {
 				proc != settingspbconnect.ParentServiceUnlockParentProcedure {
 				unlockTok := strings.TrimSpace(req.Header().Get("X-Parent-Unlock"))
 				if !s.isUnlockedToken(unlockTok) {
-					return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("parent passcode required"))
+					return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("setup passcode required"))
 				}
 			}
 			return next(ctx, req)
@@ -120,7 +120,7 @@ func (p *parentRPC) UnlockParent(ctx context.Context, req *connect.Request[setti
 
 	s.resetPasscodeFailures()
 	tok := s.issueUnlockToken()
-	s.noteClientContact(clientIPFromCtx(ctx), true, "PARENT UNLOCKED!")
+	s.noteClientContact(clientIPFromCtx(ctx), true, "SETUP UNLOCKED!")
 	if s.hooks.OnPing != nil {
 		s.hooks.OnPing()
 	}

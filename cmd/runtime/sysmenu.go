@@ -694,7 +694,7 @@ func (m *sysMenu) Draw(c *fb.Canvas) {
 		case menuBrightness:
 			rows = append(rows, menuRow{menuBrightness, "BRIGHTNESS", true, m.brightnessPct, fmt.Sprintf("%d%%", m.brightnessPct)})
 		case menuParentConnect:
-			rows = append(rows, menuRow{menuParentConnect, "PARENT CONNECT", false, 0, ""})
+			rows = append(rows, menuRow{menuParentConnect, "CONSOLE SETUP", false, 0, ""})
 		case menuSleep:
 			rows = append(rows, menuRow{menuSleep, "SLEEP", false, 0, ""})
 		case menuPowerOff:

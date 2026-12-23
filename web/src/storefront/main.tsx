@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal } from "solid-js";
 import { Errored, For, Loading, Show, render } from "@solidjs/web";
 import { TbOutlineCopy, TbOutlineDownload, TbOutlineRss } from "solid-icons/tb";
 import "../ui/console.css";
+import "./storefront.css";
 import { applyThemeToDocument } from "../ui/theme";
 import { ConsoleShell } from "../ui/ConsoleShell";
 import { OSPanel } from "../ui/OSPanel";
@@ -119,7 +120,7 @@ function StorefrontApp() {
           <OSPanel title={feed().title} badge="VERIFIED">
             <p class="gb-help">
               Every game below is signed for GAYMBOIII. Download a game to your phone, or open{" "}
-              <strong>Parent Connect</strong> on your console to add games directly.
+              <strong>Console Setup</strong> on your console to add games directly.
             </p>
             <div class="gb-row">
               <button

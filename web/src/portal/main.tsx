@@ -67,7 +67,7 @@ const WIFI_MODES: readonly RadioOption<NetMode>[] = [
   {
     value: "NETWORK_MODE_PARENT_OTA",
     title: "Home Wi-Fi for New Games",
-    description: "Connects to your Wi-Fi only while you're in Parent Mode to download games.",
+    description: "Connects to your Wi-Fi only while Console Setup is open to download games.",
   },
 ];
 
@@ -189,7 +189,7 @@ function PortalApp() {
   let lastKnownRev = 0;
 
   const client = new ParentRPCClient(token, () => {
-    enterLocked("Please enter your parent passcode.");
+    enterLocked("Please enter your setup passcode.");
   });
   setDlUrl(client.downloadSettingsUrl());
 
@@ -464,7 +464,7 @@ function PortalApp() {
       setSetupConf("");
       setSetupMsg("");
       enterUnlocked();
-      notify("Parent passcode set! Welcome to GAYMBOIII.");
+      notify("Setup passcode saved! Welcome to GAYMBOIII.");
     } catch (e) {
       setSetupMsg(e instanceof Error ? e.message : String(e));
     }
@@ -498,7 +498,7 @@ function PortalApp() {
       setConfPass("");
       setDlUrl(client.downloadSettingsUrl());
       await Promise.all([loadSettings(), loadCartridges()]);
-      notify("Parent passcode saved!");
+      notify("Setup passcode saved!");
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), true);
     }
@@ -509,7 +509,7 @@ function PortalApp() {
       notify("Enter your current passcode first.", true);
       return;
     }
-    if (!window.confirm("Remove the Parent Passcode lock?")) return;
+    if (!window.confirm("Remove the Setup Passcode lock?")) return;
     try {
       const res = await client.call<{ passcodeConfigured?: boolean }>("SetParentPasscode", {
         currentPasscode: curPass(),
@@ -522,7 +522,7 @@ function PortalApp() {
       setConfPass("");
       setDlUrl(client.downloadSettingsUrl());
       await Promise.all([loadSettings(), loadCartridges()]);
-      notify("Parent passcode removed");
+      notify("Setup passcode removed");
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), true);
     }
@@ -754,7 +754,7 @@ function PortalApp() {
 
   return (
     <ConsoleShell
-      badge="PARENT"
+      badge="SETUP"
       fixedViewport
       scrollRef={(el) => {
         scrollEl = el;
@@ -783,15 +783,15 @@ function PortalApp() {
         </Match>
 
         <Match when={view() === "locked"}>
-          <OSPanel title="Parent Passcode" badge="LOCKED">
+          <OSPanel title="Setup Passcode" badge="LOCKED">
             <p class="gb-help">
-              Enter your parent passcode to manage games, play time, and console settings.
+              Enter your setup passcode to manage games, play time, and console settings.
             </p>
             <form onSubmit={handleUnlock} autocomplete="on">
               <input
                 type="text"
                 name="username"
-                value="gaymboiii-parent"
+                value="gaymboiii-setup"
                 autocomplete="username"
                 style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", opacity: 0 }}
                 tabindex={-1}
@@ -826,16 +826,16 @@ function PortalApp() {
         </Match>
 
         <Match when={view() === "setup"}>
-          <OSPanel title="Create Parent Passcode" badge="FIRST SETUP">
+          <OSPanel title="Create Setup Passcode" badge="FIRST SETUP">
             <p class="gb-help">
-              Welcome! Create a parent passcode so kids can't change play limits, Wi-Fi settings, or
-              games on this GAYMBOIII. Your phone can save it for 1-tap Face ID or Touch ID next time.
+              Welcome! Create a setup passcode to protect play limits, Wi-Fi settings, and games on
+              this GAYMBOIII. Your phone can save it for 1-tap Face ID or Touch ID next time.
             </p>
             <form onSubmit={handleFirstSetup} autocomplete="on">
               <input
                 type="text"
                 name="username"
-                value="gaymboiii-parent"
+                value="gaymboiii-setup"
                 autocomplete="username"
                 style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", opacity: 0 }}
                 tabindex={-1}
@@ -885,7 +885,7 @@ function PortalApp() {
                   class="gb-btn sm ghost"
                   onClick={() => {
                     enterUnlocked();
-                    notify("You can set a parent passcode anytime on the Safety tab.");
+                    notify("You can set a setup passcode anytime on the Safety tab.");
                   }}
                 >
                   Skip for now
@@ -1314,18 +1314,18 @@ function PortalApp() {
 
             <Match when={tab() === "safety"}>
               <OSPanel
-                title="Parent Passcode"
+                title="Setup Passcode"
                 badge={passConfigured() ? "PROTECTED" : "NOT SET"}
               >
                 <p class="gb-help">
-                  Lock Parent Mode with a passcode so kids can't change limits or add games. Your
-                  phone can save it for Face ID / Touch ID.
+                  Lock Console Setup with a passcode to protect play limits, Wi-Fi settings, and
+                  games. Your phone can save it for Face ID / Touch ID.
                 </p>
                 <form onSubmit={handleSavePasscode} autocomplete="on">
                   <input
                     type="text"
                     name="username"
-                    value="gaymboiii-parent"
+                    value="gaymboiii-setup"
                     autocomplete="username"
                     style={{
                       position: "absolute",
@@ -1382,7 +1382,7 @@ function PortalApp() {
                   </div>
                   <div class="gb-row">
                     <button type="submit" class="gb-btn primary">
-                      {passConfigured() ? "Change Passcode" : "Set Parent Passcode"}
+                      {passConfigured() ? "Change Passcode" : "Set Setup Passcode"}
                     </button>
                     <Show when={passConfigured()}>
                       <button
@@ -1459,7 +1459,7 @@ function PortalApp() {
 
               <OSPanel title="Finish Session">
                 <p class="gb-help">
-                  When you're finished, close Parent Mode to turn Wi-Fi completely off and return
+                  When you're finished, close Console Setup to turn Wi-Fi completely off and return
                   GAYMBOIII to offline play.
                 </p>
                 <div class="gb-row">

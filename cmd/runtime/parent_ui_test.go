@@ -88,4 +88,10 @@ func TestParentConnectModalRenderAndLifecycle(t *testing.T) {
 	if !menu.Open() {
 		t.Fatal("expected closing Parent Connect with B to return to System Menu")
 	}
+
+	// Verify Step 2 styled QR card draws a green bezel highlight outside the quiet zone.
+	drawQRCardStyled(c, 28, 45, 144, mat, artwork.ThemeByID(artwork.ThemePurple), true, false)
+	if got := c.At(27, 44); got != fb.RGB(92, 240, 148) {
+		t.Fatalf("expected green Step 2 bezel at (27,44), got %+v", got)
+	}
 }

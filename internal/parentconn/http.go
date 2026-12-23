@@ -1,6 +1,7 @@
 package parentconn
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -58,7 +59,7 @@ func (s *Session) handleAPIV1SettingsDownload(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if !s.authorizeUnlock(r) {
-		http.Error(w, "parent passcode required", http.StatusUnauthorized)
+		http.Error(w, "setup passcode required", http.StatusUnauthorized)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -108,7 +109,7 @@ func (s *Session) handleCartridgeCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.authorizeUnlock(r) {
-		http.Error(w, "parent passcode required", http.StatusUnauthorized)
+		http.Error(w, "setup passcode required", http.StatusUnauthorized)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -185,8 +186,8 @@ func (s *Session) handleRootOrPortal(w http.ResponseWriter, r *http.Request) {
 	portalPath := "/p/" + s.token
 
 	if r.URL.Path == portalPath {
-		s.noteClientContact(ip, true, "PORTAL OPENED")
-		s.servePortalHTML(w)
+		s.noteClientContact(ip, true, "SETUP OPENED")
+		s.servePortalHTML(w, r)
 		return
 	}
 
@@ -200,7 +201,7 @@ func (s *Session) handleRootOrPortal(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusFound)
 	escaped := html.EscapeString(target)
-	_, _ = fmt.Fprintf(w, `<!doctype html><html><head><meta http-equiv="refresh" content="0;url=%s"><title>GAYMBOIII Parent</title></head><body><a href="%s">Open GAYMBOIII Parent</a></body></html>`, escaped, escaped)
+	_, _ = fmt.Fprintf(w, `<!doctype html><html><head><meta http-equiv="refresh" content="0;url=%s"><title>GAYMBOIII Console Setup</title></head><body><a href="%s">Open GAYMBOIII Setup</a></body></html>`, escaped, escaped)
 }
 
 func (s *Session) authorizeToken(r *http.Request) bool {
@@ -222,14 +223,22 @@ func (s *Session) authorizeUnlock(r *http.Request) bool {
 	return s.isUnlockedToken(u)
 }
 
-func (s *Session) servePortalHTML(w http.ResponseWriter) {
+func (s *Session) servePortalHTML(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Add("Vary", "Accept-Encoding")
 	initTheme := "COLOR_THEME_PURPLE"
 	if ds := s.hooks.Settings.Snapshot(); ds != nil && ds.Display != nil && ds.Display.Theme != settingspb.ColorTheme_COLOR_THEME_UNSPECIFIED {
 		initTheme = ds.Display.Theme.String()
 	}
 	page := strings.ReplaceAll(portalHTMLTemplate, "__TOKEN__", s.token)
 	page = strings.ReplaceAll(page, "__INITIAL_THEME__", initTheme)
+	if r != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Set("Content-Encoding", "gzip")
+		gz := gzip.NewWriter(w)
+		_, _ = gz.Write([]byte(page))
+		_ = gz.Close()
+		return
+	}
 	_, _ = w.Write([]byte(page))
 }

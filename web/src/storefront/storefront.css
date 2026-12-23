@@ -1,0 +1,84 @@
+/* Storefront-only styles (kept out of the embedded Console Setup portal bundle) */
+
+/* 2-column Storefront Cartridge Shelf Grid */
+.gb-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 420px) {
+  .gb-shelf-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gb-phys-title {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.25;
+  margin-bottom: 5px;
+}
+
+.gb-phys-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.gb-phys-summary {
+  font-size: 0.74rem;
+  color: var(--text-sec);
+  text-align: center;
+  line-height: 1.35;
+  margin-bottom: 9px;
+  min-height: 2.6em;
+}
+
+.gb-phys-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+/* Filter chips for storefront */
+.gb-filter-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.gb-chip {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 2px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--text-sec);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.gb-chip.active {
+  background: var(--row-sel);
+  border-color: var(--row-sel-border);
+  color: var(--text);
+}
+
+/* Footer hint bar (mirrors library bottom bar) */
+.gb-footer-bar {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--card-ridge);
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--muted);
+}

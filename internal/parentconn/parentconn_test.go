@@ -1,9 +1,11 @@
 package parentconn
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -643,5 +645,36 @@ func TestParentPasscodeLockUnlockAndBackoff(t *testing.T) {
 	// Now even un-tokened client B can call Ping again.
 	if _, err := clientB.Ping(ctx, connect.NewRequest(&settingspb.PingRequest{})); err != nil {
 		t.Fatalf("Ping after passcode disabled failed: %v", err)
+	}
+}
+
+func TestPortalHTMLGzip(t *testing.T) {
+	store := settings.NewStoreForDataDir(t.TempDir())
+	s := NewSession(Hooks{Settings: store})
+	defer s.Stop()
+
+	req := httptest.NewRequest(http.MethodGet, "/p/"+s.Token(), http.NoBody)
+	req.Header.Set("Accept-Encoding", "gzip, deflate")
+	rec := httptest.NewRecorder()
+	s.newHTTPHandler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Encoding"); got != "gzip" {
+		t.Fatalf("Content-Encoding = %q, want gzip", got)
+	}
+	gz, err := gzip.NewReader(rec.Body)
+	if err != nil {
+		t.Fatalf("gzip.NewReader: %v", err)
+	}
+	defer func() { _ = gz.Close() }()
+	body, err := io.ReadAll(gz)
+	if err != nil {
+		t.Fatalf("read gzipped body: %v", err)
+	}
+	htmlStr := string(body)
+	if !strings.Contains(htmlStr, "GAYMBOIII Console Setup") || !strings.Contains(htmlStr, s.Token()) {
+		t.Fatalf("unexpected decoded portal HTML (len=%d)", len(body))
 	}
 }
