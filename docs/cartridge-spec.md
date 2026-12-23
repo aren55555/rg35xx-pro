@@ -190,12 +190,12 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
 
 ## 6. Signing, RSS 2.0 Distribution & Third-Party Publishing
 
-Remote game discovery on GAYMBOIII uses **standard RSS 2.0 (`feed.xml`)** — just like podcasts distribute audio files via `<enclosure>` — extended with a lightweight `gb:` XML namespace (`https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0`) and an Ed25519 `<gb:signature>`.
+Remote game discovery on GAYMBOIII uses **standard RSS 2.0 (`feed.xml`)** — just like podcasts distribute audio files via `<enclosure>` — extended with a lightweight `gb:` XML namespace (`https://games.arenpatel.com/ns/cartridge/1.0`) and an Ed25519 `<gb:signature>`.
 
 ### RSS 2.0 Feed Format (`feed.xml`)
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:gb="https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0">
+<rss version="2.0" xmlns:gb="https://games.arenpatel.com/ns/cartridge/1.0">
   <channel>
     <title>My Studio</title>
     <link>https://my-studio.github.io/my-games/</link>

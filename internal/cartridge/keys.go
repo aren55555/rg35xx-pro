@@ -42,7 +42,7 @@ const (
 var BuiltinPublisherPubKeyHex = "e258156b9282a4022e8500239fb7135a0a2b4942b17ad0f44cd3b78e49aa2ae0"
 
 // BuiltinCatalogURL is the default static GitHub Pages RSS 2.0 feed URL for the official publisher.
-var BuiltinCatalogURL = "https://resume.arenpatel.com/rg35xx-pro/feed.xml"
+var BuiltinCatalogURL = "https://games.arenpatel.com/feed.xml"
 
 // DefaultSigningKeyPath returns the default per-user private signing key path outside git.
 func DefaultSigningKeyPath() string {

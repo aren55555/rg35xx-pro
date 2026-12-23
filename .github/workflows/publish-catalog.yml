@@ -95,7 +95,7 @@ jobs:
           mise exec -- go run ./cmd/rgtool cartridge catalog \
             --dir .build/cartridges \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
-            --site-url "https://resume.arenpatel.com/rg35xx-pro/" \
+            --site-url "https://games.arenpatel.com/" \
             --key "${RUNNER_TEMP}/publisher.ed25519" \
             --out-dir .build/catalog
           ls -la .build/catalog .build/catalog/covers

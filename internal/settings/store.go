@@ -494,7 +494,8 @@ func (s *Store) EnsurePublishers(builtins []*settingspb.TrustedPublisher) {
 				p.Ed25519PubkeyHex = strings.ToLower(strings.TrimSpace(b.Ed25519PubkeyHex))
 				changed = true
 			}
-			if strings.TrimSpace(p.CatalogUrl) == "" && strings.TrimSpace(b.CatalogUrl) != "" {
+			curURL := strings.TrimSpace(p.CatalogUrl)
+			if (curURL == "" || strings.Contains(curURL, "resume.arenpatel.com/rg35xx-pro")) && strings.TrimSpace(b.CatalogUrl) != "" {
 				p.CatalogUrl = strings.TrimSpace(b.CatalogUrl)
 				changed = true
 			}

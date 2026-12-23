@@ -16,7 +16,7 @@ import (
 
 const (
 	// RSSNamespace is the canonical XML namespace for GAYMBOIII cartridge RSS 2.0 feeds.
-	RSSNamespace = "https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0"
+	RSSNamespace = "https://games.arenpatel.com/ns/cartridge/1.0"
 	// RSSFeedFilename is the default filename for a hosted GAYMBOIII RSS 2.0 game feed.
 	RSSFeedFilename = "feed.xml"
 	// RSSSignatureDomainPrefix domain-separates RSS 2.0 cartridge feed signatures.
@@ -231,9 +231,9 @@ type rssInChannel struct {
 	Link          string      `xml:"link"`
 	Description   string      `xml:"description"`
 	LastBuildDate string      `xml:"lastBuildDate"`
-	PublisherID   string      `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 publisherId"`
-	PubKeyHex     string      `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 pubkey"`
-	SignatureHex  string      `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 signature"`
+	PublisherID   string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 publisherId"`
+	PubKeyHex     string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 pubkey"`
+	SignatureHex  string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 signature"`
 	Items         []rssInItem `xml:"item"`
 }
 
@@ -251,16 +251,16 @@ type rssInItem struct {
 	Title              string         `xml:"title"`
 	Description        string         `xml:"description"`
 	Enclosure          rssInEnclosure `xml:"enclosure"`
-	ID                 string         `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 id"`
-	Version            string         `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 version"`
-	VersionCode        uint32         `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 versionCode"`
-	ESRB               string         `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 esrb"`
-	ContentDescriptors []string       `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 contentDescriptor"`
-	Category           string         `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 category"`
-	Runtime            string         `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 runtime"`
-	SortWeight         int32          `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 sortWeight"`
-	Cover              *rssInCover    `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 cover"`
-	SHA256             string         `xml:"https://resume.arenpatel.com/rg35xx-pro/ns/cartridge/1.0 sha256"`
+	ID                 string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 id"`
+	Version            string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 version"`
+	VersionCode        uint32         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 versionCode"`
+	ESRB               string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 esrb"`
+	ContentDescriptors []string       `xml:"https://games.arenpatel.com/ns/cartridge/1.0 contentDescriptor"`
+	Category           string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 category"`
+	Runtime            string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 runtime"`
+	SortWeight         int32          `xml:"https://games.arenpatel.com/ns/cartridge/1.0 sortWeight"`
+	Cover              *rssInCover    `xml:"https://games.arenpatel.com/ns/cartridge/1.0 cover"`
+	SHA256             string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 sha256"`
 }
 
 // ParseRSSCatalog decodes a signed GAYMBOIII RSS 2.0 XML feed into a CartridgeCatalog
