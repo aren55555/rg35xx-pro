@@ -1,0 +1,120 @@
+name: Publish Cartridge Catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag for .gbcart.tar.gz assets"
+        required: false
+        default: "cartridges-latest"
+  push:
+    branches:
+      - main
+    paths:
+      - "config/games.toml"
+      - "config/overrides/**"
+      - "games/**"
+      - ".github/workflows/publish-catalog.yml"
+    tags:
+      - "cartridges-*"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-catalog"
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Go, Node, and Elm via mise
+        uses: jdx/mise-action@v2
+        with:
+          install_args: "go node npm:@lydell/elm"
+
+      - name: Write Ed25519 signing key from secret
+        env:
+          SIGNING_KEY_HEX: ${{ secrets.GAYMBOIII_SIGNING_KEY_HEX }}
+        run: |
+          if [ -z "$SIGNING_KEY_HEX" ]; then
+            echo "::error::GAYMBOIII_SIGNING_KEY_HEX repository secret is not set"
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$SIGNING_KEY_HEX" > "${RUNNER_TEMP}/publisher.ed25519"
+
+      - name: Build all enabled games
+        run: mise exec -- go run ./cmd/rgtool games build
+
+      - name: Pack and Ed25519-sign cartridges
+        run: mise exec -- go run ./cmd/rgtool cartridge pack --key "${RUNNER_TEMP}/publisher.ed25519"
+
+      - name: Verify every cartridge against embedded official public key
+        run: |
+          for f in .build/cartridges/*.gbcart.tar.gz; do
+            mise exec -- go run ./cmd/rgtool cartridge verify "$f"
+          done
+
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="cartridges-latest"
+          fi
+          echo "value=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish .gbcart.tar.gz assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.value }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber .build/cartridges/*.gbcart.tar.gz
+          else
+            gh release create "$TAG" \
+              --title "GAYMBOIII Cartridges (${TAG})" \
+              --notes "Signed .gbcart.tar.gz cartridges for GAYMBOIII (RG35XX Pro). Verified via Ed25519." \
+              .build/cartridges/*.gbcart.tar.gz
+          fi
+
+      - name: Generate signed static catalog for GitHub Pages
+        env:
+          TAG: ${{ steps.tag.outputs.value }}
+        run: |
+          mise exec -- go run ./cmd/rgtool cartridge catalog \
+            --dir .build/cartridges \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
+            --key "${RUNNER_TEMP}/publisher.ed25519" \
+            --out-dir .build/catalog
+          ls -la .build/catalog .build/catalog/covers
+
+      - name: Clean temporary signing key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/publisher.ed25519"
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .build/catalog
+
+  deploy-pages:
+    needs: build-and-publish
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy catalog to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -492,6 +492,10 @@ func (s *Store) EnsurePublishers(builtins []*settingspb.TrustedPublisher) {
 				p.Ed25519PubkeyHex = strings.ToLower(strings.TrimSpace(b.Ed25519PubkeyHex))
 				changed = true
 			}
+			if strings.TrimSpace(p.CatalogUrl) == "" && strings.TrimSpace(b.CatalogUrl) != "" {
+				p.CatalogUrl = strings.TrimSpace(b.CatalogUrl)
+				changed = true
+			}
 			continue
 		}
 		cp, _ := proto.Clone(b).(*settingspb.TrustedPublisher)

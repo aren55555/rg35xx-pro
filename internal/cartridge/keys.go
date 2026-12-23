@@ -42,7 +42,7 @@ const (
 var BuiltinPublisherPubKeyHex = "e258156b9282a4022e8500239fb7135a0a2b4942b17ad0f44cd3b78e49aa2ae0"
 
 // BuiltinCatalogURL is the default static GitHub Pages catalog URL for the official publisher.
-var BuiltinCatalogURL = ""
+var BuiltinCatalogURL = "https://aren55555.github.io/rg35xx-pro/"
 
 // DefaultSigningKeyPath returns the default per-user private signing key path outside git.
 func DefaultSigningKeyPath() string {
