@@ -257,7 +257,7 @@ func (f *Flasher) downloadFile(ctx context.Context, rawURL, dest, expectedSHA st
 		return fmt.Errorf("download %s: unexpected HTTP status %s", rawURL, resp.Status)
 	}
 
-	tmp, err := os.CreateTemp(filepath.Dir(dest), ".rgtool-img-*.tmp")
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".gaymboiii-tool-img-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temp download file: %w", err)
 	}

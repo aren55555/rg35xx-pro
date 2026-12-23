@@ -3,7 +3,7 @@
 Key design decisions locked in during project planning (2026-12-11) ahead of the **Christmas 2026 V1** target.
 
 ## 1. Execution Order: Hardware Recon Before Native Runtime
-- **Decision:** After building Phase 0's safe SD tooling (`rgtool`), immediately flash **muOS** onto **Kingston Card #1** and boot the **Black** dev RG35XX Pro (Phase 1) before building the native Mount Diablo runtime (Phase 2).
+- **Decision:** After building Phase 0's safe SD tooling (`gaymboiii-tool`), immediately flash **muOS** onto **Kingston Card #1** and boot the **Black** dev RG35XX Pro (Phase 1) before building the native Mount Diablo runtime (Phase 2).
 - **Why:** Both RG35XX Pro units and both spare Kingston 64GB cards are already in hand. Inspecting the real device under muOS first gives us exact facts (`libSDL2.so` path/version, glibc version, SDL env vars from `mux_launch.sh`, gamepad button/axis mappings, Wi-Fi & Bluetooth kernel modules, and `MUOS/init/` behavior) in `docs/device-facts.md`—avoiding guesswork and rework when building and cross-compiling the runtime.
 
 ## 2. Base OS: Official muOS (`RG35XXPRO`) + Thin Overlay
@@ -25,7 +25,7 @@ Key design decisions locked in during project planning (2026-12-11) ahead of the
 - **Preference:** If `goja` leaves comfortable 60fps headroom, use **zero-CGo Go** (`goja` + `purego` dynamic `dlopen` of `libSDL2`) so `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build` works natively on macOS with zero C cross-toolchain friction. If `goja` is too tight for Cortex-A53, switch to **CGo (`QuickJS` + SDL2)** via a reproducible Linux ARM64 cross-toolchain (Colima containerd/Zig).
 
 ## 5. Stock OEM Card Protection & Read-Only Snapshot
-- **Decision:** Never write to either stock OEM TF1 card. Retain a read-only metadata snapshot in [`docs/oem-card-snapshot/`](./oem-card-snapshot/README.md) (including real `diskutil -plist` fixtures) and enforce a **stock-OEM-card refusal rule** in `internal/disk` so `rgtool` automatically refuses disks exhibiting Anbernic's `Volumn` / 7-partition OEM layout.
+- **Decision:** Never write to either stock OEM TF1 card. Retain a read-only metadata snapshot in [`docs/oem-card-snapshot/`](./oem-card-snapshot/README.md) (including real `diskutil -plist` fixtures) and enforce a **stock-OEM-card refusal rule** in `internal/disk` so `gaymboiii-tool` automatically refuses disks exhibiting Anbernic's `Volumn` / 7-partition OEM layout.
 - **Why:** Catching an accidentally inserted OEM card in code guarantees zero risk of losing a factory fallback card. Full raw `.img.zst` backups (~28–33 GiB) remain local outside Git.
 
 ## 6. Custom OS Strategy: Full Level 3 in Go on muOS (Path 1) + Staged Validation

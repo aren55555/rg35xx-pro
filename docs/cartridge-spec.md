@@ -17,7 +17,7 @@ cp -r templates/cartridge-elm games/my-game
 # 2. Edit games/my-game/cartridge.toml (set unique id, title, summary, category)
 #    and replace games/my-game/cover.png with your 96x72 PNG artwork.
 
-# 3. Register it in config/games.toml (or build/pack standalone with rgtool):
+# 3. Register it in config/games.toml (or build/pack standalone with gaymboiii-tool):
 #    [[games]]
 #    id = "my-game"
 #    title = "My Game"
@@ -32,8 +32,8 @@ just cartridge-keygen
 # 5. Compile, pack, sign, verify, and test locally!
 just build-games --offline
 just pack-cartridges --id=my-game
-mise exec -- go run ./cmd/rgtool cartridge inspect .build/cartridges/my-game-0.1.0.gbcart.tar.gz
-mise exec -- go run ./cmd/rgtool cartridge verify .build/cartridges/my-game-0.1.0.gbcart.tar.gz
+mise exec -- go run ./cmd/gaymboiii-tool cartridge inspect .build/cartridges/my-game-0.1.0.gbcart.tar.gz
+mise exec -- go run ./cmd/gaymboiii-tool cartridge verify .build/cartridges/my-game-0.1.0.gbcart.tar.gz
 ```
 
 ---
@@ -88,7 +88,7 @@ assets = ["assets/*.json", "assets/levels/*.dat"]
 ```
 
 ### ESRB Age Ratings (Required)
-Every cartridge **must** set `esrb_rating` in `cartridge.toml` (enforced by both `rgtool cartridge pack` and `rg-runtime` installation verification):
+Every cartridge **must** set `esrb_rating` in `cartridge.toml` (enforced by both `gaymboiii-tool cartridge pack` and `rg-runtime` installation verification):
 
 | Value | Meaning | Typical Examples |
 | --- | --- | --- |
@@ -231,14 +231,14 @@ You can host your own third-party GAYMBOIII RSS game feed with zero server cost:
 
 1. **Create a public GitHub repository** for your game(s) and generate your own Ed25519 publisher keypair:
    ```bash
-   rgtool cartridge keygen --out ~/.config/gaymboiii/my-studio.ed25519
+   gaymboiii-tool cartridge keygen --out ~/.config/gaymboiii/my-studio.ed25519
    ```
    - Save the **private key** outside git (or in a GitHub Actions secret like `GAYMBOIII_SIGNING_KEY_HEX` for automated publishing — see [`.github/workflows/publish-catalog.yml`](../.github/workflows/publish-catalog.yml)).
    - Share your **RSS Feed URL** (`https://<you>.github.io/<repo>/feed.xml`) and **64-char hex public key** with parents so they can add you to their handheld's **Trusted Game Publishers**.
 2. **Pack, sign, and generate `feed.xml`:**
    ```bash
-   rgtool cartridge pack --key ~/.config/gaymboiii/my-studio.ed25519 --publisher-id my-studio
-   rgtool cartridge catalog \
+   gaymboiii-tool cartridge pack --key ~/.config/gaymboiii/my-studio.ed25519 --publisher-id my-studio
+   gaymboiii-tool cartridge catalog \
      --dir .build/cartridges \
      --base-url https://github.com/<you>/<repo>/releases/download/cartridges-latest \
      --site-url https://<you>.github.io/<repo>/ \
@@ -252,7 +252,7 @@ You can host your own third-party GAYMBOIII RSS game feed with zero server cost:
    - Enable **GitHub Pages** (`Settings → Pages → Source: GitHub Actions`) and deploy `.build/catalog/` (`feed.xml`, `index.html`, `covers/*.png`).
 4. **Test locally on LAN before publishing:**
    ```bash
-   rgtool cartridge serve --dir .build/cartridges --key ~/.config/gaymboiii/my-studio.ed25519
+   gaymboiii-tool cartridge serve --dir .build/cartridges --key ~/.config/gaymboiii/my-studio.ed25519
    ```
    Paste the printed LAN `http://<lan-ip>:8090/feed.xml` URL into the Parent Portal → **Safety → Advanced & Backup → Custom Game RSS Feed URL**.
 

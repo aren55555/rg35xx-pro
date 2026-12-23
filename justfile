@@ -38,7 +38,7 @@ proto:
 # Lint all Go packages and validate config/ TOML files
 check:
     {{mise}} golangci-lint run {{lint_sdl_tags}} ./...
-    {{mise}} go run ./cmd/rgtool config validate
+    {{mise}} go run ./cmd/gaymboiii-tool config validate
 
 # Run all Go unit tests with the race detector
 test:
@@ -46,31 +46,31 @@ test:
 
 # Detect eligible removable microSD targets (100% read-only)
 sd-detect *ARGS:
-    {{mise}} go run ./cmd/rgtool sd detect --all {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool sd detect --all {{ARGS}}
 
 # Safe SD card flasher (defaults to --dry-run; requires --confirm=diskN to write)
 flash *ARGS:
-    {{mise}} go run ./cmd/rgtool sd flash {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool sd flash {{ARGS}}
 
 # Fetch and compile all enabled games from config/games.toml into .build/games/
 build-games *ARGS:
-    {{mise}} go run ./cmd/rgtool games build {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool games build {{ARGS}}
 
 # Pack and Ed25519-sign all built games into .build/cartridges/<id>-<ver>.gbcart.tar.gz
 pack-cartridges *ARGS:
-    {{mise}} go run ./cmd/rgtool cartridge pack {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool cartridge pack {{ARGS}}
 
 # Generate signed static GitHub Releases / Pages catalog in .build/catalog/
 build-catalog *ARGS:
-    {{mise}} go run ./cmd/rgtool cartridge catalog {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool cartridge catalog {{ARGS}}
 
 # Serve a live signed cartridge catalog on your LAN for Parent Portal remote discovery testing
 serve-catalog *ARGS:
-    {{mise}} go run ./cmd/rgtool cartridge serve {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool cartridge serve {{ARGS}}
 
 # Generate a publisher Ed25519 signing keypair (outside git at ~/.config/gaymboiii/publisher.ed25519)
 cartridge-keygen *ARGS:
-    {{mise}} go run ./cmd/rgtool cartridge keygen {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool cartridge keygen {{ARGS}}
 
 # Run Mount Diablo natively on macOS in a 640x480 SDL2 window (Esc or SELECT+START to exit)
 run-local *ARGS:
@@ -191,7 +191,7 @@ deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64 
     COPYFILE_DISABLE=1 cp .build/bin/rg-runtime-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/rg-runtime"
     COPYFILE_DISABLE=1 cp .build/bin/node-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/bin/node"
     COPYFILE_DISABLE=1 cp runtime/mux_launch.sh "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
-    {{mise}} go run ./cmd/rgtool cartridge install --data-dir="{{volume}}/MUOS/gaymboiii" .build/cartridges/*.gbcart.tar.gz
+    {{mise}} go run ./cmd/gaymboiii-tool cartridge install --data-dir="{{volume}}/MUOS/gaymboiii" .build/cartridges/*.gbcart.tar.gz
     chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/bin/node" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
     rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/bin"/._*
     ls -la "{{volume}}/MUOS/application/{{app_name}}/" "{{volume}}/MUOS/gaymboiii/cartridges/"
@@ -202,7 +202,7 @@ artwork *ARGS:
 
 # Generate Stage 5 offline lockdown, direct-boot, and custom 640x480 bootlogo.bmp overlay bundle
 build-overlay *ARGS:
-    {{mise}} go run ./cmd/rgtool overlay build {{ARGS}}
+    {{mise}} go run ./cmd/gaymboiii-tool overlay build {{ARGS}}
 
 # Verify Stage 5 overlay apply.sh, verify.sh, and revert.sh against the real muOS 2606.0 rootfs
 test-overlay-muos: build-overlay sim-build-muos
@@ -281,7 +281,7 @@ deploy-adb app_name="Mount Diablo": build-runtime-arm64
     just build-games --offline
     just pack-cartridges
     rm -rf .build/stage-adb
-    {{mise}} go run ./cmd/rgtool cartridge install --data-dir=.build/stage-adb .build/cartridges/*.gbcart.tar.gz
+    {{mise}} go run ./cmd/gaymboiii-tool cartridge install --data-dir=.build/stage-adb .build/cartridges/*.gbcart.tar.gz
     {{adb}} get-state >/dev/null
     {{adb}} shell "mkdir -p '/mnt/mmc/MUOS/application/{{app_name}}' /mnt/mmc/MUOS/gaymboiii/cartridges /mnt/mmc/MUOS/gaymboiii/saves /mnt/mmc/MUOS/gaymboiii/config"
     {{adb}} push .build/bin/rg-runtime-linux-arm64 "/mnt/mmc/MUOS/application/{{app_name}}/rg-runtime"

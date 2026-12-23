@@ -10,7 +10,7 @@ Currently ships [Mount Diablo](https://github.com/aren55555/diablo-game) booting
 
 | Stage | Milestone | Verification Status |
 | --- | --- | --- |
-| **Stage 0** | Repo scaffold (`mise.toml`, `justfile`, `config/*.toml`) & safe `rgtool sd detect` / `sd flash` | **Verified** — unit-tested against real OEM card `diskutil -plist` fixtures; hard-refuses APFS, internal, oversized, and stock OEM cards |
+| **Stage 0** | Repo scaffold (`mise.toml`, `justfile`, `config/*.toml`) & safe `gaymboiii-tool sd detect` / `sd flash` | **Verified** — unit-tested against real OEM card `diskutil -plist` fixtures; hard-refuses APFS, internal, oversized, and stock OEM cards |
 | **Stage 1** | Stock-safe muOS 2606.0 flash & live RG35XX Pro recon ([docs/device-facts.md](docs/device-facts.md)) | **Verified on Black + Teal units** — exact `8,769,240,576`-byte flash, first-boot exFAT install, live `glibc 2.44` + SDL 2.28.5 + PipeWire + `muOS-Keys` capture |
 | **Stage 2** | Native Go + SDL2 "Hello Pixels" smoke test (`cmd/runtime --mode=smoke`) | **Verified on Black unit** — `61.6 FPS` over 1,906 frames, live audio + `muOS-Keys` controller |
 | **Stage 3** | Native Elm runtime (`internal/elmhost`, `internal/renderer`, `internal/audio`) + interactive RG35XX Pro Simulator (`cmd/rgsim`, `LD_PRELOAD` `libSDL2` bridge) | **Verified on macOS, Colima `containerd` (`nerdctl`), & real muOS rootfs** — 169 sprites, 4 chiptune tracks, 28 SFX, 12 character voices, extensible `elm-canvas-v1` flags/audio banks/12-button pads |
@@ -98,7 +98,7 @@ Full schema, port/runtime contracts, and publishing reference: **[Cartridge Spec
 - **Safety first (never brick the handheld, never touch the wrong Mac disk):**
   - Keep both stock OEM TF1 cards untouched; only write to **spare Kingston 64GB microSD cards**.
   - **Charging safety:** Only charge with a standard **5V / 1.5A–2A USB-A to USB-C** cable/adapter (avoid high-wattage USB-C PD chargers).
-  - `rgtool sd flash` defaults to `--dry-run`, verifies SHA-256 checksums, hard-refuses APFS/internal/oversized/stock OEM disks, and requires `--confirm=diskN`.
+  - `gaymboiii-tool sd flash` defaults to `--dry-run`, verifies SHA-256 checksums, hard-refuses APFS/internal/oversized/stock OEM disks, and requires `--confirm=diskN`.
 - **Self-contained & explicit:** Pinned tools in `mise.toml`, commands in `justfile`, declarative TOML under `config/`, strongly typed & race-tested Go across `cmd/` and `internal/`.
 
 ---
@@ -130,5 +130,5 @@ Full schema, port/runtime contracts, and publishing reference: **[Cartridge Spec
 - [Post-Christmas Native Elm/ARM64 Plan](docs/plans/native-elm-games.md) — Measured Cortex-A53 JS benchmarks + V2 paths (`shermes`, Elm→Go/C transpiler, Roc, dual-core render pipelining)
 - [Architecture & Planning Decisions](docs/decisions.md) — Locked-in rollout order, Full Level 3 Go strategy, and offline scope
 - [Custom OS Options Explorer](docs/custom-os-options.html) — Self-contained interactive HTML comparison of Tier A/B/C custom OS architectures
-- [macOS Hardware & MicroSD Card Workflow](docs/sd-card-workflow.md) — Verified USB/reader notes, stock OEM vs. Kingston card checks, and `rgtool` safety rules
+- [macOS Hardware & MicroSD Card Workflow](docs/sd-card-workflow.md) — Verified USB/reader notes, stock OEM vs. Kingston card checks, and `gaymboiii-tool` safety rules
 - [Stock OEM TF1 Card Snapshot](docs/oem-card-snapshot/README.md) — Read-only partition layout & `diskutil -plist` safety test fixtures

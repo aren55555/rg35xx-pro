@@ -74,7 +74,7 @@ func run(ctx context.Context, args []string, d deps, stdout, stderr io.Writer) i
 
 func runConfigCmd(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 || isHelpFlag(args[0]) {
-		_, _ = fmt.Fprintln(stdout, "Usage: rgtool config validate [--config-dir config]")
+		_, _ = fmt.Fprintln(stdout, "Usage: gaymboiii-tool config validate [--config-dir config]")
 		if len(args) == 0 {
 			return errors.New("missing config subcommand (expected: validate)")
 		}
@@ -105,7 +105,7 @@ func runConfigCmd(args []string, stdout, stderr io.Writer) error {
 
 func runGamesCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 || isHelpFlag(args[0]) {
-		_, _ = fmt.Fprintln(stdout, "Usage: rgtool games build [--config-dir config] [--repos-dir .build/repos] [--out-dir .build/games] [--offline]")
+		_, _ = fmt.Fprintln(stdout, "Usage: gaymboiii-tool games build [--config-dir config] [--repos-dir .build/repos] [--out-dir .build/games] [--offline]")
 		if len(args) == 0 {
 			return errors.New("missing games subcommand (expected: build)")
 		}
@@ -144,7 +144,7 @@ func runGamesCmd(ctx context.Context, args []string, stdout, stderr io.Writer) e
 
 func runOverlayCmd(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 || isHelpFlag(args[0]) {
-		_, _ = fmt.Fprintln(stdout, "Usage: rgtool overlay build [--config-dir config] [--out-dir .build/overlay] [--app \"Mount Diablo\"] [--title \"GaymBoiii\"] [--subtitle \"BOOTING...\"] [--direct-boot=true] [--dev-adb=false]")
+		_, _ = fmt.Fprintln(stdout, "Usage: gaymboiii-tool overlay build [--config-dir config] [--out-dir .build/overlay] [--app \"Mount Diablo\"] [--title \"GaymBoiii\"] [--subtitle \"BOOTING...\"] [--direct-boot=true] [--dev-adb=false]")
 		if len(args) == 0 {
 			return errors.New("missing overlay subcommand (expected: build)")
 		}
@@ -195,8 +195,8 @@ func runOverlayCmd(args []string, stdout, stderr io.Writer) error {
 func runSDCmd(ctx context.Context, args []string, d deps, stdout, stderr io.Writer) error {
 	if len(args) == 0 || isHelpFlag(args[0]) {
 		_, _ = fmt.Fprintln(stdout, "Usage:")
-		_, _ = fmt.Fprintln(stdout, "  rgtool sd detect [--config-dir config] [--all] [--json]")
-		_, _ = fmt.Fprintln(stdout, "  rgtool sd flash  [--config-dir config] [--disk diskN] [--confirm diskN] [--dry-run] [--image path] [--sha256 hex] [--cache-dir .build/cache]")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool sd detect [--config-dir config] [--all] [--json]")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool sd flash  [--config-dir config] [--disk diskN] [--confirm diskN] [--dry-run] [--image path] [--sha256 hex] [--cache-dir .build/cache]")
 		if len(args) == 0 {
 			return errors.New("missing sd subcommand (expected: detect, flash)")
 		}
@@ -370,15 +370,15 @@ func printDetectionReport(out io.Writer, assessments []disk.Assessment, showAll 
 }
 
 func printRootUsage(out io.Writer) {
-	_, _ = fmt.Fprintln(out, "rgtool — safe configuration, SD detection, and flashing CLI for rg35xx-pro")
+	_, _ = fmt.Fprintln(out, "gaymboiii-tool — safe configuration, SD detection, and flashing CLI for rg35xx-pro")
 	_, _ = fmt.Fprintln(out, "")
 	_, _ = fmt.Fprintln(out, "Usage:")
-	_, _ = fmt.Fprintln(out, "  rgtool config validate [--config-dir config]")
-	_, _ = fmt.Fprintln(out, "  rgtool games build     [--config-dir config] [--repos-dir .build/repos] [--out-dir .build/games] [--offline]")
-	_, _ = fmt.Fprintln(out, "  rgtool cartridge       <keygen|pack|inspect|verify|install|catalog> ...")
-	_, _ = fmt.Fprintln(out, "  rgtool overlay build   [--config-dir config] [--out-dir .build/overlay]")
-	_, _ = fmt.Fprintln(out, "  rgtool sd detect       [--config-dir config] [--all] [--json]")
-	_, _ = fmt.Fprintln(out, "  rgtool sd flash        [--config-dir config] [--disk diskN] [--confirm diskN] [--dry-run] [--image path] [--sha256 hex]")
+	_, _ = fmt.Fprintln(out, "  gaymboiii-tool config validate [--config-dir config]")
+	_, _ = fmt.Fprintln(out, "  gaymboiii-tool games build     [--config-dir config] [--repos-dir .build/repos] [--out-dir .build/games] [--offline]")
+	_, _ = fmt.Fprintln(out, "  gaymboiii-tool cartridge       <keygen|pack|inspect|verify|install|catalog> ...")
+	_, _ = fmt.Fprintln(out, "  gaymboiii-tool overlay build   [--config-dir config] [--out-dir .build/overlay]")
+	_, _ = fmt.Fprintln(out, "  gaymboiii-tool sd detect       [--config-dir config] [--all] [--json]")
+	_, _ = fmt.Fprintln(out, "  gaymboiii-tool sd flash        [--config-dir config] [--disk diskN] [--confirm diskN] [--dry-run] [--image path] [--sha256 hex]")
 }
 
 func isHelpFlag(s string) bool {

@@ -1,7 +1,7 @@
 # Architecture Plan: Self-Contained Signed Cartridges & Parent Remote Fetch
 
 **Status:** Design Approved (Pre-Implementation)  
-**Target:** `rg-runtime`, `rgtool`, `internal/cartridge`, `internal/parentconn`, `proto/gaymboiii/v1/`
+**Target:** `rg-runtime`, `gaymboiii-tool`, `internal/cartridge`, `internal/parentconn`, `proto/gaymboiii/v1/`
 
 ---
 
@@ -240,12 +240,12 @@ assets = []
 - `config/games.toml` becomes the clean **workspace/catalog build index** referencing local paths (`games/*`) or remote repos (`mount-diablo`), with optional local overlay files (`config/overrides/mount-diablo/{cartridge.toml,cover.png}`) for external repos that don't yet ship their own `cartridge.toml` + `cover.png`.
 - **Bake & delete procedural covers:** A one-time export bakes the 4 existing 96×72 procedural pixel-art covers from [cmd/runtime/library.go](file:///home/aren55555/dev/rg35xx-pro/cmd/runtime/library.go#L492-L670) into real PNG files (`games/{times-table,flag-quiz,wave-lab}/cover.png` and `config/overrides/mount-diablo/cover.png`). Then all 4 procedural cover functions and the hardcoded `"mount-diablo"` sort rule are deleted from `cmd/runtime/library.go` (replaced by `manifest.sort_weight`, where `mount-diablo` sets `sort_weight = -100` if flagship-first ordering is desired).
 
-### 5.2 CLI Commands (`cmd/rgtool`)
-- `rgtool cartridge keygen --out <key.ed25519>` — Generate a publisher Ed25519 keypair (private key kept outside git; public key embedded/configured).
-- `rgtool cartridge pack [--config-dir config] [--key <privkey>] [--out-dir .build/cartridges]` — Build all enabled games (or `--id=<id>`), assemble `cartridge.pb`, sign `cartridge.sig`, and emit `.build/cartridges/<id>-<version>.gbcart.tar.gz`.
-- `rgtool cartridge inspect <file.gbcart.tar.gz>` — Print manifest metadata, file hashes, and signature status.
-- `rgtool cartridge verify <file.gbcart.tar.gz> --pubkey <hex>` — Run the exact same verification logic used on the handheld.
-- `rgtool cartridge catalog --dir .build/cartridges --base-url <https://...> --key <privkey> --out .build/catalog` — Emit signed `catalog.pb`, `catalog.json`, `catalog.sig`, and extracted `covers/<id>.png` ready for GitHub Releases + GitHub Pages.
+### 5.2 CLI Commands (`cmd/gaymboiii-tool`)
+- `gaymboiii-tool cartridge keygen --out <key.ed25519>` — Generate a publisher Ed25519 keypair (private key kept outside git; public key embedded/configured).
+- `gaymboiii-tool cartridge pack [--config-dir config] [--key <privkey>] [--out-dir .build/cartridges]` — Build all enabled games (or `--id=<id>`), assemble `cartridge.pb`, sign `cartridge.sig`, and emit `.build/cartridges/<id>-<version>.gbcart.tar.gz`.
+- `gaymboiii-tool cartridge inspect <file.gbcart.tar.gz>` — Print manifest metadata, file hashes, and signature status.
+- `gaymboiii-tool cartridge verify <file.gbcart.tar.gz> --pubkey <hex>` — Run the exact same verification logic used on the handheld.
+- `gaymboiii-tool cartridge catalog --dir .build/cartridges --base-url <https://...> --key <privkey> --out .build/catalog` — Emit signed `catalog.pb`, `catalog.json`, `catalog.sig`, and extracted `covers/<id>.png` ready for GitHub Releases + GitHub Pages.
 
 ---
 
@@ -305,7 +305,7 @@ Zero rework to the cartridge layer:
 1. Add `proto/gaymboiii/v1/cartridge.proto` and add `TrustedPublisher` keyring to `proto/gaymboiii/v1/settings.proto`; run `just proto`.
 2. Build `internal/cartridge` (`pack`, `sign`, `verify`, `keyring`, `store`, atomic `InstallArchive`, `Uninstall`, `List`) with full unit + race tests (tampered file, wrong key, path traversal, symlink attack, upgrade preserving saves, uninstall preserving/deleting saves).
 3. Bake the 4 existing procedural covers to 96×72 `cover.png` files, add `cartridge.toml` for `times-table`, `flag-quiz`, `wave-lab` + local override for `mount-diablo`, and remove all game-specific cover/sorting code from `cmd/runtime/library.go`.
-4. Add `rgtool cartridge` CLI subcommands (`keygen`, `pack`, `inspect`, `verify`, `catalog`).
+4. Add `gaymboiii-tool cartridge` CLI subcommands (`keygen`, `pack`, `inspect`, `verify`, `catalog`).
 5. Update `cmd/runtime`, `internal/settings`, `runtime/mux_launch.sh`, and `justfile` (`deploy`, `deploy-adb`) to use `/mnt/mmc/MUOS/gaymboiii/{cartridges,saves,config}/` with automatic legacy settings migration and `TitlePolicy.enabled` shelf filtering.
 6. Verify end-to-end on the **Black dev RG35XX Pro** over ADB (`just deploy-adb`).
 
@@ -313,5 +313,5 @@ Zero rework to the cartridge layer:
 1. Add `/api/v1/cartridges` (`GET`, `POST`, `DELETE`, `cover.png`) to `internal/parentconn` wired directly into `CartridgeStore`.
 2. Wire live Library shelf hot-reload in `cmd/runtime/main.go` so installing, uninstalling, or toggling a title via Parent Connect updates the handheld shelf immediately without restarting `rg-runtime`.
 3. Add the **Cartridges** (upload/install/uninstall + covers) and **Trusted Publishers** keyring UI to the Parent Portal web page.
-4. Add `rgtool cartridge catalog` + a tiny static GitHub Pages HTML catalog template so parents can download `.gbcart.tar.gz` files cleanly from Safari/Chrome on a phone and push them over SoftAP.
+4. Add `gaymboiii-tool cartridge catalog` + a tiny static GitHub Pages HTML catalog template so parents can download `.gbcart.tar.gz` files cleanly from Safari/Chrome on a phone and push them over SoftAP.
 5. Verify end-to-end on the **Black dev RG35XX Pro**: upload a freshly packed `.gbcart.tar.gz` from a phone (and via `curl`) over SoftAP and watch it appear live on the handheld Library shelf.

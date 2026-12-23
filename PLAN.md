@@ -61,7 +61,7 @@ wifi_enabled = false
 bluetooth_enabled = false
 
 [safety]
-# Hard limits enforced by rgtool before any disk write
+# Hard limits enforced by gaymboiii-tool before any disk write
 max_disk_size_gb = 128
 require_removable = true
 require_external = true
@@ -94,7 +94,7 @@ rg35xx-pro/
 │   ├── device.toml           # Hardware target, base OS pin, offline policy, disk safety caps
 │   └── games.toml            # List of game Git repos
 ├── cmd/
-│   ├── rgtool/               # Typed, unit-tested Go CLI (config, SD detect/flash, repo sync/build, deploy)
+│   ├── gaymboiii-tool/               # Typed, unit-tested Go CLI (config, SD detect/flash, repo sync/build, deploy)
 │   └── runtime/              # Native Go runtime + future Game Picker (macOS 640×480 & linux/arm64)
 ├── internal/
 │   ├── config/               # Strict TOML parsing + validation + tests
@@ -135,7 +135,7 @@ Every stage below has a concrete **Validation Gate** that must pass before movin
 - [x] Add `mise.toml` (`go`, `golangci-lint`, `just`, `colima`, `lima`) and `justfile` (`setup`, `doctor`, `vm-up`, `vm-status`, `vm-down`, `sim-smoke`, `clean`).
 - [x] Add `.gitignore`, `go.mod`, `config/device.toml`, and `config/games.toml` (with Mount Diablo).
 - [x] Implement `internal/config` (strict TOML parser + validation) and `internal/disk` (macOS `diskutil list -plist` + `diskutil info -plist` parser + safety eligibility classifier).
-- [x] Implement `cmd/rgtool` subcommands: `config validate`, `sd detect` (100% read-only), and `sd flash` (download + SHA-256 verify + `.img.gz` stream + `--dry-run` default + explicit `--confirm=diskN`).
+- [x] Implement `cmd/gaymboiii-tool` subcommands: `config validate`, `sd detect` (100% read-only), and `sd flash` (download + SHA-256 verify + `.img.gz` stream + `--dry-run` default + explicit `--confirm=diskN`).
 - [x] Add Go unit tests covering valid/invalid TOML configs and disk refusal cases (internal SSD, APFS container, Simulator disk images, oversized external drive, stock Anbernic OEM card using `docs/oem-card-snapshot/` fixtures, and valid 64GB Kingston SD card).
 - [x] Wire `just check`, `just test`, `just sd-detect`, and `just flash`.
 - **Validation Gate:** `just check && just test` pass; inserting **Kingston Card #1** into the MobileMate Micro shows *only* that card as eligible in `just sd-detect` (and rejects internal disks, Simulator images, and OEM layouts).

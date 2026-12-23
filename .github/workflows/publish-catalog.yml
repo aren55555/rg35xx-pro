@@ -51,15 +51,15 @@ jobs:
           printf '%s\n' "$SIGNING_KEY_HEX" > "${RUNNER_TEMP}/publisher.ed25519"
 
       - name: Build all enabled games
-        run: mise exec -- go run ./cmd/rgtool games build
+        run: mise exec -- go run ./cmd/gaymboiii-tool games build
 
       - name: Pack and Ed25519-sign cartridges
-        run: mise exec -- go run ./cmd/rgtool cartridge pack --key "${RUNNER_TEMP}/publisher.ed25519"
+        run: mise exec -- go run ./cmd/gaymboiii-tool cartridge pack --key "${RUNNER_TEMP}/publisher.ed25519"
 
       - name: Verify every cartridge against embedded official public key
         run: |
           for f in .build/cartridges/*.gbcart.tar.gz; do
-            mise exec -- go run ./cmd/rgtool cartridge verify "$f"
+            mise exec -- go run ./cmd/gaymboiii-tool cartridge verify "$f"
           done
 
       - name: Determine release tag
@@ -92,7 +92,7 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.value }}
         run: |
-          mise exec -- go run ./cmd/rgtool cartridge catalog \
+          mise exec -- go run ./cmd/gaymboiii-tool cartridge catalog \
             --dir .build/cartridges \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
             --site-url "https://games.arenpatel.com/" \

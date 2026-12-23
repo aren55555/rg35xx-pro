@@ -16,9 +16,9 @@ Practical notes and verified findings from connecting the RG35XX Pro hardware an
 | Card | Purpose | Partition Layout on macOS | Touch / Flash? |
 | --- | --- | --- | --- |
 | **Stock OEM 64GB TF1** (×2, came preinstalled in Teal & Black units) | Untouched factory fallback | **7 GPT `Microsoft Basic Data` partitions** (`62.5 GB` total): `NO NAME` (47.2 GB), **`Volumn`** (33.6 MB), plus 5 unnamed OS partitions (`16.8 MB`, `67.1 MB`, `7.5 GB`, `4.3 GB`, `2.7 GB`). See [OEM Card Snapshot](./oem-card-snapshot/README.md). | **NEVER write or flash.** Label and store safely. |
-| **Kingston 64GB Canvas Select Plus** (×2, `SDCS2/64GB`) | Dev card (#1, Black unit) & gift card (#2, Teal unit) | Brand-new factory layout: **single ~64 GB exFAT partition**. After flashing muOS: muOS boot + Linux rootfs + user exFAT partitions. | **Yes** — only cards ever flashed by `rgtool`. |
+| **Kingston 64GB Canvas Select Plus** (×2, `SDCS2/64GB`) | Dev card (#1, Black unit) & gift card (#2, Teal unit) | Brand-new factory layout: **single ~64 GB exFAT partition**. After flashing muOS: muOS boot + Linux rootfs + user exFAT partitions. | **Yes** — only cards ever flashed by `gaymboiii-tool`. |
 
-## Disk Safety Rules Enforced in `rgtool`
+## Disk Safety Rules Enforced in `gaymboiii-tool`
 
 Observed on this Mac (`diskutil list`), several non-SD disks are present simultaneously:
 - Internal Apple SSD (`disk0`) + synthesized APFS containers (`disk1`, `disk2`, `disk3`)

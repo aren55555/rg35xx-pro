@@ -1132,7 +1132,7 @@
         badgeClass: "badge-emerald",
         summary: "Guarantees Niko opens a polished, 100% offline Mount Diablo handheld on Dec 25, then seamlessly swaps Layer 3 to a true ~40 MB custom Go-as-init OS without rewriting the game runtime.",
         milestones: [
-          { when: "Dec 12–13", title: "Phase 0 + Phase 1 Recon", desc: "Build rgtool (safe sd-detect & flash), boot muOS on Kingston #1, and record exact kernel/SDL2/input/PMIC facts in docs/device-facts.md." },
+          { when: "Dec 12–13", title: "Phase 0 + Phase 1 Recon", desc: "Build gaymboiii-tool (safe sd-detect & flash), boot muOS on Kingston #1, and record exact kernel/SDL2/input/PMIC facts in docs/device-facts.md." },
           { when: "Dec 14–19", title: "Phase 2 Native Runtime", desc: "Run the goja vs. QuickJS spike and build Mount Diablo's Go runtime (renderer, chiptune synth, gamepad input, macOS + ARM64)." },
           { when: "Dec 20–23", title: "Phase 3 Strict V1 Ship", desc: "Apply Tier A muOS direct-boot + Wi-Fi/BT disable + Kiosk lock; reproduce cleanly on Kingston #2 for Niko's Teal gift unit." },
           { when: "Jan 2027+", title: "Phase 4: True Custom OS (Tier B)", desc: "Build a custom Buildroot/Go appliance rootfs reusing the proven H700 kernel, add Game Picker, math/co-op games, and ~3s boot." }
@@ -1144,7 +1144,7 @@
         badgeClass: "badge-amber",
         summary: "Skips muOS's userspace completely for V1. Still reuses the proven H700 bootloader + kernel extracted in Phase 1, while building a minimal OCI/Buildroot rootfs that boots straight into our Go binary.",
         milestones: [
-          { when: "Dec 12–13", title: "Phase 0 + Kernel Extract", desc: "Build rgtool, boot pinned muOS once on Kingston #1 to verify hardware and extract the proven U-Boot + kernel + DTB + essential drivers." },
+          { when: "Dec 12–13", title: "Phase 0 + Kernel Extract", desc: "Build gaymboiii-tool, boot pinned muOS once on Kingston #1 to verify hardware and extract the proven U-Boot + kernel + DTB + essential drivers." },
           { when: "Dec 14–16", title: "Minimal RootFS Boot Proof", desc: "Build a ~35 MB custom image (Buildroot/Alpine + genimage) that boots straight to a Go framebuffer hello-world on the Black unit." },
           { when: "Dec 17–21", title: "Mount Diablo + System Daemon", desc: "Integrate Mount Diablo runtime plus Go handlers for power button shutdown, volume/brightness keys, battery indicator, and Mini-HDMI." },
           { when: "Dec 22–24", title: "QA & Flash Gift Card #2", desc: "Soak-test battery drain, charging, sleep/power-off, and Mini-HDMI; flash Kingston #2 from scratch via just build-os && just flash." }

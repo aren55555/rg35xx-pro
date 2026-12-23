@@ -23,13 +23,13 @@ import (
 func runCartridgeCmd(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 || isHelpFlag(args[0]) {
 		_, _ = fmt.Fprintln(stdout, "Usage:")
-		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge keygen  [--out ~/.config/gaymboiii/publisher.ed25519] [--force]")
-		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge pack    [--config-dir config] [--games-dir .build/games] [--out-dir .build/cartridges] [--key path] [--id slug]")
-		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge inspect <file.gbcart.tar.gz>")
-		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge verify  [--pubkey hex] <file.gbcart.tar.gz>")
-		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge install [--data-dir .build/gaymboiii] [--pubkey hex] <file.gbcart.tar.gz>...")
-		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge catalog [--dir .build/cartridges] [--base-url https://...] [--key path] [--out-dir .build/catalog]")
-		_, _ = fmt.Fprintln(stdout, "  rgtool cartridge serve   [--dir .build/cartridges] [--addr :8090] [--key path]")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool cartridge keygen  [--out ~/.config/gaymboiii/publisher.ed25519] [--force]")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool cartridge pack    [--config-dir config] [--games-dir .build/games] [--out-dir .build/cartridges] [--key path] [--id slug]")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool cartridge inspect <file.gbcart.tar.gz>")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool cartridge verify  [--pubkey hex] <file.gbcart.tar.gz>")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool cartridge install [--data-dir .build/gaymboiii] [--pubkey hex] <file.gbcart.tar.gz>...")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool cartridge catalog [--dir .build/cartridges] [--base-url https://...] [--key path] [--out-dir .build/catalog]")
+		_, _ = fmt.Fprintln(stdout, "  gaymboiii-tool cartridge serve   [--dir .build/cartridges] [--addr :8090] [--key path]")
 		if len(args) == 0 {
 			return errors.New("missing cartridge subcommand (expected: keygen, pack, inspect, verify, install, catalog, serve)")
 		}
@@ -101,7 +101,7 @@ func runCartridgePack(args []string, stdout, stderr io.Writer) error {
 
 	priv, err := cartridge.LoadPrivateKey(*keyPath)
 	if err != nil {
-		return fmt.Errorf("load signing key %s (run 'rgtool cartridge keygen' first): %w", *keyPath, err)
+		return fmt.Errorf("load signing key %s (run 'gaymboiii-tool cartridge keygen' first): %w", *keyPath, err)
 	}
 	gamesCfg, err := config.LoadGames(filepath.Join(*configDir, "games.toml"))
 	if err != nil {
@@ -127,7 +127,7 @@ func runCartridgeInspect(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: rgtool cartridge inspect <file.gbcart.tar.gz>")
+		return errors.New("usage: gaymboiii-tool cartridge inspect <file.gbcart.tar.gz>")
 	}
 	arcPath := fs.Arg(0)
 	manifest, manifestRaw, sigRaw, err := cartridge.InspectArchive(arcPath)
@@ -167,10 +167,10 @@ func runCartridgeVerify(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: rgtool cartridge verify [--pubkey hex] <file.gbcart.tar.gz>")
+		return errors.New("usage: gaymboiii-tool cartridge verify [--pubkey hex] <file.gbcart.tar.gz>")
 	}
 	kr := cliKeyring(*pubkeyHex)
-	tmp, err := os.MkdirTemp("", "rgtool-verify-*")
+	tmp, err := os.MkdirTemp("", "gaymboiii-tool-verify-*")
 	if err != nil {
 		return err
 	}
@@ -200,7 +200,7 @@ func runCartridgeInstall(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if fs.NArg() == 0 {
-		return errors.New("usage: rgtool cartridge install [--data-dir path] [--pubkey hex] <file.gbcart.tar.gz> [more files]")
+		return errors.New("usage: gaymboiii-tool cartridge install [--data-dir path] [--pubkey hex] <file.gbcart.tar.gz> [more files]")
 	}
 	kr := cliKeyring(*pubkeyHex)
 	store := cartridge.OpenStore(*dataDir)
@@ -285,7 +285,7 @@ func runCartridgeServe(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("no *.gbcart.tar.gz archives found in %s (run 'just pack-cartridges' first)", *dir)
 	}
 
-	stageDir, err := os.MkdirTemp("", "rgtool-catalog-serve-*")
+	stageDir, err := os.MkdirTemp("", "gaymboiii-tool-catalog-serve-*")
 	if err != nil {
 		return err
 	}

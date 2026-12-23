@@ -11,7 +11,7 @@ const (
 	BootLogoHeight = artwork.BootLogoHeight
 )
 
-// GenerateBootLogoBMP delegates to internal/artwork so `cmd/artwork` and `rgtool overlay build`
+// GenerateBootLogoBMP delegates to internal/artwork so `cmd/artwork` and `gaymboiii-tool overlay build`
 // share a single deterministic Silkscreen-rendered 640x480 24-bit BMP implementation.
 func GenerateBootLogoBMP(title, subtitle string) []byte {
 	bmp, err := artwork.RenderBootLogoBMP(artwork.BootLogoOptions{
