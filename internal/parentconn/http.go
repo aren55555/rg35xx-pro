@@ -57,6 +57,10 @@ func (s *Session) handleAPIV1SettingsDownload(w http.ResponseWriter, r *http.Req
 		http.Error(w, "invalid token", http.StatusForbidden)
 		return
 	}
+	if !s.authorizeUnlock(r) {
+		http.Error(w, "parent passcode required", http.StatusUnauthorized)
+		return
+	}
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -101,6 +105,10 @@ func (s *Session) handleAPIV1Descriptor(w http.ResponseWriter, r *http.Request) 
 func (s *Session) handleCartridgeCover(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeToken(r) {
 		http.Error(w, "invalid token", http.StatusForbidden)
+		return
+	}
+	if !s.authorizeUnlock(r) {
+		http.Error(w, "parent passcode required", http.StatusUnauthorized)
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -201,6 +209,17 @@ func (s *Session) authorizeToken(r *http.Request) bool {
 		tok = r.Header.Get("X-Parent-Token")
 	}
 	return tok == s.token
+}
+
+func (s *Session) authorizeUnlock(r *http.Request) bool {
+	if !s.passcodeConfigured() {
+		return true
+	}
+	u := strings.TrimSpace(r.Header.Get("X-Parent-Unlock"))
+	if u == "" {
+		u = strings.TrimSpace(r.URL.Query().Get("u"))
+	}
+	return s.isUnlockedToken(u)
 }
 
 func (s *Session) servePortalHTML(w http.ResponseWriter) {
@@ -377,8 +396,25 @@ const portalHTMLTemplate = `<!doctype html>
     <div class="pill" id="connPill"><span class="dot"></span>CONNECTED</div>
   </header>
 
-  <div id="toast">Connect RPC (gaymboiii.v1.ParentService) active</div>
+  <div id="toast">Checking parent access...</div>
 
+  <div class="card" id="lockCard" style="display:none">
+    <h2>Parent Passcode Required <span id="lockBadge">LOCKED</span></h2>
+    <p class="sub" style="margin:0 0 12px 0">Enter your parent passcode to manage GAYMBOIII settings and cartridges. Your phone's password manager (Face ID / Touch ID) can autofill this field.</p>
+    <form id="unlockForm" onsubmit="unlockPortal(event)" autocomplete="on">
+      <input type="text" name="username" value="gaymboiii-parent" autocomplete="username" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
+      <div class="field">
+        <label for="inUnlockPass">Parent Passcode</label>
+        <input type="password" id="inUnlockPass" name="password" autocomplete="current-password" placeholder="Enter passcode" required>
+      </div>
+      <div class="row">
+        <button type="submit" class="primary" id="btnUnlock">Unlock Portal</button>
+      </div>
+      <div class="sub" id="lockMsg" style="color:#ff99ad"></div>
+    </form>
+  </div>
+
+  <div id="portalBody" style="display:none">
   <div class="card">
     <h2>Console Status <span><span id="stSha"></span> &middot; <span id="stRev">REV 0</span></span></h2>
     <div class="stats">
@@ -521,10 +557,37 @@ const portalHTMLTemplate = `<!doctype html>
   </div>
 
   <div class="card">
+    <h2>Parent Passcode Security <span id="passStatusBadge">NOT SET</span></h2>
+    <p class="sub" style="margin:0 0 10px 0">Require a parent passcode after scanning the QR code so kids cannot change limits or load games. Save it in iCloud Keychain / Google Password Manager for 1-tap Face ID unlock.</p>
+    <form id="passForm" onsubmit="savePasscode(event)" autocomplete="on">
+      <input type="text" name="username" value="gaymboiii-parent" autocomplete="username" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
+      <div class="field" id="curPassWrap" style="display:none">
+        <label for="inCurPass">Current Passcode</label>
+        <input type="password" id="inCurPass" name="current-password" autocomplete="current-password" placeholder="Required to change or remove">
+      </div>
+      <div class="grid2 field">
+        <div>
+          <label for="inNewPass">New Passcode (4+ chars)</label>
+          <input type="password" id="inNewPass" name="new-password" autocomplete="new-password" placeholder="4+ characters">
+        </div>
+        <div>
+          <label for="inConfPass">Confirm Passcode</label>
+          <input type="password" id="inConfPass" name="confirm-password" autocomplete="new-password" placeholder="Repeat passcode">
+        </div>
+      </div>
+      <div class="row">
+        <button type="submit" class="primary" id="btnSavePass">Enable Parent Passcode</button>
+        <button type="button" class="danger" id="btnRemovePass" style="display:none" onclick="removePasscode()">Remove Lock</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
     <div class="row">
       <button class="danger" onclick="disconnect()">Disconnect &amp; Turn Off Wi-Fi</button>
     </div>
     <div class="sub">Unloads 8821cs Wi-Fi driver immediately and returns console to 100% offline.</div>
+  </div>
   </div>
 </div>
 
@@ -533,8 +596,17 @@ const TOKEN = "__TOKEN__";
 const RPC_BASE = "/gaymboiii.v1.ParentService/";
 let currentSettings = null;
 let selectedTheme = "COLOR_THEME_PURPLE";
+let unlockToken = "";
+let passcodeConfigured = false;
+let portalUnlocked = false;
+let statusTimer = null;
 
-document.getElementById("dlPbLink").href = "/api/v1/settings.pb?t=" + encodeURIComponent(TOKEN);
+function updateDownloadLink() {
+  let href = "/api/v1/settings.pb?t=" + encodeURIComponent(TOKEN);
+  if (unlockToken) href += "&u=" + encodeURIComponent(unlockToken);
+  document.getElementById("dlPbLink").href = href;
+}
+updateDownloadLink();
 
 function toast(msg, isErr) {
   const el = document.getElementById("toast");
@@ -563,22 +635,34 @@ async function parseConnectError(r) {
   const txt = await r.text();
   try {
     const j = JSON.parse(txt);
-    if (j && j.message) return j.message;
+    if (j && j.message) return { code: j.code || "", message: j.message };
   } catch (_) {}
-  return txt || ("HTTP " + r.status);
+  return { code: "", message: txt || ("HTTP " + r.status) };
+}
+
+function authHeaders(contentType) {
+  const h = {
+    "Content-Type": contentType,
+    "Connect-Protocol-Version": "1",
+    "X-Parent-Token": TOKEN
+  };
+  if (unlockToken) h["X-Parent-Unlock"] = unlockToken;
+  return h;
 }
 
 async function rpc(method, payload) {
   const r = await fetch(RPC_BASE + method, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Connect-Protocol-Version": "1",
-      "X-Parent-Token": TOKEN
-    },
+    headers: authHeaders("application/json"),
     body: JSON.stringify(payload || {})
   });
-  if (!r.ok) throw new Error(await parseConnectError(r));
+  if (!r.ok) {
+    const err = await parseConnectError(r);
+    if (err.code === "unauthenticated" && method !== "UnlockParent" && method !== "SetParentPasscode") {
+      showLockedView("Session locked — enter parent passcode.");
+    }
+    throw new Error(err.message);
+  }
   return r.json();
 }
 
@@ -607,14 +691,16 @@ function encodeBytesProto(bytesField1, optionalStrField2) {
 async function rpcBinary(method, protoBytes) {
   const r = await fetch(RPC_BASE + method, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/proto",
-      "Connect-Protocol-Version": "1",
-      "X-Parent-Token": TOKEN
-    },
+    headers: authHeaders("application/proto"),
     body: protoBytes
   });
-  if (!r.ok) throw new Error(await parseConnectError(r));
+  if (!r.ok) {
+    const err = await parseConnectError(r);
+    if (err.code === "unauthenticated") {
+      showLockedView("Session locked — enter parent passcode.");
+    }
+    throw new Error(err.message);
+  }
   return r.arrayBuffer();
 }
 
@@ -940,6 +1026,7 @@ async function uploadPB(input) {
 }
 
 async function refreshStatus() {
+  if (!portalUnlocked) return;
   try {
     const s = await rpc("GetStatus", {});
     const batt = s.batteryPct != null ? s.batteryPct : -1;
@@ -1002,8 +1089,133 @@ async function disconnect() {
   } catch (e) { toast("Disconnect sent."); }
 }
 
-loadSettings().then(() => { refreshStatus(); loadCartridges(); });
-setInterval(refreshStatus, 2500);
+function updatePasscodeUI() {
+  document.getElementById("passStatusBadge").textContent = passcodeConfigured ? "ENABLED" : "NOT SET";
+  document.getElementById("curPassWrap").style.display = passcodeConfigured ? "block" : "none";
+  document.getElementById("btnRemovePass").style.display = passcodeConfigured ? "inline-flex" : "none";
+  document.getElementById("btnSavePass").textContent = passcodeConfigured ? "Update Passcode" : "Enable Parent Passcode";
+}
+
+function showLockedView(msg) {
+  portalUnlocked = false;
+  if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+  document.getElementById("portalBody").style.display = "none";
+  document.getElementById("lockCard").style.display = "block";
+  document.getElementById("connPill").textContent = "LOCKED";
+  document.getElementById("lockMsg").textContent = msg || "";
+  toast("Enter parent passcode to unlock.", !!msg);
+  setTimeout(() => {
+    const el = document.getElementById("inUnlockPass");
+    if (el) el.focus();
+  }, 60);
+}
+
+function showUnlockedView() {
+  portalUnlocked = true;
+  document.getElementById("lockCard").style.display = "none";
+  document.getElementById("portalBody").style.display = "block";
+  document.getElementById("connPill").innerHTML = '<span class="dot"></span>CONNECTED';
+  updatePasscodeUI();
+  updateDownloadLink();
+  toast("Connect RPC (gaymboiii.v1.ParentService) active");
+  loadSettings().then(() => { refreshStatus(); loadCartridges(); });
+  if (!statusTimer) statusTimer = setInterval(refreshStatus, 2500);
+}
+
+async function unlockPortal(ev) {
+  ev.preventDefault();
+  const passEl = document.getElementById("inUnlockPass");
+  const pass = passEl.value;
+  if (!pass) return;
+  document.getElementById("lockMsg").textContent = "Verifying...";
+  try {
+    const res = await rpc("UnlockParent", { passcode: pass });
+    unlockToken = res.unlockToken || "";
+    passEl.value = "";
+    document.getElementById("lockMsg").textContent = "";
+    showUnlockedView();
+    toast("Parent portal unlocked!");
+  } catch (e) {
+    document.getElementById("lockMsg").textContent = e.message;
+    toast("Unlock failed: " + e.message, true);
+  }
+}
+
+async function savePasscode(ev) {
+  ev.preventDefault();
+  const cur = document.getElementById("inCurPass").value;
+  const nw = document.getElementById("inNewPass").value;
+  const cf = document.getElementById("inConfPass").value;
+  if (nw.trim().length < 4) {
+    toast("Passcode must be at least 4 characters.", true);
+    return;
+  }
+  if (nw !== cf) {
+    toast("New passcode and confirmation do not match.", true);
+    return;
+  }
+  if (passcodeConfigured && !cur) {
+    toast("Enter your current passcode to update it.", true);
+    return;
+  }
+  try {
+    const res = await rpc("SetParentPasscode", {
+      currentPasscode: cur,
+      newPasscode: nw,
+      disable: false
+    });
+    passcodeConfigured = !!res.passcodeConfigured;
+    unlockToken = res.unlockToken || "";
+    document.getElementById("inCurPass").value = "";
+    document.getElementById("inNewPass").value = "";
+    document.getElementById("inConfPass").value = "";
+    updatePasscodeUI();
+    updateDownloadLink();
+    await Promise.all([loadSettings(), loadCartridges()]);
+    toast("Parent passcode enabled & saved!");
+  } catch (e) { toast("Passcode update failed: " + e.message, true); }
+}
+
+async function removePasscode() {
+  const cur = document.getElementById("inCurPass").value;
+  if (!cur) {
+    toast("Enter your current passcode first to remove the lock.", true);
+    return;
+  }
+  if (!confirm("Remove the Parent Passcode lock? Anyone who scans the QR code will be able to access Parent Connect.")) return;
+  try {
+    const res = await rpc("SetParentPasscode", {
+      currentPasscode: cur,
+      disable: true
+    });
+    passcodeConfigured = !!res.passcodeConfigured;
+    unlockToken = "";
+    document.getElementById("inCurPass").value = "";
+    document.getElementById("inNewPass").value = "";
+    document.getElementById("inConfPass").value = "";
+    updatePasscodeUI();
+    updateDownloadLink();
+    await Promise.all([loadSettings(), loadCartridges()]);
+    toast("Parent passcode removed.");
+  } catch (e) { toast("Remove failed: " + e.message, true); }
+}
+
+async function boot() {
+  try {
+    const st = await rpc("GetAuthStatus", {});
+    passcodeConfigured = !!st.passcodeConfigured;
+    if (st.passcodeConfigured && !st.unlocked) {
+      const msg = st.lockoutRemainingSec > 0 ? ("Too many failed attempts. Retry in " + st.lockoutRemainingSec + "s.") : "";
+      showLockedView(msg);
+    } else {
+      showUnlockedView();
+    }
+  } catch (e) {
+    toast("Unable to reach console: " + e.message, true);
+  }
+}
+
+boot();
 </script>
 </body>
 </html>

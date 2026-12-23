@@ -11,6 +11,10 @@ option go_package = "github.com/aren55555/rg35xx-pro/internal/settingspb;setting
 // sessions. It supports Connect JSON (browser portal), Connect binary protobuf,
 // and gRPC-Web clients over the same HTTP handler.
 service ParentService {
+  rpc GetAuthStatus(GetAuthStatusRequest) returns (GetAuthStatusResponse);
+  rpc UnlockParent(UnlockParentRequest) returns (UnlockParentResponse);
+  rpc SetParentPasscode(SetParentPasscodeRequest) returns (SetParentPasscodeResponse);
+
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
   rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
@@ -26,6 +30,38 @@ service ParentService {
   rpc UninstallCartridge(UninstallCartridgeRequest) returns (UninstallCartridgeResponse);
   rpc DiscoverCartridges(DiscoverCartridgesRequest) returns (DiscoverCartridgesResponse);
   rpc InstallRemoteCartridge(InstallRemoteCartridgeRequest) returns (InstallRemoteCartridgeResponse);
+}
+
+message GetAuthStatusRequest {}
+
+message GetAuthStatusResponse {
+  bool passcode_configured = 1;
+  bool unlocked = 2;
+  uint32 lockout_remaining_sec = 3;
+  uint32 failed_attempts = 4;
+}
+
+message UnlockParentRequest {
+  string passcode = 1;
+}
+
+message UnlockParentResponse {
+  bool unlocked = 1;
+  string unlock_token = 2;
+}
+
+message SetParentPasscodeRequest {
+  // Required when a passcode is already configured.
+  string current_passcode = 1;
+  // New passcode (4..64 chars). Ignored when disable=true.
+  string new_passcode = 2;
+  // Set true (with valid current_passcode) to remove the parent passcode lock.
+  bool disable = 3;
+}
+
+message SetParentPasscodeResponse {
+  bool passcode_configured = 1;
+  string unlock_token = 2;
 }
 
 message GetStatusRequest {}

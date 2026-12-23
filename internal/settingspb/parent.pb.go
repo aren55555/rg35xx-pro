@@ -73,6 +73,321 @@ func (RemoteCartridgeStatus) EnumDescriptor() ([]byte, []int) {
 	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{0}
 }
 
+type GetAuthStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAuthStatusRequest) Reset() {
+	*x = GetAuthStatusRequest{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAuthStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAuthStatusRequest) ProtoMessage() {}
+
+func (x *GetAuthStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAuthStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetAuthStatusRequest) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{0}
+}
+
+type GetAuthStatusResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	PasscodeConfigured  bool                   `protobuf:"varint,1,opt,name=passcode_configured,json=passcodeConfigured,proto3" json:"passcode_configured,omitempty"`
+	Unlocked            bool                   `protobuf:"varint,2,opt,name=unlocked,proto3" json:"unlocked,omitempty"`
+	LockoutRemainingSec uint32                 `protobuf:"varint,3,opt,name=lockout_remaining_sec,json=lockoutRemainingSec,proto3" json:"lockout_remaining_sec,omitempty"`
+	FailedAttempts      uint32                 `protobuf:"varint,4,opt,name=failed_attempts,json=failedAttempts,proto3" json:"failed_attempts,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *GetAuthStatusResponse) Reset() {
+	*x = GetAuthStatusResponse{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAuthStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAuthStatusResponse) ProtoMessage() {}
+
+func (x *GetAuthStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAuthStatusResponse.ProtoReflect.Descriptor instead.
+func (*GetAuthStatusResponse) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetAuthStatusResponse) GetPasscodeConfigured() bool {
+	if x != nil {
+		return x.PasscodeConfigured
+	}
+	return false
+}
+
+func (x *GetAuthStatusResponse) GetUnlocked() bool {
+	if x != nil {
+		return x.Unlocked
+	}
+	return false
+}
+
+func (x *GetAuthStatusResponse) GetLockoutRemainingSec() uint32 {
+	if x != nil {
+		return x.LockoutRemainingSec
+	}
+	return 0
+}
+
+func (x *GetAuthStatusResponse) GetFailedAttempts() uint32 {
+	if x != nil {
+		return x.FailedAttempts
+	}
+	return 0
+}
+
+type UnlockParentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Passcode      string                 `protobuf:"bytes,1,opt,name=passcode,proto3" json:"passcode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlockParentRequest) Reset() {
+	*x = UnlockParentRequest{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlockParentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlockParentRequest) ProtoMessage() {}
+
+func (x *UnlockParentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlockParentRequest.ProtoReflect.Descriptor instead.
+func (*UnlockParentRequest) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *UnlockParentRequest) GetPasscode() string {
+	if x != nil {
+		return x.Passcode
+	}
+	return ""
+}
+
+type UnlockParentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Unlocked      bool                   `protobuf:"varint,1,opt,name=unlocked,proto3" json:"unlocked,omitempty"`
+	UnlockToken   string                 `protobuf:"bytes,2,opt,name=unlock_token,json=unlockToken,proto3" json:"unlock_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlockParentResponse) Reset() {
+	*x = UnlockParentResponse{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlockParentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlockParentResponse) ProtoMessage() {}
+
+func (x *UnlockParentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlockParentResponse.ProtoReflect.Descriptor instead.
+func (*UnlockParentResponse) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UnlockParentResponse) GetUnlocked() bool {
+	if x != nil {
+		return x.Unlocked
+	}
+	return false
+}
+
+func (x *UnlockParentResponse) GetUnlockToken() string {
+	if x != nil {
+		return x.UnlockToken
+	}
+	return ""
+}
+
+type SetParentPasscodeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required when a passcode is already configured.
+	CurrentPasscode string `protobuf:"bytes,1,opt,name=current_passcode,json=currentPasscode,proto3" json:"current_passcode,omitempty"`
+	// New passcode (4..64 chars). Ignored when disable=true.
+	NewPasscode string `protobuf:"bytes,2,opt,name=new_passcode,json=newPasscode,proto3" json:"new_passcode,omitempty"`
+	// Set true (with valid current_passcode) to remove the parent passcode lock.
+	Disable       bool `protobuf:"varint,3,opt,name=disable,proto3" json:"disable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetParentPasscodeRequest) Reset() {
+	*x = SetParentPasscodeRequest{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetParentPasscodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetParentPasscodeRequest) ProtoMessage() {}
+
+func (x *SetParentPasscodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetParentPasscodeRequest.ProtoReflect.Descriptor instead.
+func (*SetParentPasscodeRequest) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SetParentPasscodeRequest) GetCurrentPasscode() string {
+	if x != nil {
+		return x.CurrentPasscode
+	}
+	return ""
+}
+
+func (x *SetParentPasscodeRequest) GetNewPasscode() string {
+	if x != nil {
+		return x.NewPasscode
+	}
+	return ""
+}
+
+func (x *SetParentPasscodeRequest) GetDisable() bool {
+	if x != nil {
+		return x.Disable
+	}
+	return false
+}
+
+type SetParentPasscodeResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	PasscodeConfigured bool                   `protobuf:"varint,1,opt,name=passcode_configured,json=passcodeConfigured,proto3" json:"passcode_configured,omitempty"`
+	UnlockToken        string                 `protobuf:"bytes,2,opt,name=unlock_token,json=unlockToken,proto3" json:"unlock_token,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *SetParentPasscodeResponse) Reset() {
+	*x = SetParentPasscodeResponse{}
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetParentPasscodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetParentPasscodeResponse) ProtoMessage() {}
+
+func (x *SetParentPasscodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetParentPasscodeResponse.ProtoReflect.Descriptor instead.
+func (*SetParentPasscodeResponse) Descriptor() ([]byte, []int) {
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SetParentPasscodeResponse) GetPasscodeConfigured() bool {
+	if x != nil {
+		return x.PasscodeConfigured
+	}
+	return false
+}
+
+func (x *SetParentPasscodeResponse) GetUnlockToken() string {
+	if x != nil {
+		return x.UnlockToken
+	}
+	return ""
+}
+
 type GetStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -81,7 +396,7 @@ type GetStatusRequest struct {
 
 func (x *GetStatusRequest) Reset() {
 	*x = GetStatusRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[0]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -93,7 +408,7 @@ func (x *GetStatusRequest) String() string {
 func (*GetStatusRequest) ProtoMessage() {}
 
 func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[0]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -106,7 +421,7 @@ func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetStatusRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{0}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{6}
 }
 
 type GetStatusResponse struct {
@@ -132,7 +447,7 @@ type GetStatusResponse struct {
 
 func (x *GetStatusResponse) Reset() {
 	*x = GetStatusResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[1]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -144,7 +459,7 @@ func (x *GetStatusResponse) String() string {
 func (*GetStatusResponse) ProtoMessage() {}
 
 func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[1]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -157,7 +472,7 @@ func (x *GetStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetStatusResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{1}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetStatusResponse) GetDevice() string {
@@ -273,7 +588,7 @@ type GetSettingsRequest struct {
 
 func (x *GetSettingsRequest) Reset() {
 	*x = GetSettingsRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[2]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -285,7 +600,7 @@ func (x *GetSettingsRequest) String() string {
 func (*GetSettingsRequest) ProtoMessage() {}
 
 func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[2]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -298,7 +613,7 @@ func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{2}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{8}
 }
 
 type GetSettingsResponse struct {
@@ -310,7 +625,7 @@ type GetSettingsResponse struct {
 
 func (x *GetSettingsResponse) Reset() {
 	*x = GetSettingsResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[3]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -322,7 +637,7 @@ func (x *GetSettingsResponse) String() string {
 func (*GetSettingsResponse) ProtoMessage() {}
 
 func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[3]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -335,7 +650,7 @@ func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{3}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetSettingsResponse) GetSettings() *DeviceSettings {
@@ -354,7 +669,7 @@ type UpdateSettingsRequest struct {
 
 func (x *UpdateSettingsRequest) Reset() {
 	*x = UpdateSettingsRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[4]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -366,7 +681,7 @@ func (x *UpdateSettingsRequest) String() string {
 func (*UpdateSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[4]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -379,7 +694,7 @@ func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{4}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateSettingsRequest) GetSettings() *DeviceSettings {
@@ -398,7 +713,7 @@ type UpdateSettingsResponse struct {
 
 func (x *UpdateSettingsResponse) Reset() {
 	*x = UpdateSettingsResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[5]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -410,7 +725,7 @@ func (x *UpdateSettingsResponse) String() string {
 func (*UpdateSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[5]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -423,7 +738,7 @@ func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{5}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateSettingsResponse) GetSettings() *DeviceSettings {
@@ -442,7 +757,7 @@ type ImportSettingsBinaryRequest struct {
 
 func (x *ImportSettingsBinaryRequest) Reset() {
 	*x = ImportSettingsBinaryRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[6]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -454,7 +769,7 @@ func (x *ImportSettingsBinaryRequest) String() string {
 func (*ImportSettingsBinaryRequest) ProtoMessage() {}
 
 func (x *ImportSettingsBinaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[6]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -467,7 +782,7 @@ func (x *ImportSettingsBinaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSettingsBinaryRequest.ProtoReflect.Descriptor instead.
 func (*ImportSettingsBinaryRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{6}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ImportSettingsBinaryRequest) GetSettingsPb() []byte {
@@ -486,7 +801,7 @@ type ImportSettingsBinaryResponse struct {
 
 func (x *ImportSettingsBinaryResponse) Reset() {
 	*x = ImportSettingsBinaryResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[7]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -498,7 +813,7 @@ func (x *ImportSettingsBinaryResponse) String() string {
 func (*ImportSettingsBinaryResponse) ProtoMessage() {}
 
 func (x *ImportSettingsBinaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[7]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -511,7 +826,7 @@ func (x *ImportSettingsBinaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSettingsBinaryResponse.ProtoReflect.Descriptor instead.
 func (*ImportSettingsBinaryResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{7}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ImportSettingsBinaryResponse) GetSettings() *DeviceSettings {
@@ -532,7 +847,7 @@ type SyncClockRequest struct {
 
 func (x *SyncClockRequest) Reset() {
 	*x = SyncClockRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[8]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -544,7 +859,7 @@ func (x *SyncClockRequest) String() string {
 func (*SyncClockRequest) ProtoMessage() {}
 
 func (x *SyncClockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[8]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -557,7 +872,7 @@ func (x *SyncClockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncClockRequest.ProtoReflect.Descriptor instead.
 func (*SyncClockRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{8}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SyncClockRequest) GetUnixSec() int64 {
@@ -593,7 +908,7 @@ type SyncClockResponse struct {
 
 func (x *SyncClockResponse) Reset() {
 	*x = SyncClockResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[9]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -605,7 +920,7 @@ func (x *SyncClockResponse) String() string {
 func (*SyncClockResponse) ProtoMessage() {}
 
 func (x *SyncClockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[9]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -618,7 +933,7 @@ func (x *SyncClockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncClockResponse.ProtoReflect.Descriptor instead.
 func (*SyncClockResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{9}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SyncClockResponse) GetOk() bool {
@@ -657,7 +972,7 @@ type PingRequest struct {
 
 func (x *PingRequest) Reset() {
 	*x = PingRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[10]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -669,7 +984,7 @@ func (x *PingRequest) String() string {
 func (*PingRequest) ProtoMessage() {}
 
 func (x *PingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[10]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -682,7 +997,7 @@ func (x *PingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingRequest.ProtoReflect.Descriptor instead.
 func (*PingRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{10}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{16}
 }
 
 type PingResponse struct {
@@ -694,7 +1009,7 @@ type PingResponse struct {
 
 func (x *PingResponse) Reset() {
 	*x = PingResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[11]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -706,7 +1021,7 @@ func (x *PingResponse) String() string {
 func (*PingResponse) ProtoMessage() {}
 
 func (x *PingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[11]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -719,7 +1034,7 @@ func (x *PingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingResponse.ProtoReflect.Descriptor instead.
 func (*PingResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{11}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PingResponse) GetOk() bool {
@@ -738,7 +1053,7 @@ type SetThemeRequest struct {
 
 func (x *SetThemeRequest) Reset() {
 	*x = SetThemeRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[12]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +1065,7 @@ func (x *SetThemeRequest) String() string {
 func (*SetThemeRequest) ProtoMessage() {}
 
 func (x *SetThemeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[12]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +1078,7 @@ func (x *SetThemeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetThemeRequest.ProtoReflect.Descriptor instead.
 func (*SetThemeRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{12}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetThemeRequest) GetTheme() ColorTheme {
@@ -782,7 +1097,7 @@ type SetThemeResponse struct {
 
 func (x *SetThemeResponse) Reset() {
 	*x = SetThemeResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[13]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +1109,7 @@ func (x *SetThemeResponse) String() string {
 func (*SetThemeResponse) ProtoMessage() {}
 
 func (x *SetThemeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[13]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +1122,7 @@ func (x *SetThemeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetThemeResponse.ProtoReflect.Descriptor instead.
 func (*SetThemeResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{13}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetThemeResponse) GetTheme() ColorTheme {
@@ -827,7 +1142,7 @@ type AdjustSessionRequest struct {
 
 func (x *AdjustSessionRequest) Reset() {
 	*x = AdjustSessionRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[14]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -839,7 +1154,7 @@ func (x *AdjustSessionRequest) String() string {
 func (*AdjustSessionRequest) ProtoMessage() {}
 
 func (x *AdjustSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[14]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -852,7 +1167,7 @@ func (x *AdjustSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdjustSessionRequest.ProtoReflect.Descriptor instead.
 func (*AdjustSessionRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{14}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AdjustSessionRequest) GetAddMinutes() uint32 {
@@ -878,7 +1193,7 @@ type AdjustSessionResponse struct {
 
 func (x *AdjustSessionResponse) Reset() {
 	*x = AdjustSessionResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[15]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +1205,7 @@ func (x *AdjustSessionResponse) String() string {
 func (*AdjustSessionResponse) ProtoMessage() {}
 
 func (x *AdjustSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[15]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +1218,7 @@ func (x *AdjustSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdjustSessionResponse.ProtoReflect.Descriptor instead.
 func (*AdjustSessionResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{15}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AdjustSessionResponse) GetSessionRemainingSec() uint32 {
@@ -921,7 +1236,7 @@ type DisconnectRequest struct {
 
 func (x *DisconnectRequest) Reset() {
 	*x = DisconnectRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[16]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -933,7 +1248,7 @@ func (x *DisconnectRequest) String() string {
 func (*DisconnectRequest) ProtoMessage() {}
 
 func (x *DisconnectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[16]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -946,7 +1261,7 @@ func (x *DisconnectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{16}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{22}
 }
 
 type DisconnectResponse struct {
@@ -958,7 +1273,7 @@ type DisconnectResponse struct {
 
 func (x *DisconnectResponse) Reset() {
 	*x = DisconnectResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[17]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -970,7 +1285,7 @@ func (x *DisconnectResponse) String() string {
 func (*DisconnectResponse) ProtoMessage() {}
 
 func (x *DisconnectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[17]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -983,7 +1298,7 @@ func (x *DisconnectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectResponse.ProtoReflect.Descriptor instead.
 func (*DisconnectResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{17}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DisconnectResponse) GetOk() bool {
@@ -1005,7 +1320,7 @@ type InstalledCartridge struct {
 
 func (x *InstalledCartridge) Reset() {
 	*x = InstalledCartridge{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[18]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1017,7 +1332,7 @@ func (x *InstalledCartridge) String() string {
 func (*InstalledCartridge) ProtoMessage() {}
 
 func (x *InstalledCartridge) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[18]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1030,7 +1345,7 @@ func (x *InstalledCartridge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstalledCartridge.ProtoReflect.Descriptor instead.
 func (*InstalledCartridge) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{18}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *InstalledCartridge) GetManifest() *CartridgeManifest {
@@ -1069,7 +1384,7 @@ type ListCartridgesRequest struct {
 
 func (x *ListCartridgesRequest) Reset() {
 	*x = ListCartridgesRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[19]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1396,7 @@ func (x *ListCartridgesRequest) String() string {
 func (*ListCartridgesRequest) ProtoMessage() {}
 
 func (x *ListCartridgesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[19]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1409,7 @@ func (x *ListCartridgesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCartridgesRequest.ProtoReflect.Descriptor instead.
 func (*ListCartridgesRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{19}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{25}
 }
 
 type ListCartridgesResponse struct {
@@ -1106,7 +1421,7 @@ type ListCartridgesResponse struct {
 
 func (x *ListCartridgesResponse) Reset() {
 	*x = ListCartridgesResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[20]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1118,7 +1433,7 @@ func (x *ListCartridgesResponse) String() string {
 func (*ListCartridgesResponse) ProtoMessage() {}
 
 func (x *ListCartridgesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[20]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1131,7 +1446,7 @@ func (x *ListCartridgesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCartridgesResponse.ProtoReflect.Descriptor instead.
 func (*ListCartridgesResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{20}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListCartridgesResponse) GetCartridges() []*InstalledCartridge {
@@ -1151,7 +1466,7 @@ type InstallCartridgeRequest struct {
 
 func (x *InstallCartridgeRequest) Reset() {
 	*x = InstallCartridgeRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[21]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1163,7 +1478,7 @@ func (x *InstallCartridgeRequest) String() string {
 func (*InstallCartridgeRequest) ProtoMessage() {}
 
 func (x *InstallCartridgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[21]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1176,7 +1491,7 @@ func (x *InstallCartridgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallCartridgeRequest.ProtoReflect.Descriptor instead.
 func (*InstallCartridgeRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{21}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *InstallCartridgeRequest) GetArchiveGz() []byte {
@@ -1203,7 +1518,7 @@ type InstallCartridgeResponse struct {
 
 func (x *InstallCartridgeResponse) Reset() {
 	*x = InstallCartridgeResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[22]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1215,7 +1530,7 @@ func (x *InstallCartridgeResponse) String() string {
 func (*InstallCartridgeResponse) ProtoMessage() {}
 
 func (x *InstallCartridgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[22]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1228,7 +1543,7 @@ func (x *InstallCartridgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallCartridgeResponse.ProtoReflect.Descriptor instead.
 func (*InstallCartridgeResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{22}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *InstallCartridgeResponse) GetCartridge() *InstalledCartridge {
@@ -1255,7 +1570,7 @@ type UninstallCartridgeRequest struct {
 
 func (x *UninstallCartridgeRequest) Reset() {
 	*x = UninstallCartridgeRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[23]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1267,7 +1582,7 @@ func (x *UninstallCartridgeRequest) String() string {
 func (*UninstallCartridgeRequest) ProtoMessage() {}
 
 func (x *UninstallCartridgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[23]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1280,7 +1595,7 @@ func (x *UninstallCartridgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UninstallCartridgeRequest.ProtoReflect.Descriptor instead.
 func (*UninstallCartridgeRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{23}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UninstallCartridgeRequest) GetId() string {
@@ -1307,7 +1622,7 @@ type UninstallCartridgeResponse struct {
 
 func (x *UninstallCartridgeResponse) Reset() {
 	*x = UninstallCartridgeResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[24]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1319,7 +1634,7 @@ func (x *UninstallCartridgeResponse) String() string {
 func (*UninstallCartridgeResponse) ProtoMessage() {}
 
 func (x *UninstallCartridgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[24]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1332,7 +1647,7 @@ func (x *UninstallCartridgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UninstallCartridgeResponse.ProtoReflect.Descriptor instead.
 func (*UninstallCartridgeResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{24}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UninstallCartridgeResponse) GetId() string {
@@ -1364,7 +1679,7 @@ type DiscoveredCartridge struct {
 
 func (x *DiscoveredCartridge) Reset() {
 	*x = DiscoveredCartridge{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[25]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1376,7 +1691,7 @@ func (x *DiscoveredCartridge) String() string {
 func (*DiscoveredCartridge) ProtoMessage() {}
 
 func (x *DiscoveredCartridge) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[25]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1389,7 +1704,7 @@ func (x *DiscoveredCartridge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoveredCartridge.ProtoReflect.Descriptor instead.
 func (*DiscoveredCartridge) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{25}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DiscoveredCartridge) GetEntry() *CatalogEntry {
@@ -1452,7 +1767,7 @@ type CatalogError struct {
 
 func (x *CatalogError) Reset() {
 	*x = CatalogError{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[26]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +1779,7 @@ func (x *CatalogError) String() string {
 func (*CatalogError) ProtoMessage() {}
 
 func (x *CatalogError) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[26]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,7 +1792,7 @@ func (x *CatalogError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogError.ProtoReflect.Descriptor instead.
 func (*CatalogError) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{26}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CatalogError) GetPublisherId() string {
@@ -1512,7 +1827,7 @@ type DiscoverCartridgesRequest struct {
 
 func (x *DiscoverCartridgesRequest) Reset() {
 	*x = DiscoverCartridgesRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[27]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1524,7 +1839,7 @@ func (x *DiscoverCartridgesRequest) String() string {
 func (*DiscoverCartridgesRequest) ProtoMessage() {}
 
 func (x *DiscoverCartridgesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[27]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1537,7 +1852,7 @@ func (x *DiscoverCartridgesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverCartridgesRequest.ProtoReflect.Descriptor instead.
 func (*DiscoverCartridgesRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{27}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DiscoverCartridgesRequest) GetCatalogUrl() string {
@@ -1557,7 +1872,7 @@ type DiscoverCartridgesResponse struct {
 
 func (x *DiscoverCartridgesResponse) Reset() {
 	*x = DiscoverCartridgesResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[28]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1569,7 +1884,7 @@ func (x *DiscoverCartridgesResponse) String() string {
 func (*DiscoverCartridgesResponse) ProtoMessage() {}
 
 func (x *DiscoverCartridgesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[28]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1582,7 +1897,7 @@ func (x *DiscoverCartridgesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverCartridgesResponse.ProtoReflect.Descriptor instead.
 func (*DiscoverCartridgesResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{28}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DiscoverCartridgesResponse) GetCartridges() []*DiscoveredCartridge {
@@ -1609,7 +1924,7 @@ type InstallRemoteCartridgeRequest struct {
 
 func (x *InstallRemoteCartridgeRequest) Reset() {
 	*x = InstallRemoteCartridgeRequest{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[29]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1621,7 +1936,7 @@ func (x *InstallRemoteCartridgeRequest) String() string {
 func (*InstallRemoteCartridgeRequest) ProtoMessage() {}
 
 func (x *InstallRemoteCartridgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[29]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1634,7 +1949,7 @@ func (x *InstallRemoteCartridgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallRemoteCartridgeRequest.ProtoReflect.Descriptor instead.
 func (*InstallRemoteCartridgeRequest) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{29}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *InstallRemoteCartridgeRequest) GetCatalogUrl() string {
@@ -1661,7 +1976,7 @@ type InstallRemoteCartridgeResponse struct {
 
 func (x *InstallRemoteCartridgeResponse) Reset() {
 	*x = InstallRemoteCartridgeResponse{}
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[30]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1673,7 +1988,7 @@ func (x *InstallRemoteCartridgeResponse) String() string {
 func (*InstallRemoteCartridgeResponse) ProtoMessage() {}
 
 func (x *InstallRemoteCartridgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gaymboiii_v1_parent_proto_msgTypes[30]
+	mi := &file_gaymboiii_v1_parent_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1686,7 +2001,7 @@ func (x *InstallRemoteCartridgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallRemoteCartridgeResponse.ProtoReflect.Descriptor instead.
 func (*InstallRemoteCartridgeResponse) Descriptor() ([]byte, []int) {
-	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{30}
+	return file_gaymboiii_v1_parent_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *InstallRemoteCartridgeResponse) GetCartridge() *InstalledCartridge {
@@ -1707,7 +2022,25 @@ var File_gaymboiii_v1_parent_proto protoreflect.FileDescriptor
 
 const file_gaymboiii_v1_parent_proto_rawDesc = "" +
 	"\n" +
-	"\x19gaymboiii/v1/parent.proto\x12\fgaymboiii.v1\x1a\x1cgaymboiii/v1/cartridge.proto\x1a\x1bgaymboiii/v1/settings.proto\"\x12\n" +
+	"\x19gaymboiii/v1/parent.proto\x12\fgaymboiii.v1\x1a\x1cgaymboiii/v1/cartridge.proto\x1a\x1bgaymboiii/v1/settings.proto\"\x16\n" +
+	"\x14GetAuthStatusRequest\"\xc1\x01\n" +
+	"\x15GetAuthStatusResponse\x12/\n" +
+	"\x13passcode_configured\x18\x01 \x01(\bR\x12passcodeConfigured\x12\x1a\n" +
+	"\bunlocked\x18\x02 \x01(\bR\bunlocked\x122\n" +
+	"\x15lockout_remaining_sec\x18\x03 \x01(\rR\x13lockoutRemainingSec\x12'\n" +
+	"\x0ffailed_attempts\x18\x04 \x01(\rR\x0efailedAttempts\"1\n" +
+	"\x13UnlockParentRequest\x12\x1a\n" +
+	"\bpasscode\x18\x01 \x01(\tR\bpasscode\"U\n" +
+	"\x14UnlockParentResponse\x12\x1a\n" +
+	"\bunlocked\x18\x01 \x01(\bR\bunlocked\x12!\n" +
+	"\funlock_token\x18\x02 \x01(\tR\vunlockToken\"\x82\x01\n" +
+	"\x18SetParentPasscodeRequest\x12)\n" +
+	"\x10current_passcode\x18\x01 \x01(\tR\x0fcurrentPasscode\x12!\n" +
+	"\fnew_passcode\x18\x02 \x01(\tR\vnewPasscode\x12\x18\n" +
+	"\adisable\x18\x03 \x01(\bR\adisable\"o\n" +
+	"\x19SetParentPasscodeResponse\x12/\n" +
+	"\x13passcode_configured\x18\x01 \x01(\bR\x12passcodeConfigured\x12!\n" +
+	"\funlock_token\x18\x02 \x01(\tR\vunlockToken\"\x12\n" +
 	"\x10GetStatusRequest\"\xeb\x03\n" +
 	"\x11GetStatusResponse\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
@@ -1824,9 +2157,11 @@ const file_gaymboiii_v1_parent_proto_rawDesc = "" +
 	"#REMOTE_CARTRIDGE_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!REMOTE_CARTRIDGE_STATUS_AVAILABLE\x10\x01\x12,\n" +
 	"(REMOTE_CARTRIDGE_STATUS_UPDATE_AVAILABLE\x10\x02\x12%\n" +
-	"!REMOTE_CARTRIDGE_STATUS_INSTALLED\x10\x032\x87\n" +
-	"\n" +
-	"\rParentService\x12L\n" +
+	"!REMOTE_CARTRIDGE_STATUS_INSTALLED\x10\x032\x9e\f\n" +
+	"\rParentService\x12X\n" +
+	"\rGetAuthStatus\x12\".gaymboiii.v1.GetAuthStatusRequest\x1a#.gaymboiii.v1.GetAuthStatusResponse\x12U\n" +
+	"\fUnlockParent\x12!.gaymboiii.v1.UnlockParentRequest\x1a\".gaymboiii.v1.UnlockParentResponse\x12d\n" +
+	"\x11SetParentPasscode\x12&.gaymboiii.v1.SetParentPasscodeRequest\x1a'.gaymboiii.v1.SetParentPasscodeResponse\x12L\n" +
 	"\tGetStatus\x12\x1e.gaymboiii.v1.GetStatusRequest\x1a\x1f.gaymboiii.v1.GetStatusResponse\x12R\n" +
 	"\vGetSettings\x12 .gaymboiii.v1.GetSettingsRequest\x1a!.gaymboiii.v1.GetSettingsResponse\x12[\n" +
 	"\x0eUpdateSettings\x12#.gaymboiii.v1.UpdateSettingsRequest\x1a$.gaymboiii.v1.UpdateSettingsResponse\x12m\n" +
@@ -1856,90 +2191,102 @@ func file_gaymboiii_v1_parent_proto_rawDescGZIP() []byte {
 }
 
 var file_gaymboiii_v1_parent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_gaymboiii_v1_parent_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_gaymboiii_v1_parent_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_gaymboiii_v1_parent_proto_goTypes = []any{
 	(RemoteCartridgeStatus)(0),             // 0: gaymboiii.v1.RemoteCartridgeStatus
-	(*GetStatusRequest)(nil),               // 1: gaymboiii.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),              // 2: gaymboiii.v1.GetStatusResponse
-	(*GetSettingsRequest)(nil),             // 3: gaymboiii.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),            // 4: gaymboiii.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),          // 5: gaymboiii.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),         // 6: gaymboiii.v1.UpdateSettingsResponse
-	(*ImportSettingsBinaryRequest)(nil),    // 7: gaymboiii.v1.ImportSettingsBinaryRequest
-	(*ImportSettingsBinaryResponse)(nil),   // 8: gaymboiii.v1.ImportSettingsBinaryResponse
-	(*SyncClockRequest)(nil),               // 9: gaymboiii.v1.SyncClockRequest
-	(*SyncClockResponse)(nil),              // 10: gaymboiii.v1.SyncClockResponse
-	(*PingRequest)(nil),                    // 11: gaymboiii.v1.PingRequest
-	(*PingResponse)(nil),                   // 12: gaymboiii.v1.PingResponse
-	(*SetThemeRequest)(nil),                // 13: gaymboiii.v1.SetThemeRequest
-	(*SetThemeResponse)(nil),               // 14: gaymboiii.v1.SetThemeResponse
-	(*AdjustSessionRequest)(nil),           // 15: gaymboiii.v1.AdjustSessionRequest
-	(*AdjustSessionResponse)(nil),          // 16: gaymboiii.v1.AdjustSessionResponse
-	(*DisconnectRequest)(nil),              // 17: gaymboiii.v1.DisconnectRequest
-	(*DisconnectResponse)(nil),             // 18: gaymboiii.v1.DisconnectResponse
-	(*InstalledCartridge)(nil),             // 19: gaymboiii.v1.InstalledCartridge
-	(*ListCartridgesRequest)(nil),          // 20: gaymboiii.v1.ListCartridgesRequest
-	(*ListCartridgesResponse)(nil),         // 21: gaymboiii.v1.ListCartridgesResponse
-	(*InstallCartridgeRequest)(nil),        // 22: gaymboiii.v1.InstallCartridgeRequest
-	(*InstallCartridgeResponse)(nil),       // 23: gaymboiii.v1.InstallCartridgeResponse
-	(*UninstallCartridgeRequest)(nil),      // 24: gaymboiii.v1.UninstallCartridgeRequest
-	(*UninstallCartridgeResponse)(nil),     // 25: gaymboiii.v1.UninstallCartridgeResponse
-	(*DiscoveredCartridge)(nil),            // 26: gaymboiii.v1.DiscoveredCartridge
-	(*CatalogError)(nil),                   // 27: gaymboiii.v1.CatalogError
-	(*DiscoverCartridgesRequest)(nil),      // 28: gaymboiii.v1.DiscoverCartridgesRequest
-	(*DiscoverCartridgesResponse)(nil),     // 29: gaymboiii.v1.DiscoverCartridgesResponse
-	(*InstallRemoteCartridgeRequest)(nil),  // 30: gaymboiii.v1.InstallRemoteCartridgeRequest
-	(*InstallRemoteCartridgeResponse)(nil), // 31: gaymboiii.v1.InstallRemoteCartridgeResponse
-	(*DeviceSettings)(nil),                 // 32: gaymboiii.v1.DeviceSettings
-	(ColorTheme)(0),                        // 33: gaymboiii.v1.ColorTheme
-	(*CartridgeManifest)(nil),              // 34: gaymboiii.v1.CartridgeManifest
-	(*CatalogEntry)(nil),                   // 35: gaymboiii.v1.CatalogEntry
+	(*GetAuthStatusRequest)(nil),           // 1: gaymboiii.v1.GetAuthStatusRequest
+	(*GetAuthStatusResponse)(nil),          // 2: gaymboiii.v1.GetAuthStatusResponse
+	(*UnlockParentRequest)(nil),            // 3: gaymboiii.v1.UnlockParentRequest
+	(*UnlockParentResponse)(nil),           // 4: gaymboiii.v1.UnlockParentResponse
+	(*SetParentPasscodeRequest)(nil),       // 5: gaymboiii.v1.SetParentPasscodeRequest
+	(*SetParentPasscodeResponse)(nil),      // 6: gaymboiii.v1.SetParentPasscodeResponse
+	(*GetStatusRequest)(nil),               // 7: gaymboiii.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),              // 8: gaymboiii.v1.GetStatusResponse
+	(*GetSettingsRequest)(nil),             // 9: gaymboiii.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),            // 10: gaymboiii.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),          // 11: gaymboiii.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),         // 12: gaymboiii.v1.UpdateSettingsResponse
+	(*ImportSettingsBinaryRequest)(nil),    // 13: gaymboiii.v1.ImportSettingsBinaryRequest
+	(*ImportSettingsBinaryResponse)(nil),   // 14: gaymboiii.v1.ImportSettingsBinaryResponse
+	(*SyncClockRequest)(nil),               // 15: gaymboiii.v1.SyncClockRequest
+	(*SyncClockResponse)(nil),              // 16: gaymboiii.v1.SyncClockResponse
+	(*PingRequest)(nil),                    // 17: gaymboiii.v1.PingRequest
+	(*PingResponse)(nil),                   // 18: gaymboiii.v1.PingResponse
+	(*SetThemeRequest)(nil),                // 19: gaymboiii.v1.SetThemeRequest
+	(*SetThemeResponse)(nil),               // 20: gaymboiii.v1.SetThemeResponse
+	(*AdjustSessionRequest)(nil),           // 21: gaymboiii.v1.AdjustSessionRequest
+	(*AdjustSessionResponse)(nil),          // 22: gaymboiii.v1.AdjustSessionResponse
+	(*DisconnectRequest)(nil),              // 23: gaymboiii.v1.DisconnectRequest
+	(*DisconnectResponse)(nil),             // 24: gaymboiii.v1.DisconnectResponse
+	(*InstalledCartridge)(nil),             // 25: gaymboiii.v1.InstalledCartridge
+	(*ListCartridgesRequest)(nil),          // 26: gaymboiii.v1.ListCartridgesRequest
+	(*ListCartridgesResponse)(nil),         // 27: gaymboiii.v1.ListCartridgesResponse
+	(*InstallCartridgeRequest)(nil),        // 28: gaymboiii.v1.InstallCartridgeRequest
+	(*InstallCartridgeResponse)(nil),       // 29: gaymboiii.v1.InstallCartridgeResponse
+	(*UninstallCartridgeRequest)(nil),      // 30: gaymboiii.v1.UninstallCartridgeRequest
+	(*UninstallCartridgeResponse)(nil),     // 31: gaymboiii.v1.UninstallCartridgeResponse
+	(*DiscoveredCartridge)(nil),            // 32: gaymboiii.v1.DiscoveredCartridge
+	(*CatalogError)(nil),                   // 33: gaymboiii.v1.CatalogError
+	(*DiscoverCartridgesRequest)(nil),      // 34: gaymboiii.v1.DiscoverCartridgesRequest
+	(*DiscoverCartridgesResponse)(nil),     // 35: gaymboiii.v1.DiscoverCartridgesResponse
+	(*InstallRemoteCartridgeRequest)(nil),  // 36: gaymboiii.v1.InstallRemoteCartridgeRequest
+	(*InstallRemoteCartridgeResponse)(nil), // 37: gaymboiii.v1.InstallRemoteCartridgeResponse
+	(*DeviceSettings)(nil),                 // 38: gaymboiii.v1.DeviceSettings
+	(ColorTheme)(0),                        // 39: gaymboiii.v1.ColorTheme
+	(*CartridgeManifest)(nil),              // 40: gaymboiii.v1.CartridgeManifest
+	(*CatalogEntry)(nil),                   // 41: gaymboiii.v1.CatalogEntry
 }
 var file_gaymboiii_v1_parent_proto_depIdxs = []int32{
-	32, // 0: gaymboiii.v1.GetSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
-	32, // 1: gaymboiii.v1.UpdateSettingsRequest.settings:type_name -> gaymboiii.v1.DeviceSettings
-	32, // 2: gaymboiii.v1.UpdateSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
-	32, // 3: gaymboiii.v1.ImportSettingsBinaryResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
-	33, // 4: gaymboiii.v1.SetThemeRequest.theme:type_name -> gaymboiii.v1.ColorTheme
-	33, // 5: gaymboiii.v1.SetThemeResponse.theme:type_name -> gaymboiii.v1.ColorTheme
-	34, // 6: gaymboiii.v1.InstalledCartridge.manifest:type_name -> gaymboiii.v1.CartridgeManifest
-	19, // 7: gaymboiii.v1.ListCartridgesResponse.cartridges:type_name -> gaymboiii.v1.InstalledCartridge
-	19, // 8: gaymboiii.v1.InstallCartridgeResponse.cartridge:type_name -> gaymboiii.v1.InstalledCartridge
-	35, // 9: gaymboiii.v1.DiscoveredCartridge.entry:type_name -> gaymboiii.v1.CatalogEntry
+	38, // 0: gaymboiii.v1.GetSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
+	38, // 1: gaymboiii.v1.UpdateSettingsRequest.settings:type_name -> gaymboiii.v1.DeviceSettings
+	38, // 2: gaymboiii.v1.UpdateSettingsResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
+	38, // 3: gaymboiii.v1.ImportSettingsBinaryResponse.settings:type_name -> gaymboiii.v1.DeviceSettings
+	39, // 4: gaymboiii.v1.SetThemeRequest.theme:type_name -> gaymboiii.v1.ColorTheme
+	39, // 5: gaymboiii.v1.SetThemeResponse.theme:type_name -> gaymboiii.v1.ColorTheme
+	40, // 6: gaymboiii.v1.InstalledCartridge.manifest:type_name -> gaymboiii.v1.CartridgeManifest
+	25, // 7: gaymboiii.v1.ListCartridgesResponse.cartridges:type_name -> gaymboiii.v1.InstalledCartridge
+	25, // 8: gaymboiii.v1.InstallCartridgeResponse.cartridge:type_name -> gaymboiii.v1.InstalledCartridge
+	41, // 9: gaymboiii.v1.DiscoveredCartridge.entry:type_name -> gaymboiii.v1.CatalogEntry
 	0,  // 10: gaymboiii.v1.DiscoveredCartridge.status:type_name -> gaymboiii.v1.RemoteCartridgeStatus
-	26, // 11: gaymboiii.v1.DiscoverCartridgesResponse.cartridges:type_name -> gaymboiii.v1.DiscoveredCartridge
-	27, // 12: gaymboiii.v1.DiscoverCartridgesResponse.errors:type_name -> gaymboiii.v1.CatalogError
-	19, // 13: gaymboiii.v1.InstallRemoteCartridgeResponse.cartridge:type_name -> gaymboiii.v1.InstalledCartridge
-	1,  // 14: gaymboiii.v1.ParentService.GetStatus:input_type -> gaymboiii.v1.GetStatusRequest
-	3,  // 15: gaymboiii.v1.ParentService.GetSettings:input_type -> gaymboiii.v1.GetSettingsRequest
-	5,  // 16: gaymboiii.v1.ParentService.UpdateSettings:input_type -> gaymboiii.v1.UpdateSettingsRequest
-	7,  // 17: gaymboiii.v1.ParentService.ImportSettingsBinary:input_type -> gaymboiii.v1.ImportSettingsBinaryRequest
-	9,  // 18: gaymboiii.v1.ParentService.SyncClock:input_type -> gaymboiii.v1.SyncClockRequest
-	11, // 19: gaymboiii.v1.ParentService.Ping:input_type -> gaymboiii.v1.PingRequest
-	13, // 20: gaymboiii.v1.ParentService.SetTheme:input_type -> gaymboiii.v1.SetThemeRequest
-	15, // 21: gaymboiii.v1.ParentService.AdjustSession:input_type -> gaymboiii.v1.AdjustSessionRequest
-	17, // 22: gaymboiii.v1.ParentService.Disconnect:input_type -> gaymboiii.v1.DisconnectRequest
-	20, // 23: gaymboiii.v1.ParentService.ListCartridges:input_type -> gaymboiii.v1.ListCartridgesRequest
-	22, // 24: gaymboiii.v1.ParentService.InstallCartridge:input_type -> gaymboiii.v1.InstallCartridgeRequest
-	24, // 25: gaymboiii.v1.ParentService.UninstallCartridge:input_type -> gaymboiii.v1.UninstallCartridgeRequest
-	28, // 26: gaymboiii.v1.ParentService.DiscoverCartridges:input_type -> gaymboiii.v1.DiscoverCartridgesRequest
-	30, // 27: gaymboiii.v1.ParentService.InstallRemoteCartridge:input_type -> gaymboiii.v1.InstallRemoteCartridgeRequest
-	2,  // 28: gaymboiii.v1.ParentService.GetStatus:output_type -> gaymboiii.v1.GetStatusResponse
-	4,  // 29: gaymboiii.v1.ParentService.GetSettings:output_type -> gaymboiii.v1.GetSettingsResponse
-	6,  // 30: gaymboiii.v1.ParentService.UpdateSettings:output_type -> gaymboiii.v1.UpdateSettingsResponse
-	8,  // 31: gaymboiii.v1.ParentService.ImportSettingsBinary:output_type -> gaymboiii.v1.ImportSettingsBinaryResponse
-	10, // 32: gaymboiii.v1.ParentService.SyncClock:output_type -> gaymboiii.v1.SyncClockResponse
-	12, // 33: gaymboiii.v1.ParentService.Ping:output_type -> gaymboiii.v1.PingResponse
-	14, // 34: gaymboiii.v1.ParentService.SetTheme:output_type -> gaymboiii.v1.SetThemeResponse
-	16, // 35: gaymboiii.v1.ParentService.AdjustSession:output_type -> gaymboiii.v1.AdjustSessionResponse
-	18, // 36: gaymboiii.v1.ParentService.Disconnect:output_type -> gaymboiii.v1.DisconnectResponse
-	21, // 37: gaymboiii.v1.ParentService.ListCartridges:output_type -> gaymboiii.v1.ListCartridgesResponse
-	23, // 38: gaymboiii.v1.ParentService.InstallCartridge:output_type -> gaymboiii.v1.InstallCartridgeResponse
-	25, // 39: gaymboiii.v1.ParentService.UninstallCartridge:output_type -> gaymboiii.v1.UninstallCartridgeResponse
-	29, // 40: gaymboiii.v1.ParentService.DiscoverCartridges:output_type -> gaymboiii.v1.DiscoverCartridgesResponse
-	31, // 41: gaymboiii.v1.ParentService.InstallRemoteCartridge:output_type -> gaymboiii.v1.InstallRemoteCartridgeResponse
-	28, // [28:42] is the sub-list for method output_type
-	14, // [14:28] is the sub-list for method input_type
+	32, // 11: gaymboiii.v1.DiscoverCartridgesResponse.cartridges:type_name -> gaymboiii.v1.DiscoveredCartridge
+	33, // 12: gaymboiii.v1.DiscoverCartridgesResponse.errors:type_name -> gaymboiii.v1.CatalogError
+	25, // 13: gaymboiii.v1.InstallRemoteCartridgeResponse.cartridge:type_name -> gaymboiii.v1.InstalledCartridge
+	1,  // 14: gaymboiii.v1.ParentService.GetAuthStatus:input_type -> gaymboiii.v1.GetAuthStatusRequest
+	3,  // 15: gaymboiii.v1.ParentService.UnlockParent:input_type -> gaymboiii.v1.UnlockParentRequest
+	5,  // 16: gaymboiii.v1.ParentService.SetParentPasscode:input_type -> gaymboiii.v1.SetParentPasscodeRequest
+	7,  // 17: gaymboiii.v1.ParentService.GetStatus:input_type -> gaymboiii.v1.GetStatusRequest
+	9,  // 18: gaymboiii.v1.ParentService.GetSettings:input_type -> gaymboiii.v1.GetSettingsRequest
+	11, // 19: gaymboiii.v1.ParentService.UpdateSettings:input_type -> gaymboiii.v1.UpdateSettingsRequest
+	13, // 20: gaymboiii.v1.ParentService.ImportSettingsBinary:input_type -> gaymboiii.v1.ImportSettingsBinaryRequest
+	15, // 21: gaymboiii.v1.ParentService.SyncClock:input_type -> gaymboiii.v1.SyncClockRequest
+	17, // 22: gaymboiii.v1.ParentService.Ping:input_type -> gaymboiii.v1.PingRequest
+	19, // 23: gaymboiii.v1.ParentService.SetTheme:input_type -> gaymboiii.v1.SetThemeRequest
+	21, // 24: gaymboiii.v1.ParentService.AdjustSession:input_type -> gaymboiii.v1.AdjustSessionRequest
+	23, // 25: gaymboiii.v1.ParentService.Disconnect:input_type -> gaymboiii.v1.DisconnectRequest
+	26, // 26: gaymboiii.v1.ParentService.ListCartridges:input_type -> gaymboiii.v1.ListCartridgesRequest
+	28, // 27: gaymboiii.v1.ParentService.InstallCartridge:input_type -> gaymboiii.v1.InstallCartridgeRequest
+	30, // 28: gaymboiii.v1.ParentService.UninstallCartridge:input_type -> gaymboiii.v1.UninstallCartridgeRequest
+	34, // 29: gaymboiii.v1.ParentService.DiscoverCartridges:input_type -> gaymboiii.v1.DiscoverCartridgesRequest
+	36, // 30: gaymboiii.v1.ParentService.InstallRemoteCartridge:input_type -> gaymboiii.v1.InstallRemoteCartridgeRequest
+	2,  // 31: gaymboiii.v1.ParentService.GetAuthStatus:output_type -> gaymboiii.v1.GetAuthStatusResponse
+	4,  // 32: gaymboiii.v1.ParentService.UnlockParent:output_type -> gaymboiii.v1.UnlockParentResponse
+	6,  // 33: gaymboiii.v1.ParentService.SetParentPasscode:output_type -> gaymboiii.v1.SetParentPasscodeResponse
+	8,  // 34: gaymboiii.v1.ParentService.GetStatus:output_type -> gaymboiii.v1.GetStatusResponse
+	10, // 35: gaymboiii.v1.ParentService.GetSettings:output_type -> gaymboiii.v1.GetSettingsResponse
+	12, // 36: gaymboiii.v1.ParentService.UpdateSettings:output_type -> gaymboiii.v1.UpdateSettingsResponse
+	14, // 37: gaymboiii.v1.ParentService.ImportSettingsBinary:output_type -> gaymboiii.v1.ImportSettingsBinaryResponse
+	16, // 38: gaymboiii.v1.ParentService.SyncClock:output_type -> gaymboiii.v1.SyncClockResponse
+	18, // 39: gaymboiii.v1.ParentService.Ping:output_type -> gaymboiii.v1.PingResponse
+	20, // 40: gaymboiii.v1.ParentService.SetTheme:output_type -> gaymboiii.v1.SetThemeResponse
+	22, // 41: gaymboiii.v1.ParentService.AdjustSession:output_type -> gaymboiii.v1.AdjustSessionResponse
+	24, // 42: gaymboiii.v1.ParentService.Disconnect:output_type -> gaymboiii.v1.DisconnectResponse
+	27, // 43: gaymboiii.v1.ParentService.ListCartridges:output_type -> gaymboiii.v1.ListCartridgesResponse
+	29, // 44: gaymboiii.v1.ParentService.InstallCartridge:output_type -> gaymboiii.v1.InstallCartridgeResponse
+	31, // 45: gaymboiii.v1.ParentService.UninstallCartridge:output_type -> gaymboiii.v1.UninstallCartridgeResponse
+	35, // 46: gaymboiii.v1.ParentService.DiscoverCartridges:output_type -> gaymboiii.v1.DiscoverCartridgesResponse
+	37, // 47: gaymboiii.v1.ParentService.InstallRemoteCartridge:output_type -> gaymboiii.v1.InstallRemoteCartridgeResponse
+	31, // [31:48] is the sub-list for method output_type
+	14, // [14:31] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	14, // [14:14] is the sub-list for extension extendee
 	0,  // [0:14] is the sub-list for field type_name
@@ -1958,7 +2305,7 @@ func file_gaymboiii_v1_parent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gaymboiii_v1_parent_proto_rawDesc), len(file_gaymboiii_v1_parent_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   31,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

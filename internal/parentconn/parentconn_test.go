@@ -484,3 +484,164 @@ func TestCartridgeConnectRPCUploadKeyringAndUninstall(t *testing.T) {
 		t.Fatalf("InstallRemoteCartridge failed: err=%v resp=%+v changes=%d", err, remInst, changes.Load())
 	}
 }
+
+func authAndUnlockInterceptor(tok string, unlockTok *atomic.Value) connect.UnaryInterceptorFunc {
+	return func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			if tok != "" {
+				req.Header().Set("X-Parent-Token", tok)
+			}
+			if unlockTok != nil {
+				if u, _ := unlockTok.Load().(string); u != "" {
+					req.Header().Set("X-Parent-Unlock", u)
+				}
+			}
+			return next(ctx, req)
+		}
+	}
+}
+
+func TestParentPasscodeLockUnlockAndBackoff(t *testing.T) {
+	store := settings.Open(filepath.Join(t.TempDir(), "settings.pb"))
+	s := NewSession(Hooks{Settings: store})
+	s.mu.Lock()
+	s.state = StateWaitingPhone
+	s.portalURL = "http://10.42.0.1/p/" + s.token
+	s.mu.Unlock()
+	defer s.Stop()
+
+	ts := httptest.NewServer(s.newHTTPHandler())
+	defer ts.Close()
+
+	var unlockA atomic.Value
+	unlockA.Store("")
+	clientA := settingspbconnect.NewParentServiceClient(
+		ts.Client(),
+		ts.URL,
+		connect.WithInterceptors(authAndUnlockInterceptor(s.Token(), &unlockA)),
+	)
+	clientB := settingspbconnect.NewParentServiceClient(
+		ts.Client(),
+		ts.URL,
+		connect.WithInterceptors(authTokenInterceptor(s.Token())),
+	)
+	ctx := context.Background()
+
+	// 1. Initially unlocked with no passcode configured.
+	stRes, err := clientA.GetAuthStatus(ctx, connect.NewRequest(&settingspb.GetAuthStatusRequest{}))
+	if err != nil || stRes.Msg.PasscodeConfigured || !stRes.Msg.Unlocked {
+		t.Fatalf("initial GetAuthStatus unexpected: err=%v msg=%+v", err, stRes)
+	}
+
+	// 2. Short passcode is rejected.
+	if _, err := clientA.SetParentPasscode(ctx, connect.NewRequest(&settingspb.SetParentPasscodeRequest{
+		NewPasscode: "123",
+	})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("expected CodeInvalidArgument for short passcode, got %v", err)
+	}
+
+	// 3. First-time SetParentPasscode enables lock, persists salted hash, and returns an unlock token for client A.
+	setRes, err := clientA.SetParentPasscode(ctx, connect.NewRequest(&settingspb.SetParentPasscodeRequest{
+		NewPasscode: "parent-4242",
+	}))
+	if err != nil || !setRes.Msg.PasscodeConfigured || setRes.Msg.UnlockToken == "" {
+		t.Fatalf("SetParentPasscode failed: err=%v msg=%+v", err, setRes)
+	}
+	unlockA.Store(setRes.Msg.UnlockToken)
+
+	// Redacted settings never expose PinHash, while PinEnabled is true.
+	gsRes, err := clientA.GetSettings(ctx, connect.NewRequest(&settingspb.GetSettingsRequest{}))
+	if err != nil || !gsRes.Msg.Settings.ParentSecurity.PinEnabled || gsRes.Msg.Settings.ParentSecurity.PinHash != "" {
+		t.Fatalf("GetSettings after passcode set unexpected: err=%v sec=%+v", err, gsRes.Msg.Settings.ParentSecurity)
+	}
+
+	// 4. Another client (client B) without X-Parent-Unlock is blocked from RPCs & /api/v1/settings.pb,
+	// while GetAuthStatus reports locked!
+	stB, err := clientB.GetAuthStatus(ctx, connect.NewRequest(&settingspb.GetAuthStatusRequest{}))
+	if err != nil || !stB.Msg.PasscodeConfigured || stB.Msg.Unlocked {
+		t.Fatalf("clientB GetAuthStatus expected locked, got err=%v msg=%+v", err, stB)
+	}
+	if _, err := clientB.GetSettings(ctx, connect.NewRequest(&settingspb.GetSettingsRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("clientB GetSettings expected CodeUnauthenticated, got %v", err)
+	}
+	if _, err := clientB.Ping(ctx, connect.NewRequest(&settingspb.PingRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("clientB Ping expected CodeUnauthenticated, got %v", err)
+	}
+	pbResp, err := ts.Client().Get(ts.URL + "/api/v1/settings.pb?t=" + s.Token())
+	if err != nil || pbResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("locked settings.pb expected 401, got err=%v status=%d", err, pbResp.StatusCode)
+	}
+	_ = pbResp.Body.Close()
+
+	// Client A (with unlock token) can still download settings.pb.
+	pbRespA, err := ts.Client().Get(ts.URL + "/api/v1/settings.pb?t=" + s.Token() + "&u=" + setRes.Msg.UnlockToken)
+	if err != nil || pbRespA.StatusCode != http.StatusOK {
+		t.Fatalf("unlocked settings.pb expected 200, got err=%v status=%d", err, pbRespA.StatusCode)
+	}
+	_ = pbRespA.Body.Close()
+
+	// 5. Wrong passcodes trigger exponential lockout on the 5th attempt.
+	for i := 1; i <= 4; i++ {
+		if _, err := clientB.UnlockParent(ctx, connect.NewRequest(&settingspb.UnlockParentRequest{
+			Passcode: "wrong-pass",
+		})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Fatalf("attempt %d expected CodeUnauthenticated, got %v", i, err)
+		}
+	}
+	if _, err := clientB.UnlockParent(ctx, connect.NewRequest(&settingspb.UnlockParentRequest{
+		Passcode: "wrong-pass",
+	})); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("5th failed attempt expected CodeResourceExhausted lockout, got %v", err)
+	}
+	stLocked, err := clientB.GetAuthStatus(ctx, connect.NewRequest(&settingspb.GetAuthStatusRequest{}))
+	if err != nil || stLocked.Msg.LockoutRemainingSec == 0 || stLocked.Msg.FailedAttempts != 5 {
+		t.Fatalf("expected lockout status after 5 fails, got err=%v msg=%+v", err, stLocked)
+	}
+	// Even the right passcode is blocked while lockout is active.
+	if _, err := clientB.UnlockParent(ctx, connect.NewRequest(&settingspb.UnlockParentRequest{
+		Passcode: "parent-4242",
+	})); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("expected CodeResourceExhausted during active lockout, got %v", err)
+	}
+
+	// Fast-forward lockout expiry in test and verify correct passcode unlocks client B.
+	s.mu.Lock()
+	s.lockoutUntil = time.Now().Add(-time.Second)
+	s.mu.Unlock()
+
+	unRes, err := clientB.UnlockParent(ctx, connect.NewRequest(&settingspb.UnlockParentRequest{
+		Passcode: "parent-4242",
+	}))
+	if err != nil || !unRes.Msg.Unlocked || unRes.Msg.UnlockToken == "" {
+		t.Fatalf("UnlockParent with valid passcode failed: err=%v msg=%+v", err, unRes)
+	}
+	var unlockB atomic.Value
+	unlockB.Store(unRes.Msg.UnlockToken)
+	clientBUnlocked := settingspbconnect.NewParentServiceClient(
+		ts.Client(),
+		ts.URL,
+		connect.WithInterceptors(authAndUnlockInterceptor(s.Token(), &unlockB)),
+	)
+	if _, err := clientBUnlocked.Ping(ctx, connect.NewRequest(&settingspb.PingRequest{})); err != nil {
+		t.Fatalf("unlocked clientB Ping failed: %v", err)
+	}
+
+	// 6. Disabling passcode requires valid current passcode.
+	if _, err := clientBUnlocked.SetParentPasscode(ctx, connect.NewRequest(&settingspb.SetParentPasscodeRequest{
+		CurrentPasscode: "wrong",
+		Disable:         true,
+	})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("disable with wrong current passcode expected CodeUnauthenticated, got %v", err)
+	}
+	disRes, err := clientBUnlocked.SetParentPasscode(ctx, connect.NewRequest(&settingspb.SetParentPasscodeRequest{
+		CurrentPasscode: "parent-4242",
+		Disable:         true,
+	}))
+	if err != nil || disRes.Msg.PasscodeConfigured {
+		t.Fatalf("disable passcode failed: err=%v msg=%+v", err, disRes)
+	}
+	// Now even un-tokened client B can call Ping again.
+	if _, err := clientB.Ping(ctx, connect.NewRequest(&settingspb.PingRequest{})); err != nil {
+		t.Fatalf("Ping after passcode disabled failed: %v", err)
+	}
+}

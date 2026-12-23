@@ -97,8 +97,11 @@ func TestStorePersistenceRedactionAndSecretPreservation(t *testing.T) {
 		t.Fatalf("expected redacted pin_hash='' with pin_enabled=true, got %+v", redacted.ParentSecurity)
 	}
 
-	// Submitting the redacted payload back via Replace must preserve the stored PSK & PinHash!
+	// Submitting the redacted payload back via Replace must preserve the stored PSK & PinHash,
+	// and cannot disable PinEnabled!
 	redacted.PlayTime.DailyLimitWeekdayMinutes = 60
+	redacted.ParentSecurity.PinEnabled = false
+	redacted.ParentSecurity.PinHash = "attacker-hash"
 	updated, err := reopened.Replace(redacted)
 	if err != nil {
 		t.Fatalf("Replace: %v", err)
@@ -106,11 +109,44 @@ func TestStorePersistenceRedactionAndSecretPreservation(t *testing.T) {
 	if updated.Network.HomeWifi.Psk != "my-secret-pass" {
 		t.Fatalf("expected stored PSK preserved when client sends redacted payload, got %q", updated.Network.HomeWifi.Psk)
 	}
-	if updated.ParentSecurity.PinHash != "argon2id$hash" {
-		t.Fatalf("expected stored PinHash preserved, got %q", updated.ParentSecurity.PinHash)
+	if !updated.ParentSecurity.PinEnabled || updated.ParentSecurity.PinHash != "argon2id$hash" {
+		t.Fatalf("expected stored ParentSecurity preserved, got %+v", updated.ParentSecurity)
 	}
 	if updated.PlayTime.DailyLimitWeekdayMinutes != 60 || updated.Revision != 2 {
 		t.Fatalf("unexpected updated state: weekday=%d rev=%d", updated.PlayTime.DailyLimitWeekdayMinutes, updated.Revision)
+	}
+}
+
+func TestPasscodeHashAndVerify(t *testing.T) {
+	if _, err := HashPasscode("123"); err == nil {
+		t.Fatal("expected error for passcode shorter than 4 chars")
+	}
+	if err := ValidatePasscodeFormat("123"); err == nil {
+		t.Fatal("expected ValidatePasscodeFormat error for short passcode")
+	}
+	if err := ValidatePasscodeFormat("1234"); err != nil {
+		t.Fatalf("expected 4-char passcode valid, got %v", err)
+	}
+
+	h1, err := HashPasscode("2468-parent")
+	if err != nil {
+		t.Fatalf("HashPasscode: %v", err)
+	}
+	h2, err := HashPasscode("2468-parent")
+	if err != nil {
+		t.Fatalf("HashPasscode second: %v", err)
+	}
+	if h1 == h2 {
+		t.Fatal("expected distinct random salts for identical passcodes")
+	}
+	if !VerifyPasscode("2468-parent", h1) {
+		t.Fatal("expected valid passcode to verify")
+	}
+	if VerifyPasscode("wrong-pass", h1) {
+		t.Fatal("expected wrong passcode to fail verification")
+	}
+	if VerifyPasscode("2468-parent", "malformed$hash") {
+		t.Fatal("expected malformed hash to fail verification")
 	}
 }
 

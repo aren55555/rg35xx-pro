@@ -351,10 +351,10 @@ func (s *Store) Replace(incoming *settingspb.DeviceSettings) (*settingspb.Device
 		next.Network.HomeWifi.HasPsk = false
 	}
 
-	// Never overwrite PinHash directly from generic Replace when redacted.
-	if next.ParentSecurity.PinHash == "" {
-		next.ParentSecurity.PinHash = s.cur.ParentSecurity.PinHash
-	}
+	// Never overwrite ParentSecurity via generic Replace; passcodes are managed exclusively
+	// through dedicated authenticated RPCs (SetParentPasscode).
+	next.ParentSecurity.PinEnabled = s.cur.ParentSecurity.PinEnabled
+	next.ParentSecurity.PinHash = s.cur.ParentSecurity.PinHash
 
 	// Preserve any built-in publisher's immutable pubkey/builtin flag if present in current state.
 	for _, curPub := range s.cur.Network.UpdatePolicy.Publishers {

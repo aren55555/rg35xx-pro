@@ -95,21 +95,24 @@ type Session struct {
 	token     string
 	gatewayIP string
 
-	mu             sync.RWMutex
-	state          State
-	isLocalDev     bool
-	isHomeWiFi     bool
-	homeSSID       string
-	portalURL      string
-	clientIP       string
-	lastEvent      string
-	errorMsg       string
-	clockSynced    bool
-	clockOffsetSec int64
-	tzOffsetMin    int
-	timezone       string
-	sessionEnd     time.Time
-	lastActivity   time.Time
+	mu                 sync.RWMutex
+	state              State
+	isLocalDev         bool
+	isHomeWiFi         bool
+	homeSSID           string
+	portalURL          string
+	clientIP           string
+	lastEvent          string
+	errorMsg           string
+	clockSynced        bool
+	clockOffsetSec     int64
+	tzOffsetMin        int
+	timezone           string
+	sessionEnd         time.Time
+	lastActivity       time.Time
+	unlockTokens       map[string]struct{}
+	failedPassAttempts uint32
+	lockoutUntil       time.Time
 
 	httpSrv  *http.Server
 	httpLn   net.Listener
@@ -136,6 +139,7 @@ func NewSession(hooks Hooks) *Session {
 		gatewayIP:    defaultGatewayIP,
 		state:        StateStopped,
 		lastActivity: time.Now(),
+		unlockTokens: make(map[string]struct{}),
 		stopCh:       make(chan struct{}),
 	}
 	// Seed clock/session display from persisted protobuf settings if present.
@@ -283,6 +287,81 @@ func (s *Session) idleRemainingLocked() time.Duration {
 		return 0
 	}
 	return d
+}
+
+func (s *Session) passcodeConfigured() bool {
+	ds := s.hooks.Settings.Snapshot()
+	return ds.ParentSecurity != nil && ds.ParentSecurity.PinEnabled && ds.ParentSecurity.PinHash != ""
+}
+
+func (s *Session) isUnlockedToken(tok string) bool {
+	if !s.passcodeConfigured() {
+		return true
+	}
+	if tok == "" {
+		return false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, ok := s.unlockTokens[tok]
+	return ok
+}
+
+func (s *Session) issueUnlockToken() string {
+	tok := randomHexLower(16)
+	s.mu.Lock()
+	if s.unlockTokens == nil {
+		s.unlockTokens = make(map[string]struct{})
+	}
+	s.unlockTokens[tok] = struct{}{}
+	s.mu.Unlock()
+	return tok
+}
+
+func (s *Session) invalidateUnlockTokens() {
+	s.mu.Lock()
+	s.unlockTokens = make(map[string]struct{})
+	s.mu.Unlock()
+}
+
+func (s *Session) lockoutStatus() (remaining time.Duration, failed uint32) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	failed = s.failedPassAttempts
+	if !s.lockoutUntil.IsZero() {
+		if d := time.Until(s.lockoutUntil); d > 0 {
+			remaining = d
+		}
+	}
+	return remaining, failed
+}
+
+func (s *Session) recordPasscodeFailure() (lockout time.Duration, failed uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failedPassAttempts++
+	failed = s.failedPassAttempts
+	switch {
+	case failed >= 8:
+		lockout = 300 * time.Second
+	case failed == 7:
+		lockout = 120 * time.Second
+	case failed == 6:
+		lockout = 60 * time.Second
+	case failed == 5:
+		lockout = 30 * time.Second
+	}
+	if lockout > 0 {
+		s.lockoutUntil = time.Now().Add(lockout)
+	}
+	return lockout, failed
+}
+
+func (s *Session) resetPasscodeFailures() {
+	s.mu.Lock()
+	s.failedPassAttempts = 0
+	s.lockoutUntil = time.Time{}
+	s.mu.Unlock()
 }
 
 func (s *Session) formattedConsoleTime() string {

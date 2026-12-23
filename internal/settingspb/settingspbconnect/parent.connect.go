@@ -33,6 +33,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ParentServiceGetAuthStatusProcedure is the fully-qualified name of the ParentService's
+	// GetAuthStatus RPC.
+	ParentServiceGetAuthStatusProcedure = "/gaymboiii.v1.ParentService/GetAuthStatus"
+	// ParentServiceUnlockParentProcedure is the fully-qualified name of the ParentService's
+	// UnlockParent RPC.
+	ParentServiceUnlockParentProcedure = "/gaymboiii.v1.ParentService/UnlockParent"
+	// ParentServiceSetParentPasscodeProcedure is the fully-qualified name of the ParentService's
+	// SetParentPasscode RPC.
+	ParentServiceSetParentPasscodeProcedure = "/gaymboiii.v1.ParentService/SetParentPasscode"
 	// ParentServiceGetStatusProcedure is the fully-qualified name of the ParentService's GetStatus RPC.
 	ParentServiceGetStatusProcedure = "/gaymboiii.v1.ParentService/GetStatus"
 	// ParentServiceGetSettingsProcedure is the fully-qualified name of the ParentService's GetSettings
@@ -75,6 +84,9 @@ const (
 
 // ParentServiceClient is a client for the gaymboiii.v1.ParentService service.
 type ParentServiceClient interface {
+	GetAuthStatus(context.Context, *connect.Request[settingspb.GetAuthStatusRequest]) (*connect.Response[settingspb.GetAuthStatusResponse], error)
+	UnlockParent(context.Context, *connect.Request[settingspb.UnlockParentRequest]) (*connect.Response[settingspb.UnlockParentResponse], error)
+	SetParentPasscode(context.Context, *connect.Request[settingspb.SetParentPasscodeRequest]) (*connect.Response[settingspb.SetParentPasscodeResponse], error)
 	GetStatus(context.Context, *connect.Request[settingspb.GetStatusRequest]) (*connect.Response[settingspb.GetStatusResponse], error)
 	GetSettings(context.Context, *connect.Request[settingspb.GetSettingsRequest]) (*connect.Response[settingspb.GetSettingsResponse], error)
 	UpdateSettings(context.Context, *connect.Request[settingspb.UpdateSettingsRequest]) (*connect.Response[settingspb.UpdateSettingsResponse], error)
@@ -102,6 +114,24 @@ func NewParentServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	parentServiceMethods := settingspb.File_gaymboiii_v1_parent_proto.Services().ByName("ParentService").Methods()
 	return &parentServiceClient{
+		getAuthStatus: connect.NewClient[settingspb.GetAuthStatusRequest, settingspb.GetAuthStatusResponse](
+			httpClient,
+			baseURL+ParentServiceGetAuthStatusProcedure,
+			connect.WithSchema(parentServiceMethods.ByName("GetAuthStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		unlockParent: connect.NewClient[settingspb.UnlockParentRequest, settingspb.UnlockParentResponse](
+			httpClient,
+			baseURL+ParentServiceUnlockParentProcedure,
+			connect.WithSchema(parentServiceMethods.ByName("UnlockParent")),
+			connect.WithClientOptions(opts...),
+		),
+		setParentPasscode: connect.NewClient[settingspb.SetParentPasscodeRequest, settingspb.SetParentPasscodeResponse](
+			httpClient,
+			baseURL+ParentServiceSetParentPasscodeProcedure,
+			connect.WithSchema(parentServiceMethods.ByName("SetParentPasscode")),
+			connect.WithClientOptions(opts...),
+		),
 		getStatus: connect.NewClient[settingspb.GetStatusRequest, settingspb.GetStatusResponse](
 			httpClient,
 			baseURL+ParentServiceGetStatusProcedure,
@@ -191,6 +221,9 @@ func NewParentServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // parentServiceClient implements ParentServiceClient.
 type parentServiceClient struct {
+	getAuthStatus          *connect.Client[settingspb.GetAuthStatusRequest, settingspb.GetAuthStatusResponse]
+	unlockParent           *connect.Client[settingspb.UnlockParentRequest, settingspb.UnlockParentResponse]
+	setParentPasscode      *connect.Client[settingspb.SetParentPasscodeRequest, settingspb.SetParentPasscodeResponse]
 	getStatus              *connect.Client[settingspb.GetStatusRequest, settingspb.GetStatusResponse]
 	getSettings            *connect.Client[settingspb.GetSettingsRequest, settingspb.GetSettingsResponse]
 	updateSettings         *connect.Client[settingspb.UpdateSettingsRequest, settingspb.UpdateSettingsResponse]
@@ -205,6 +238,21 @@ type parentServiceClient struct {
 	uninstallCartridge     *connect.Client[settingspb.UninstallCartridgeRequest, settingspb.UninstallCartridgeResponse]
 	discoverCartridges     *connect.Client[settingspb.DiscoverCartridgesRequest, settingspb.DiscoverCartridgesResponse]
 	installRemoteCartridge *connect.Client[settingspb.InstallRemoteCartridgeRequest, settingspb.InstallRemoteCartridgeResponse]
+}
+
+// GetAuthStatus calls gaymboiii.v1.ParentService.GetAuthStatus.
+func (c *parentServiceClient) GetAuthStatus(ctx context.Context, req *connect.Request[settingspb.GetAuthStatusRequest]) (*connect.Response[settingspb.GetAuthStatusResponse], error) {
+	return c.getAuthStatus.CallUnary(ctx, req)
+}
+
+// UnlockParent calls gaymboiii.v1.ParentService.UnlockParent.
+func (c *parentServiceClient) UnlockParent(ctx context.Context, req *connect.Request[settingspb.UnlockParentRequest]) (*connect.Response[settingspb.UnlockParentResponse], error) {
+	return c.unlockParent.CallUnary(ctx, req)
+}
+
+// SetParentPasscode calls gaymboiii.v1.ParentService.SetParentPasscode.
+func (c *parentServiceClient) SetParentPasscode(ctx context.Context, req *connect.Request[settingspb.SetParentPasscodeRequest]) (*connect.Response[settingspb.SetParentPasscodeResponse], error) {
+	return c.setParentPasscode.CallUnary(ctx, req)
 }
 
 // GetStatus calls gaymboiii.v1.ParentService.GetStatus.
@@ -279,6 +327,9 @@ func (c *parentServiceClient) InstallRemoteCartridge(ctx context.Context, req *c
 
 // ParentServiceHandler is an implementation of the gaymboiii.v1.ParentService service.
 type ParentServiceHandler interface {
+	GetAuthStatus(context.Context, *connect.Request[settingspb.GetAuthStatusRequest]) (*connect.Response[settingspb.GetAuthStatusResponse], error)
+	UnlockParent(context.Context, *connect.Request[settingspb.UnlockParentRequest]) (*connect.Response[settingspb.UnlockParentResponse], error)
+	SetParentPasscode(context.Context, *connect.Request[settingspb.SetParentPasscodeRequest]) (*connect.Response[settingspb.SetParentPasscodeResponse], error)
 	GetStatus(context.Context, *connect.Request[settingspb.GetStatusRequest]) (*connect.Response[settingspb.GetStatusResponse], error)
 	GetSettings(context.Context, *connect.Request[settingspb.GetSettingsRequest]) (*connect.Response[settingspb.GetSettingsResponse], error)
 	UpdateSettings(context.Context, *connect.Request[settingspb.UpdateSettingsRequest]) (*connect.Response[settingspb.UpdateSettingsResponse], error)
@@ -302,6 +353,24 @@ type ParentServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewParentServiceHandler(svc ParentServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	parentServiceMethods := settingspb.File_gaymboiii_v1_parent_proto.Services().ByName("ParentService").Methods()
+	parentServiceGetAuthStatusHandler := connect.NewUnaryHandler(
+		ParentServiceGetAuthStatusProcedure,
+		svc.GetAuthStatus,
+		connect.WithSchema(parentServiceMethods.ByName("GetAuthStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	parentServiceUnlockParentHandler := connect.NewUnaryHandler(
+		ParentServiceUnlockParentProcedure,
+		svc.UnlockParent,
+		connect.WithSchema(parentServiceMethods.ByName("UnlockParent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	parentServiceSetParentPasscodeHandler := connect.NewUnaryHandler(
+		ParentServiceSetParentPasscodeProcedure,
+		svc.SetParentPasscode,
+		connect.WithSchema(parentServiceMethods.ByName("SetParentPasscode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	parentServiceGetStatusHandler := connect.NewUnaryHandler(
 		ParentServiceGetStatusProcedure,
 		svc.GetStatus,
@@ -388,6 +457,12 @@ func NewParentServiceHandler(svc ParentServiceHandler, opts ...connect.HandlerOp
 	)
 	return "/gaymboiii.v1.ParentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ParentServiceGetAuthStatusProcedure:
+			parentServiceGetAuthStatusHandler.ServeHTTP(w, r)
+		case ParentServiceUnlockParentProcedure:
+			parentServiceUnlockParentHandler.ServeHTTP(w, r)
+		case ParentServiceSetParentPasscodeProcedure:
+			parentServiceSetParentPasscodeHandler.ServeHTTP(w, r)
 		case ParentServiceGetStatusProcedure:
 			parentServiceGetStatusHandler.ServeHTTP(w, r)
 		case ParentServiceGetSettingsProcedure:
@@ -424,6 +499,18 @@ func NewParentServiceHandler(svc ParentServiceHandler, opts ...connect.HandlerOp
 
 // UnimplementedParentServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedParentServiceHandler struct{}
+
+func (UnimplementedParentServiceHandler) GetAuthStatus(context.Context, *connect.Request[settingspb.GetAuthStatusRequest]) (*connect.Response[settingspb.GetAuthStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gaymboiii.v1.ParentService.GetAuthStatus is not implemented"))
+}
+
+func (UnimplementedParentServiceHandler) UnlockParent(context.Context, *connect.Request[settingspb.UnlockParentRequest]) (*connect.Response[settingspb.UnlockParentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gaymboiii.v1.ParentService.UnlockParent is not implemented"))
+}
+
+func (UnimplementedParentServiceHandler) SetParentPasscode(context.Context, *connect.Request[settingspb.SetParentPasscodeRequest]) (*connect.Response[settingspb.SetParentPasscodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gaymboiii.v1.ParentService.SetParentPasscode is not implemented"))
+}
 
 func (UnimplementedParentServiceHandler) GetStatus(context.Context, *connect.Request[settingspb.GetStatusRequest]) (*connect.Response[settingspb.GetStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gaymboiii.v1.ParentService.GetStatus is not implemented"))
