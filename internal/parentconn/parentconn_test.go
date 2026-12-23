@@ -32,7 +32,7 @@ func buildTestDNSQuery(txID uint16, name string, qtype uint16) []byte {
 	buf = binary.BigEndian.AppendUint16(buf, 0)
 	buf = binary.BigEndian.AppendUint16(buf, 0)
 	buf = binary.BigEndian.AppendUint16(buf, 0)
-	for _, lbl := range strings.Split(name, ".") {
+	for lbl := range strings.SplitSeq(name, ".") {
 		buf = append(buf, byte(len(lbl)))
 		buf = append(buf, lbl...)
 	}

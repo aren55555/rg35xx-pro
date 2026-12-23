@@ -28,7 +28,7 @@ func TestAudioABSessionFlowAndRendering(t *testing.T) {
 	}
 
 	// Vote through all 6 rounds alternating A, B, and Tie.
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		if i%3 == 1 {
 			sess.handleInput(sdl.InputState{Right: true}, synth, now)
 			sess.handleInput(sdl.InputState{}, synth, now)

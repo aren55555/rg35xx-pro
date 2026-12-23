@@ -159,7 +159,7 @@ func ListVirtualSD(sdRoot string) ([]SDEntry, error) {
 }
 
 // WriteVirtualSysfs mirrors simulated AXP2202 battery/USB/LED and Mini-HDMI state to files
-// mounted at /run/sim-sysfs inside Colima containers.
+// mounted at /run/sim-sysfs inside Podman/Colima containers.
 func WriteVirtualSysfs(sysfsRoot string, hw simproto.HardwareState) error {
 	battDir := filepath.Join(sysfsRoot, "axp2202-battery")
 	usbDir := filepath.Join(sysfsRoot, "axp2202-usb")

@@ -84,7 +84,7 @@ func TestTimesTableElmGameBootsAndPlays(t *testing.T) {
 
 	// Seed 42's first prompt is 8 X 5 = 40. Spin tens wheel to 4, then press A (even with Up aliased)
 	// and verify the wheel does NOT increment before checking and progress advances to 1/81 with coin SFX.
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		sfx := pulse(elmhost.PadState{Up: true})
 		if i == 0 {
 			gotMove := false
@@ -146,7 +146,7 @@ func TestTimesTableElmGameBootsAndPlays(t *testing.T) {
 
 	// Also render the 2-cartridge GAYMBOIII Library shelf showing both Mt. Diablo & Times Table!
 	gamesDir := filepath.Join("..", "..", ".build", "games")
-	entries := discoverLibraryEntries(gamesDir, "")
+	entries := discoverLibraryEntries(gamesDir)
 	if len(entries) < 3 || !strings.Contains(strings.ToLower(entries[1].Title), "times") {
 		t.Fatalf("expected Times Table in slot 1 of library, got %+v", entries)
 	}

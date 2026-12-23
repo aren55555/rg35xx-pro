@@ -129,7 +129,7 @@ func (h *volumeHUD) Level() (int, bool) {
 
 // SetLevel updates the displayed volume level (e.g. from the in-game System Menu)
 // and briefly suppresses background file polling so stale disk reads never snap it back.
-func (h *volumeHUD) SetLevel(pct int, muted bool, showPill bool) {
+func (h *volumeHUD) SetLevel(pct int, muted, showPill bool) {
 	pct = clampPct(pct)
 	now := time.Now()
 	h.mu.Lock()
@@ -196,7 +196,7 @@ func (h *volumeHUD) watchLoop() {
 	defer close(h.doneCh)
 
 	// Capture initial startup volume silently without popping up the HUD.
-	if s := h.readSystemVolume(true); s.valid {
+	if s := h.readSystemVolume(); s.valid {
 		h.mu.Lock()
 		h.pct = s.pct
 		h.muted = s.muted
@@ -218,16 +218,16 @@ func (h *volumeHUD) watchLoop() {
 			case <-h.stopCh:
 				return
 			case <-time.After(35 * time.Millisecond):
-				h.applySample(h.readSystemVolume(true), time.Now(), true)
+				h.applySample(h.readSystemVolume(), time.Now(), true)
 			}
 			// One quick follow-up read catches slower PipeWire steps while still staying responsive.
 			select {
 			case <-h.stopCh:
 				return
 			case <-h.kickCh:
-				h.applySample(h.readSystemVolume(true), time.Now(), true)
+				h.applySample(h.readSystemVolume(), time.Now(), true)
 			case <-time.After(85 * time.Millisecond):
-				h.applySample(h.readSystemVolume(true), time.Now(), false)
+				h.applySample(h.readSystemVolume(), time.Now(), false)
 			}
 		case <-ticker.C:
 			// Fast file-only poll (15us) during steady gameplay; only invokes wpctl on change/button press.
@@ -265,9 +265,9 @@ func (h *volumeHUD) applySample(s volumeSample, now time.Time, forceShow bool) {
 	}
 }
 
-func (h *volumeHUD) readSystemVolume(allowWpctl bool) volumeSample {
+func (h *volumeHUD) readSystemVolume() volumeSample {
 	maxVol := h.readMaxVolume()
-	if allowWpctl && h.hasWpctl {
+	if h.hasWpctl {
 		if pct, muted, ok := queryWpctlVolume(maxVol); ok {
 			return volumeSample{pct: pct, muted: muted, valid: true}
 		}
@@ -312,7 +312,7 @@ func queryWpctlVolume(maxVol int) (int, bool, bool) {
 
 func parseWpctlOutput(out string, maxVol int) (int, bool, bool) {
 	muted := strings.Contains(out, "MUTED")
-	for _, tok := range strings.Fields(out) {
+	for tok := range strings.FieldsSeq(out) {
 		if f, err := strconv.ParseFloat(tok, 64); err == nil {
 			rawPct := int(math.Round(f * 100.0))
 			pct := normalizeVolumePct(rawPct, maxVol)
@@ -402,12 +402,11 @@ func (h *volumeHUD) Draw(c *fb.Canvas, now time.Time) {
 	)
 	litSegs := 0
 	if !muted && pct > 0 {
-		litSegs = (pct*segs + 99) / 100 // 1..10% shows at least 1 lit segment so user sees audio isn't muted
-		if litSegs > segs {
-			litSegs = segs
-		}
+		litSegs = min(
+			// 1..10% shows at least 1 lit segment so user sees audio isn't muted
+			(pct*segs+99)/100, segs)
 	}
-	for i := 0; i < segs; i++ {
+	for i := range segs {
 		sx := pillX + barX + i*(segW+segGap)
 		sy := pillY + barTopY
 		if i < litSegs {

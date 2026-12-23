@@ -1,3 +1,4 @@
+// Package qr implements a zero-dependency byte-mode QR code encoder for Parent Connect screens.
 package qr
 
 import (
@@ -71,7 +72,7 @@ func Encode(payload string) (*Matrix, error) {
 	bestPenalty := int(^uint(0) >> 1)
 	var bestModules []bool
 
-	for mask := 0; mask < 8; mask++ {
+	for mask := range 8 {
 		cand := make([]bool, len(base))
 		copy(cand, base)
 		applyMask(cand, isFunc, spec.size, mask)
@@ -107,10 +108,7 @@ func buildCodewords(data []byte, spec versionSpec) []byte {
 	}
 
 	capBits := spec.dataBytes * 8
-	term := capBits - len(bits)
-	if term > 4 {
-		term = 4
-	}
+	term := min(capBits-len(bits), 4)
 	appendBits(0, term)
 	for len(bits)%8 != 0 {
 		bits = append(bits, 0)
@@ -119,7 +117,7 @@ func buildCodewords(data []byte, spec versionSpec) []byte {
 	dataCW := make([]byte, 0, spec.dataBytes)
 	for i := 0; i < len(bits); i += 8 {
 		var b byte
-		for j := 0; j < 8; j++ {
+		for j := range 8 {
 			b = (b << 1) | bits[i+j]
 		}
 		dataCW = append(dataCW, b)
@@ -141,7 +139,7 @@ func buildCodewords(data []byte, spec versionSpec) []byte {
 	}
 
 	out := make([]byte, 0, spec.dataBytes+spec.numBlocks*spec.ecPerBlock)
-	for i := 0; i < blockDataLen; i++ {
+	for i := range blockDataLen {
 		for b := 0; b < spec.numBlocks; b++ {
 			out = append(out, dataBlocks[b][i])
 		}
@@ -157,7 +155,7 @@ func buildCodewords(data []byte, spec versionSpec) []byte {
 // GF(256) multiplication modulo x^8 + x^4 + x^3 + x^2 + 1 (0x11D).
 func gfMul(a, b byte) byte {
 	var p byte
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		if b&1 != 0 {
 			p ^= a
 		}
@@ -177,8 +175,8 @@ func rsGeneratorPoly(ecLen int) []byte {
 	poly := make([]byte, ecLen)
 	poly[ecLen-1] = 1
 	root := byte(1)
-	for i := 0; i < ecLen; i++ {
-		for j := 0; j < ecLen; j++ {
+	for range ecLen {
+		for j := range ecLen {
 			poly[j] = gfMul(poly[j], root)
 			if j+1 < ecLen {
 				poly[j] ^= poly[j+1]
@@ -216,7 +214,7 @@ func buildFunctionMatrix(spec versionSpec) (modules, isFunc []bool) {
 	}
 
 	// Timing patterns (row 6 and col 6).
-	for i := 0; i < n; i++ {
+	for i := range n {
 		setFunc(i, 6, i%2 == 0)
 		setFunc(6, i, i%2 == 0)
 	}
@@ -262,10 +260,10 @@ func buildFunctionMatrix(spec versionSpec) (modules, isFunc []bool) {
 	for i := 0; i <= 5; i++ {
 		setFunc(i, 8, false)
 	}
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		setFunc(n-1-i, 8, false)
 	}
-	for i := 0; i < 7; i++ {
+	for i := range 7 {
 		setFunc(8, n-1-i, false)
 	}
 	setFunc(8, n-8, true)
@@ -282,12 +280,12 @@ func placeDataBits(modules, isFunc []bool, n int, codewords []byte) {
 		if right == 6 {
 			right = 5 // skip vertical timing column
 		}
-		for vert := 0; vert < n; vert++ {
+		for vert := range n {
 			y := vert
 			if upward {
 				y = n - 1 - vert
 			}
-			for j := 0; j < 2; j++ {
+			for j := range 2 {
 				x := right - j
 				idx := y*n + x
 				if isFunc[idx] {
@@ -306,8 +304,8 @@ func placeDataBits(modules, isFunc []bool, n int, codewords []byte) {
 }
 
 func applyMask(modules, isFunc []bool, n, mask int) {
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := range n {
+		for x := range n {
 			idx := y*n + x
 			if isFunc[idx] {
 				continue
@@ -342,7 +340,7 @@ func writeFormatBits(modules []bool, n, mask int) {
 	// Error correction Level M indicator = 0b00.
 	data := (0b00 << 3) | (mask & 0b111)
 	rem := data
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		rem = (rem << 1) ^ ((rem >> 9) * 0x537)
 	}
 	bits := ((data << 10) | rem) ^ 0x5412
@@ -363,7 +361,7 @@ func writeFormatBits(modules []bool, n, mask int) {
 	}
 
 	// Copy 2: right side of row 8 (bits 0..7) and bottom of col 8 (bits 8..14).
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		modules[8*n+(n-1-i)] = bit(i)
 	}
 	for i := 8; i < 15; i++ {
@@ -376,7 +374,7 @@ func penaltyScore(modules []bool, n int) int {
 	score := 0
 
 	// Rule 1: runs of >= 5 same-color modules in rows and columns.
-	for y := 0; y < n; y++ {
+	for y := range n {
 		runCol := modules[y*n]
 		runLen := 1
 		for x := 1; x < n; x++ {
@@ -394,7 +392,7 @@ func penaltyScore(modules []bool, n int) int {
 			score += 3 + (runLen - 5)
 		}
 	}
-	for x := 0; x < n; x++ {
+	for x := range n {
 		runCol := modules[x]
 		runLen := 1
 		for y := 1; y < n; y++ {
@@ -424,14 +422,14 @@ func penaltyScore(modules []bool, n int) int {
 	}
 
 	// Rule 3: finder-like 1:1:3:1:1 patterns preceded or followed by 4 light modules.
-	for y := 0; y < n; y++ {
+	for y := range n {
 		for x := 0; x <= n-11; x++ {
 			if matchFinderLikeRow(modules, n, x, y) {
 				score += 40
 			}
 		}
 	}
-	for x := 0; x < n; x++ {
+	for x := range n {
 		for y := 0; y <= n-11; y++ {
 			if matchFinderLikeCol(modules, n, x, y) {
 				score += 40
@@ -459,7 +457,7 @@ var (
 
 func matchFinderLikeRow(modules []bool, n, x, y int) bool {
 	a, b := true, true
-	for i := 0; i < 11; i++ {
+	for i := range 11 {
 		v := modules[y*n+x+i]
 		if v != patA[i] {
 			a = false
@@ -473,7 +471,7 @@ func matchFinderLikeRow(modules []bool, n, x, y int) bool {
 
 func matchFinderLikeCol(modules []bool, n, x, y int) bool {
 	a, b := true, true
-	for i := 0; i < 11; i++ {
+	for i := range 11 {
 		v := modules[(y+i)*n+x]
 		if v != patA[i] {
 			a = false

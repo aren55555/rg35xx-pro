@@ -2,6 +2,7 @@ package disk
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 )
@@ -19,7 +20,8 @@ func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte,
 	cmd := exec.CommandContext(ctx, name, args...)
 	out, err := cmd.Output()
 	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
+		ee := &exec.ExitError{}
+		if errors.As(err, &ee) {
 			return nil, fmt.Errorf("run %s %v: %w: %s", name, args, err, string(ee.Stderr))
 		}
 		return nil, fmt.Errorf("run %s %v: %w", name, args, err)
@@ -31,12 +33,12 @@ func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte,
 type ListOutput struct {
 	AllDisks              []string
 	WholeDisks            []string
-	AllDisksAndPartitions []DiskListEntry
+	AllDisksAndPartitions []ListEntry
 	VolumesFromDisks      []string
 }
 
-// DiskListEntry represents one whole-disk entry under AllDisksAndPartitions.
-type DiskListEntry struct {
+// ListEntry represents one whole-disk entry under AllDisksAndPartitions.
+type ListEntry struct {
 	DeviceIdentifier   string
 	Content            string
 	Size               int64
@@ -72,8 +74,8 @@ type APFSStore struct {
 	DeviceIdentifier string
 }
 
-// DiskInfo represents the parsed output of `diskutil info -plist <disk>`.
-type DiskInfo struct {
+// Info represents the parsed output of `diskutil info -plist <disk>`.
+type Info struct {
 	DeviceIdentifier               string
 	DeviceNode                     string
 	ParentWholeDisk                string
@@ -114,7 +116,7 @@ func ParseDiskutilList(data []byte) (ListOutput, error) {
 	}
 
 	for _, d := range root.dicts("AllDisksAndPartitions") {
-		entry := DiskListEntry{
+		entry := ListEntry{
 			DeviceIdentifier: d.str("DeviceIdentifier"),
 			Content:          d.str("Content"),
 			Size:             d.int64Val("Size"),
@@ -153,13 +155,13 @@ func ParseDiskutilList(data []byte) (ListOutput, error) {
 }
 
 // ParseDiskutilInfo parses the XML plist emitted by `diskutil info -plist <disk>`.
-func ParseDiskutilInfo(data []byte) (DiskInfo, error) {
+func ParseDiskutilInfo(data []byte) (Info, error) {
 	d, err := parsePlistXML(data)
 	if err != nil {
-		return DiskInfo{}, fmt.Errorf("parse diskutil info plist: %w", err)
+		return Info{}, fmt.Errorf("parse diskutil info plist: %w", err)
 	}
 
-	return DiskInfo{
+	return Info{
 		DeviceIdentifier:               d.str("DeviceIdentifier"),
 		DeviceNode:                     d.str("DeviceNode"),
 		ParentWholeDisk:                d.str("ParentWholeDisk"),
@@ -199,7 +201,7 @@ func Detect(ctx context.Context, runner Runner, policy Policy) ([]Assessment, er
 		return nil, err
 	}
 
-	entriesByID := make(map[string]DiskListEntry, len(listed.AllDisksAndPartitions))
+	entriesByID := make(map[string]ListEntry, len(listed.AllDisksAndPartitions))
 	for _, entry := range listed.AllDisksAndPartitions {
 		entriesByID[entry.DeviceIdentifier] = entry
 	}

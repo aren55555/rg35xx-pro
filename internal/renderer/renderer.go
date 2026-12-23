@@ -1,3 +1,4 @@
+// Package renderer draws elm-canvas-v1 sprite sheets and draw commands onto an fb.Canvas.
 package renderer
 
 import (
@@ -122,13 +123,10 @@ func (r *Renderer) Render(draws []elmhost.DrawCmd) {
 			r.blitSprite(s.w, s.h, pix, left, top, scale, d.Flip)
 
 		case elmhost.CmdText:
-			scale := int(math.Round(d.Scale))
-			if scale < 1 {
-				scale = 1
-			}
+			scale := max(int(math.Round(d.Scale)), 1)
 			text := strings.ToUpper(d.Str)
 			width := (len(text)*6 - 1) * scale
-			if len(text) == 0 {
+			if text == "" {
 				continue
 			}
 			cx := int(math.Round(d.X))
@@ -144,10 +142,7 @@ func (r *Renderer) Render(draws []elmhost.DrawCmd) {
 			r.drawPixelCircle(int(math.Round(d.X)), int(math.Round(d.Y)), d.W, r.parseColor(d.Color), d.Filled)
 
 		case elmhost.CmdLine:
-			t := int(math.Round(d.Scale))
-			if t < 1 {
-				t = 1
-			}
+			t := max(int(math.Round(d.Scale)), 1)
 			r.drawPixelLine(d.X, d.Y, d.W, d.H, t, r.parseColor(d.Color))
 
 		case elmhost.CmdAlpha:
@@ -168,13 +163,13 @@ func (r *Renderer) blitSprite(sw, sh int, pix []fb.Color, left, top int, scale f
 	c := r.Canvas
 	intScale := int(math.Round(scale))
 	if math.Abs(scale-float64(intScale)) < 1e-6 && intScale >= 1 {
-		for sy := 0; sy < sh; sy++ {
+		for sy := range sh {
 			dy := top + sy*intScale
 			if dy+intScale <= 0 || dy >= c.Height {
 				continue
 			}
 			rowOff := sy * sw
-			for sx := 0; sx < sw; sx++ {
+			for sx := range sw {
 				srcX := sx
 				if flip {
 					srcX = sw - 1 - sx
@@ -200,14 +195,14 @@ func (r *Renderer) blitSprite(sw, sh int, pix []fb.Color, left, top int, scale f
 	if dw <= 0 || dh <= 0 {
 		return
 	}
-	for py := 0; py < dh; py++ {
+	for py := range dh {
 		dy := top + py
 		if dy < 0 || dy >= c.Height {
 			continue
 		}
 		sy := (py * sh) / dh
 		rowOff := sy * sw
-		for px := 0; px < dw; px++ {
+		for px := range dw {
 			dx := left + px
 			if dx < 0 || dx >= c.Width {
 				continue
@@ -225,10 +220,7 @@ func (r *Renderer) blitSprite(sw, sh int, pix []fb.Color, left, top int, scale f
 }
 
 func (r *Renderer) drawPixelCircle(cx, cy int, radius float64, col fb.Color, filled bool) {
-	rr := int(math.Round(radius))
-	if rr < 0 {
-		rr = 0
-	}
+	rr := max(int(math.Round(radius)), 0)
 	if filled {
 		for dy := -rr; dy <= rr; dy++ {
 			dx := int(math.Floor(math.Sqrt(float64(rr*rr - dy*dy))))

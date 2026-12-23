@@ -1,3 +1,4 @@
+// Package sim supervises virtual RG35XX Pro simulator backends, hardware state, and browser sessions.
 package sim
 
 import "github.com/aren55555/rg35xx-pro/internal/simproto"
@@ -5,6 +6,7 @@ import "github.com/aren55555/rg35xx-pro/internal/simproto"
 // BackendID selects which guest execution environment runs inside the simulator.
 type BackendID string
 
+// Supported simulator execution backends.
 const (
 	BackendNative     BackendID = "native"
 	BackendLinuxARM64 BackendID = "linux-arm64"
@@ -14,6 +16,7 @@ const (
 // PowerState represents the virtual handheld's power lifecycle.
 type PowerState string
 
+// Virtual handheld power lifecycle states.
 const (
 	PowerOff      PowerState = "off"
 	PowerBooting  PowerState = "booting"

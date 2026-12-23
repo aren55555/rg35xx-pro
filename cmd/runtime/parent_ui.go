@@ -190,11 +190,12 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 	pillCol := fb.RGB(255, 206, 112)
 	switch snap.State {
 	case parentconn.StateWaitingPhone:
-		if snap.IsHomeWiFi {
+		switch {
+		case snap.IsHomeWiFi:
 			pillTxt = "HOME WIFI"
-		} else if snap.IsLocalDev {
+		case snap.IsLocalDev:
 			pillTxt = "LOCAL LAN"
-		} else {
+		default:
 			pillTxt = "WIFI AP ON"
 		}
 		pillCol = pal.Swatch
@@ -264,7 +265,8 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 	rw := (px + panelW - 10) - rx
 	ry := qy
 
-	if snap.IsHomeWiFi {
+	switch {
+	case snap.IsHomeWiFi:
 		c.DrawText(rx, ry, "HOME WIFI OTA MODE", pal.TextPrimary, 1)
 		c.DrawText(rx, ry+12, "SCAN QR ON PHONE:", pal.TextMuted, 1)
 		credY := ry + 28
@@ -274,7 +276,7 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 		c.DrawText(rx+38, credY+8, truncateUpper(snap.HomeSSID, 19), pal.TextPrimary, 1)
 		shortURL := strings.TrimPrefix(snap.PortalURL, "http://")
 		c.DrawText(rx+6, credY+24, truncateUpper(shortURL, 24), pal.TextSecondary, 1)
-	} else if !snap.IsLocalDev {
+	case !snap.IsLocalDev:
 		c.DrawText(rx, ry, "STEP 1: SCAN QR", pal.TextPrimary, 1)
 		c.DrawText(rx, ry+11, "POINT PHONE CAMERA", pal.TextMuted, 1)
 		c.DrawText(rx, ry+22, "TAP JOIN WIFI", pal.TextMuted, 1)
@@ -289,7 +291,7 @@ func (p *parentConnectModal) Draw(c *fb.Canvas, m *sysMenu) {
 		c.DrawText(rx+38, credY+18, truncateUpper(snap.Password, 19), fb.RGB(190, 240, 210), 1)
 		c.DrawText(rx+6, credY+30, "PORT:", pal.TextMuted, 1)
 		c.DrawText(rx+38, credY+30, "10.42.0.1", pal.TextSecondary, 1)
-	} else {
+	default:
 		c.DrawText(rx, ry, "LOCAL DEV MODE", pal.TextPrimary, 1)
 		c.DrawText(rx, ry+12, "SCAN QR OR OPEN:", pal.TextMuted, 1)
 		shortURL := strings.TrimPrefix(snap.PortalURL, "http://")
@@ -375,10 +377,7 @@ func drawQRCard(c *fb.Canvas, x, y, boxSize int, m *qr.Matrix, pal artwork.Theme
 	}
 	// Guarantee at least a 4-module quiet zone around the QR matrix.
 	totalMods := m.Size + 8
-	scale := boxSize / totalMods
-	if scale < 1 {
-		scale = 1
-	}
+	scale := max(boxSize/totalMods, 1)
 	qrPix := m.Size * scale
 	ox := x + (boxSize-qrPix)/2
 	oy := y + (boxSize-qrPix)/2

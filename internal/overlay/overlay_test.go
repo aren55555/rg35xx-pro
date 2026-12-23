@@ -1,6 +1,7 @@
 package overlay
 
 import (
+	"bytes"
 	"encoding/binary"
 	"os"
 	"os/exec"
@@ -28,7 +29,7 @@ func TestGenerateBootLogoBMPFormat(t *testing.T) {
 		t.Errorf("got %dx%d %dbpp, want %dx%d 24bpp", width, height, bpp, BootLogoWidth, BootLogoHeight)
 	}
 	other := GenerateBootLogoBMP("ARCADE", "BOOTING...")
-	if string(bmp) == string(other) {
+	if bytes.Equal(bmp, other) {
 		t.Errorf("expected distinct titles to produce distinct bootlogo BMPs")
 	}
 }

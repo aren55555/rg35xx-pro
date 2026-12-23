@@ -44,9 +44,11 @@ func parsePromptTokens(s string) []promptToken {
 			}
 			if i+4 < len(s) && s[i+2] == '/' && s[i+4] == ']' && isFaceButton(s[i+1]) && isFaceButton(s[i+3]) {
 				flushText()
-				out = append(out, promptToken{isBtn: true, btn: s[i+1]})
-				out = append(out, promptToken{text: "/"})
-				out = append(out, promptToken{isBtn: true, btn: s[i+3]})
+				out = append(out,
+					promptToken{isBtn: true, btn: s[i+1]},
+					promptToken{text: "/"},
+					promptToken{isBtn: true, btn: s[i+3]},
+				)
 				i += 5
 				continue
 			}
@@ -95,7 +97,7 @@ func measurePromptWidth(s string) int {
 		} else {
 			if i+1 < len(tokens) {
 				w += len(tok.text) * 6
-			} else if len(tok.text) > 0 {
+			} else if tok.text != "" {
 				w += len(tok.text)*6 - 1
 			}
 		}

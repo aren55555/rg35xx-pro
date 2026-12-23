@@ -1,8 +1,9 @@
+// Package simws implements a minimal zero-dependency RFC 6455 WebSocket server for cmd/rgsim.
 package simws
 
 import (
 	"bufio"
-	"crypto/sha1"
+	"crypto/sha1" //nolint:gosec // RFC 6455 requires SHA-1 for Sec-WebSocket-Accept handshake
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"sync"
 )
 
+// RFC 6455 WebSocket frame opcodes.
 const (
 	OpContinuation byte = 0x0
 	OpText         byte = 0x1
@@ -229,13 +231,13 @@ func (c *Conn) writeFrame(op byte, payload []byte) error {
 }
 
 func computeAcceptKey(clientKey string) string {
-	h := sha1.New()
+	h := sha1.New() //nolint:gosec // RFC 6455 requires SHA-1 for Sec-WebSocket-Accept handshake
 	_, _ = h.Write([]byte(clientKey + wsGUID))
 	return base64.StdEncoding.EncodeToString(h.Sum(nil))
 }
 
 func headerContainsToken(headerVal, token string) bool {
-	for _, part := range strings.Split(headerVal, ",") {
+	for part := range strings.SplitSeq(headerVal, ",") {
 		if strings.EqualFold(strings.TrimSpace(part), token) {
 			return true
 		}

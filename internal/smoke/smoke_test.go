@@ -22,7 +22,7 @@ func TestSmokeAppRendersAndSynthesizesAudio(t *testing.T) {
 	}
 
 	// Run past startup chime so audio settles to silence.
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		app.Step(sdl.InputState{}, 60.0)
 	}
 	silent := app.Step(sdl.InputState{}, 60.0)

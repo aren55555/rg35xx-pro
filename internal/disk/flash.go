@@ -243,7 +243,7 @@ func (f *Flasher) downloadFile(ctx context.Context, rawURL, dest, expectedSHA st
 		client = &http.Client{Timeout: 30 * time.Minute}
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, http.NoBody)
 	if err != nil {
 		return fmt.Errorf("build download request: %w", err)
 	}

@@ -16,7 +16,7 @@ type fakeBuildRunner struct {
 	calls []string
 }
 
-func (f *fakeBuildRunner) RunInDir(_ context.Context, _ string, name string, args ...string) ([]byte, error) {
+func (f *fakeBuildRunner) RunInDir(_ context.Context, _, name string, args ...string) ([]byte, error) {
 	f.calls = append(f.calls, name+" "+strings.Join(args, " "))
 	switch name {
 	case "git":

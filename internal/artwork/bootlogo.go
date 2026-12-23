@@ -1,3 +1,4 @@
+// Package artwork renders GAYMBOIII Silkscreen boot/shutdown graphics and defines the 5 system colorways.
 package artwork
 
 import (
@@ -17,8 +18,8 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 )
 
+// BootLogoWidth and BootLogoHeight match the RG35XX Pro's 640x480 IPS panel.
 const (
-	// BootLogoWidth and BootLogoHeight match the RG35XX Pro's 640x480 IPS panel.
 	BootLogoWidth  = 640
 	BootLogoHeight = 480
 )
@@ -104,7 +105,7 @@ func drawHeritageBackdrop(c *fb.Canvas, pal ThemePalette) {
 			dy := (float64(y) - cy) / 250.0
 			dist := math.Sqrt(dx*dx + dy*dy)
 			glow := math.Max(0, 1.0-dist*0.92)
-			glow = glow * glow
+			glow *= glow
 
 			r := pal.BgBase[0] + glow*pal.BgGlow[0] + (1.0-vy)*pal.BgTopTint[0]
 			g := pal.BgBase[1] + glow*pal.BgGlow[1] + (1.0-vy)*pal.BgTopTint[1]
@@ -263,8 +264,8 @@ func rasterizeCrispMask(fnt *opentype.Font, text string, sizePt float64) (*image
 	tightW := bMaxX - bMinX + 1
 	tightH := bMaxY - bMinY + 1
 	tight := image.NewAlpha(image.Rect(0, 0, tightW, tightH))
-	for y := 0; y < tightH; y++ {
-		for x := 0; x < tightW; x++ {
+	for y := range tightH {
+		for x := range tightW {
 			tight.SetAlpha(x, y, dst.AlphaAt(bMinX+x, bMinY+y))
 		}
 	}
@@ -447,7 +448,7 @@ func fillTriangle(c *fb.Canvas, a, b, d pt2, col fb.Color) {
 }
 
 func strokePoly(c *fb.Canvas, pts []pt2, col fb.Color) {
-	for i := 0; i < len(pts); i++ {
+	for i := range pts {
 		p0 := pts[i]
 		p1 := pts[(i+1)%len(pts)]
 		c.DrawLine(
@@ -513,7 +514,7 @@ func EncodeBMP24(img *image.RGBA) []byte {
 
 	row := make([]byte, rowBytes)
 	for dy := h - 1; dy >= 0; dy-- {
-		for dx := 0; dx < w; dx++ {
+		for dx := range w {
 			offSrc := img.PixOffset(img.Bounds().Min.X+dx, img.Bounds().Min.Y+dy)
 			offDst := dx * 3
 			row[offDst] = img.Pix[offSrc+2]   // B

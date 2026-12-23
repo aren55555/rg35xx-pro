@@ -63,7 +63,7 @@ func TestKnownFormatStrings(t *testing.T) {
 		0x4F97, // M, mask 6: 100111110010111
 		0x4AA0, // M, mask 7: 100101010100000
 	}
-	for mask := 0; mask < 8; mask++ {
+	for mask := range 8 {
 		n := 21
 		mods := make([]bool, n*n)
 		writeFormatBits(mods, n, mask)
@@ -118,7 +118,7 @@ func readFormatCopy2(mods []bool, n int) int {
 			val |= 1 << i
 		}
 	}
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		set(i, mods[8*n+(n-1-i)])
 	}
 	for i := 8; i < 15; i++ {
@@ -171,12 +171,12 @@ func decodeAndVerifyMatrix(t *testing.T, m *Matrix) (string, error) {
 		if right == 6 {
 			right = 5
 		}
-		for vert := 0; vert < n; vert++ {
+		for vert := range n {
 			y := vert
 			if upward {
 				y = n - 1 - vert
 			}
-			for j := 0; j < 2; j++ {
+			for j := range 2 {
 				x := right - j
 				idx := y*n + x
 				if isFunc[idx] {
@@ -193,9 +193,9 @@ func decodeAndVerifyMatrix(t *testing.T, m *Matrix) (string, error) {
 	}
 
 	cw := make([]byte, totalCW)
-	for i := 0; i < totalCW; i++ {
+	for i := range totalCW {
 		var b byte
-		for j := 0; j < 8; j++ {
+		for j := range 8 {
 			b = (b << 1) | bits[i*8+j]
 		}
 		cw[i] = b
@@ -206,7 +206,7 @@ func decodeAndVerifyMatrix(t *testing.T, m *Matrix) (string, error) {
 	dataAll := make([]byte, 0, spec.dataBytes)
 	for blk := 0; blk < spec.numBlocks; blk++ {
 		full := make([]byte, 0, blockDataLen+spec.ecPerBlock)
-		for i := 0; i < blockDataLen; i++ {
+		for i := range blockDataLen {
 			full = append(full, cw[i*spec.numBlocks+blk])
 		}
 		for i := 0; i < spec.ecPerBlock; i++ {
@@ -233,7 +233,7 @@ func decodeAndVerifyMatrix(t *testing.T, m *Matrix) (string, error) {
 	}
 	length := int(((dataAll[0] & 0x0F) << 4) | ((dataAll[1] >> 4) & 0x0F))
 	out := make([]byte, length)
-	for i := 0; i < length; i++ {
+	for i := range length {
 		out[i] = ((dataAll[1+i] & 0x0F) << 4) | ((dataAll[2+i] >> 4) & 0x0F)
 	}
 	return string(out), nil

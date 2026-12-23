@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	passcodeScheme     = "pbkdf2-sha256"
+	passcodeScheme     = "pbkdf2-sha256" //nolint:gosec // KDF scheme identifier, not a credential
 	passcodeIterations = 210000
 	passcodeSaltBytes  = 16
 	passcodeKeyBytes   = 32

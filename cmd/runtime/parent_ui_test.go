@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -59,13 +60,7 @@ func TestParentConnectModalRenderAndLifecycle(t *testing.T) {
 	if !menu.Open() {
 		t.Fatal("expected system menu to open")
 	}
-	found := false
-	for _, it := range menu.visibleItems() {
-		if it == menuParentConnect {
-			found = true
-			break
-		}
-	}
+	found := slices.Contains(menu.visibleItems(), menuParentConnect)
 	if !found {
 		t.Fatal("expected menuParentConnect in Library visibleItems")
 	}

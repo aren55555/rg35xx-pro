@@ -1,3 +1,4 @@
+// Package sdl wraps SDL2 video, audio, and game-controller bindings for rg-runtime.
 package sdl
 
 // Config configures the SDL2 video, audio, and controller host.

@@ -584,10 +584,7 @@ func (m *sysMenu) adjustBrightness(deltaPct int) {
 func (m *sysMenu) setBrightness(pct int, persist bool) {
 	nextPct := clampBrightPct(pct)
 	m.brightnessPct = nextPct
-	rawVal := int(math.Round(float64(nextPct) * float64(m.maxBrightRaw) / 100.0))
-	if rawVal < 16 {
-		rawVal = 16
-	}
+	rawVal := max(int(math.Round(float64(nextPct)*float64(m.maxBrightRaw)/100.0)), 16)
 	m.applyMu.Lock()
 	m.pendingBriRaw = rawVal
 	m.hasPendingBri = true
@@ -821,12 +818,9 @@ func (m *sysMenu) drawInlineSlider(c *fb.Canvas, x, y, pct int, label string, mu
 	)
 	lit := 0
 	if !muted && pct > 0 {
-		lit = (pct*segs + 99) / 100
-		if lit > segs {
-			lit = segs
-		}
+		lit = min((pct*segs+99)/100, segs)
 	}
-	for i := 0; i < segs; i++ {
+	for i := range segs {
 		sx := x + i*(segW+segGap)
 		if i < lit {
 			col := pal.SliderLo
@@ -927,11 +921,11 @@ func fileExecutable(path string) bool {
 func runQuickScript(name string, args ...string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = exec.CommandContext(ctx, name, args...).Run()
+	_ = exec.CommandContext(ctx, name, args...).Run() //nolint:gosec // executes fixed internal muOS power/sleep scripts
 }
 
 func startDetachedSession(name string, args ...string) {
-	cmd := exec.Command(name, args...)
+	cmd := exec.Command(name, args...) //nolint:gosec // executes fixed internal muOS power/shutdown script
 	cmd.Stdin = nil
 	cmd.Stdout = nil
 	cmd.Stderr = nil

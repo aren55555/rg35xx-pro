@@ -14,7 +14,7 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
-func makeTestFixtureFiles(t *testing.T, dir string, elmBody string) (entryPath, coverPath, assetPath string) {
+func makeTestFixtureFiles(t *testing.T, dir, elmBody string) (entryPath, coverPath, assetPath string) {
 	t.Helper()
 	entryPath = filepath.Join(dir, "elm.js")
 	coverPath = filepath.Join(dir, "cover.png")

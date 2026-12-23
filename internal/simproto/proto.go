@@ -1,3 +1,4 @@
+// Package simproto defines the binary framing protocol shared between simulator guests and cmd/rgsim.
 package simproto
 
 import (
@@ -11,8 +12,8 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
 )
 
+// Message types for the length-prefixed Guest <-> Simulator binary stream.
 const (
-	// Message types for the length-prefixed Guest <-> Simulator binary stream.
 	MsgHello byte = 1
 	MsgFrame byte = 2
 	MsgAudio byte = 3
@@ -205,7 +206,7 @@ func DecodeAudio(data []byte) (uint16, []int16, error) {
 	sr := binary.LittleEndian.Uint16(data[0:2])
 	n := (len(data) - 2) / 2
 	out := make([]int16, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		out[i] = int16(binary.LittleEndian.Uint16(data[2+i*2 : 4+i*2]))
 	}
 	return sr, out, nil

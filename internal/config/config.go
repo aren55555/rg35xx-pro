@@ -1,3 +1,4 @@
+// Package config parses and validates device, OS, game, and safety TOML configurations.
 package config
 
 import (

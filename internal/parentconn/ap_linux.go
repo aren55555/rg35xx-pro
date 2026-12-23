@@ -17,8 +17,8 @@ import (
 const (
 	apIface      = "wlan0"
 	apCtrlDir    = "/tmp/gaymboiii-wpa-ctrl"
-	apWpaConf    = "/tmp/gaymboiii-ap.conf"
-	apWpaLog     = "/tmp/gaymboiii-ap.log"
+	apWpaConf    = "/tmp/gaymboiii-ap.conf" //nolint:gosec // ephemeral runtime wpa_supplicant config path, not a credential
+	apWpaLog     = "/tmp/gaymboiii-ap.log"  //nolint:gosec // ephemeral runtime wpa_supplicant log path, not a credential
 	apDhcpConf   = "/tmp/gaymboiii-udhcpd.conf"
 	apDhcpLeases = "/tmp/gaymboiii-udhcpd.leases"
 	rtl8821Mod   = "/lib/modules/4.9.170/kernel/drivers/net/wireless/rtl8821cs/8821cs.ko"
@@ -140,9 +140,7 @@ opt lease 3600
 
 	// Poll Wi-Fi station association every 1s so the handheld reacts the instant a phone joins.
 	if onStation != nil {
-		ap.wg.Add(1)
-		go func() {
-			defer ap.wg.Done()
+		ap.wg.Go(func() {
 			ticker := time.NewTicker(1 * time.Second)
 			defer ticker.Stop()
 			announced := false
@@ -160,7 +158,7 @@ opt lease 3600
 					}
 				}
 			}
-		}()
+		})
 	}
 
 	return ap, true, nil

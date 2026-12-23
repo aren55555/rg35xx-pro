@@ -40,6 +40,7 @@ type SpriteSheet struct {
 // CmdKind identifies one of the 6 Elm draw primitives from platform/main.ts.
 type CmdKind uint8
 
+// Supported elm-canvas-v1 draw primitive kinds.
 const (
 	CmdRect   CmdKind = iota // ['r', x, y, w, h, color]
 	CmdSprite                // ['s', id, x, y, anchor, flip, flash, scale]

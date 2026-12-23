@@ -1,3 +1,4 @@
+// Package elmhost runs compiled Elm games in an out-of-process Node.js V8 worker over NDJSON pipes.
 package elmhost
 
 import (
@@ -6,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"os/exec"
@@ -43,20 +45,18 @@ func ParseFlagsJSON(raw string) (map[string]any, error) {
 func BuildFlags(cfg Config) map[string]any {
 	titleBoss := cfg.TitleBoss
 	if titleBoss < 1 || titleBoss > 11 {
-		titleBoss = 1 + rand.IntN(11)
+		titleBoss = 1 + rand.IntN(11) //nolint:gosec // non-cryptographic title-screen boss picker
 	}
 	seed := cfg.Seed
 	if seed <= 0 {
-		seed = 1 + rand.IntN(2147483646)
+		seed = 1 + rand.IntN(2147483646) //nolint:gosec // non-cryptographic game RNG seed
 	}
 	flags := map[string]any{
 		"debug":     cfg.Debug,
 		"titleBoss": titleBoss,
 		"seed":      seed,
 	}
-	for k, v := range cfg.ExtraFlags {
-		flags[k] = v
-	}
+	maps.Copy(flags, cfg.ExtraFlags)
 	return flags
 }
 
@@ -684,7 +684,7 @@ func (h *Host) readFrameLines() error {
 		return fmt.Errorf("invalid audio bank count %q: %w", hdr[5], err)
 	}
 
-	for i := 0; i < bankCount; i++ {
+	for range bankCount {
 		line, err := h.stdoutBuf.ReadString('\n')
 		if err != nil {
 			return err
@@ -696,7 +696,7 @@ func (h *Host) readFrameLines() error {
 	}
 
 	h.frame.SFX = h.frame.SFX[:0]
-	for i := 0; i < sfxCount; i++ {
+	for range sfxCount {
 		line, err := h.stdoutBuf.ReadString('\n')
 		if err != nil {
 			return err
@@ -708,7 +708,7 @@ func (h *Host) readFrameLines() error {
 	if cap(h.frame.Draws) < drawCount {
 		h.frame.Draws = make([]DrawCmd, 0, drawCount)
 	}
-	for i := 0; i < drawCount; i++ {
+	for range drawCount {
 		line, err := h.stdoutBuf.ReadString('\n')
 		if err != nil {
 			return err
@@ -786,7 +786,7 @@ func (h *Host) readFrameLines() error {
 
 func splitTab6(s string) [6]string {
 	var out [6]string
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		idx := strings.IndexByte(s, '\t')
 		if idx < 0 {
 			out[i] = s
@@ -801,7 +801,7 @@ func splitTab6(s string) [6]string {
 
 func splitTab7Tail(s string) [7]string {
 	var out [7]string
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		idx := strings.IndexByte(s, '\t')
 		if idx < 0 {
 			out[i] = s
@@ -816,7 +816,7 @@ func splitTab7Tail(s string) [7]string {
 
 func splitTab8(s string) [8]string {
 	var out [8]string
-	for i := 0; i < 7; i++ {
+	for i := range 7 {
 		idx := strings.IndexByte(s, '\t')
 		if idx < 0 {
 			out[i] = s

@@ -99,11 +99,11 @@ func discoverCartridgeEntries(cartStore *cartridge.Store, ds *settingspb.DeviceS
 
 // discoverLibraryEntries scans a directory of game bundles (supporting both cartridge.pb and
 // legacy manifest.json) and pads with "COMING SOON" slots. Kept for local tools and tests.
-func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
+func discoverLibraryEntries(gamesDir string) []libraryEntry {
 	if gamesDir != "" {
 		// If gamesDir looks like a CartridgeStore root (<dir>/cartridges), read from Store.
 		if info, err := os.Stat(filepath.Join(gamesDir, "cartridges")); err == nil && info.IsDir() {
-			entries, _ := discoverCartridgeEntries(cartridge.OpenStore(gamesDir), nil, "", fallbackGame)
+			entries, _ := discoverCartridgeEntries(cartridge.OpenStore(gamesDir), nil, "", "")
 			return entries
 		}
 		// If gamesDir itself contains cartridge.pb subdirectories, treat parent as store or scan directly.
@@ -111,7 +111,7 @@ func discoverLibraryEntries(gamesDir, fallbackGame string) []libraryEntry {
 			return padComingSoonSlots(entries)
 		}
 	}
-	return padComingSoonSlots(scanLegacyGamesDir(gamesDir, fallbackGame))
+	return padComingSoonSlots(scanLegacyGamesDir(gamesDir, ""))
 }
 
 func scanCartridgeSubdirs(dir string) []libraryEntry {
@@ -264,7 +264,7 @@ func padComingSoonSlots(games []libraryEntry) []libraryEntry {
 func prettyTitleFromID(id string) string {
 	parts := strings.Split(strings.ReplaceAll(id, "_", "-"), "-")
 	for i, p := range parts {
-		if len(p) > 0 {
+		if p != "" {
 			parts[i] = strings.ToUpper(p[:1]) + p[1:]
 		}
 	}
@@ -405,10 +405,7 @@ func (l *libraryUI) keepVisible() {
 	if l.selected >= l.scrollOffset+minLibraryShelfSlots {
 		l.scrollOffset = l.selected - minLibraryShelfSlots + 1
 	}
-	maxOff := len(l.entries) - minLibraryShelfSlots
-	if maxOff < 0 {
-		maxOff = 0
-	}
+	maxOff := max(len(l.entries)-minLibraryShelfSlots, 0)
 	if l.scrollOffset > maxOff {
 		l.scrollOffset = maxOff
 	}
@@ -447,7 +444,7 @@ func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 		cardW  = 108
 		cardH  = 124
 		cardG  = 12
-		startX = 18 // 18 + 3*108 + 2*12 + 18 = 384
+		startX = 18 // centers 3 cards (3*108 + 2*12) within 384px width
 		baseY  = 42
 	)
 
@@ -464,7 +461,7 @@ func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 
 	pulse := 0.5 + 0.5*math.Sin(float64(l.tick)*0.11)
 
-	for slot := 0; slot < minLibraryShelfSlots; slot++ {
+	for slot := range minLibraryShelfSlots {
 		idx := l.scrollOffset + slot
 		if idx >= len(l.entries) {
 			break
@@ -486,15 +483,16 @@ func (l *libraryUI) Draw(c *fb.Canvas, menu *sysMenu, now time.Time) {
 
 	if len(l.entries) > 0 {
 		sel := l.entries[l.selected]
-		if now.Before(l.toastUntil) && l.toastText != "" {
+		switch {
+		case now.Before(l.toastUntil) && l.toastText != "":
 			tw := len(l.toastText)*6 - 1
 			c.DrawText(dockX+(dockW-tw)/2, dockY+11, l.toastText, pal.PillText, 1)
-		} else if sel.ComingSoon {
+		case sel.ComingSoon:
 			c.DrawText(dockX+12, dockY+11, "EMPTY CARTRIDGE SLOT", pal.TextMuted, 1)
 			badge := "COMING SOON"
 			bw := len(badge)*6 - 1
 			c.DrawText(dockX+dockW-12-bw, dockY+11, badge, pal.EmptyGlyphSel, 1)
-		} else {
+		default:
 			titleUp := strings.ToUpper(sel.Title)
 			c.DrawText(dockX+12, dockY+11, titleUp, pal.TextPrimary, 1)
 			if sel.ESRBRating != "" {
@@ -599,7 +597,7 @@ func drawCartridgeCard(c *fb.Canvas, x, y, w, h int, ent libraryEntry, selected 
 	c.DrawRect(x, y, w, h, shellBorder)
 
 	// Retro handheld cartridge grip ridges across the top bezel.
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		ry := y + 4 + i*3
 		c.FillRect(x+8, ry, w-16, 1, ridgeCol)
 	}
@@ -705,9 +703,9 @@ func loadCoverPNG(coverPath, title string) *fb.Canvas {
 				b := img.Bounds()
 				if b.Dx() > 0 && b.Dy() > 0 {
 					out := fb.New(cw, ch)
-					for y := 0; y < ch; y++ {
+					for y := range ch {
 						sy := b.Min.Y + (y*b.Dy())/ch
-						for x := 0; x < cw; x++ {
+						for x := range cw {
 							sx := b.Min.X + (x*b.Dx())/cw
 							r, g, bl, _ := img.At(sx, sy).RGBA()
 							out.SetPixel(x, y, fb.RGB(uint8(r>>8), uint8(g>>8), uint8(bl>>8)))
@@ -720,7 +718,7 @@ func loadCoverPNG(coverPath, title string) *fb.Canvas {
 	}
 
 	c := fb.New(cw, ch)
-	for y := 0; y < ch; y++ {
+	for y := range ch {
 		t := float64(y) / float64(ch-1)
 		c.FillRect(0, y, cw, 1, fb.RGB(
 			splashLerpU8(34, 16, t),
@@ -729,7 +727,7 @@ func loadCoverPNG(coverPath, title string) *fb.Canvas {
 		))
 	}
 	mono := "?"
-	if len(title) > 0 {
+	if title != "" {
 		mono = strings.ToUpper(title[:1])
 	}
 	mw := (len(mono)*6 - 1) * 4

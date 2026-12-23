@@ -1,3 +1,4 @@
+// Package audio implements the pure-Go chiptune PCM synthesizer and acoustic profiles for rg-runtime.
 package audio
 
 import (
@@ -68,9 +69,9 @@ type SynthLabSpec struct {
 	Gain    float64 `json:"gain"`   // linear amplitude (default 0.34, clamped 0..0.6)
 }
 
-// AudioBank bundles custom background songs, SFX cues, and optional SynthLab
+// Bank bundles custom background songs, SFX cues, and optional SynthLab
 // continuous dual-wave state registered by an Elm game via Ports.audio or in Go.
-type AudioBank struct {
+type Bank struct {
 	Songs    map[string]SongDef   `json:"songs,omitempty"`
 	SFX      map[string][]SFXStep `json:"sfx,omitempty"`
 	SynthLab *SynthLabSpec        `json:"synth_lab,omitempty"`
@@ -188,7 +189,7 @@ func New(sampleRate int) *Synth {
 	}
 	// 8-bit sample-and-hold noise buffer matching platform/audio.ts.
 	noise := make([]float64, sampleRate)
-	rng := rand.New(rand.NewPCG(0xD1AB10, 0x35))
+	rng := rand.New(rand.NewPCG(0xD1AB10, 0x35)) //nolint:gosec // deterministic non-cryptographic noise buffer for chiptune synthesis
 	v := 0.0
 	for i := range noise {
 		if i%4 == 0 {
@@ -279,8 +280,8 @@ func (s *Synth) SetSynthLab(spec SynthLabSpec) {
 	s.labGainTarget = min(0.60, g)
 }
 
-// RegisterBank registers all songs, SFX definitions, and optional SynthLab state from a game AudioBank.
-func (s *Synth) RegisterBank(bank AudioBank) {
+// RegisterBank registers all songs, SFX definitions, and optional SynthLab state from a game Bank.
+func (s *Synth) RegisterBank(bank Bank) {
 	for name, sg := range bank.Songs {
 		s.RegisterSong(name, sg)
 	}
@@ -292,9 +293,9 @@ func (s *Synth) RegisterBank(bank AudioBank) {
 	}
 }
 
-// RegisterBankJSON decodes a JSON AudioBank payload (such as from Elm's Ports.audio) and registers it.
+// RegisterBankJSON decodes a JSON Bank payload (such as from Elm's Ports.audio) and registers it.
 func (s *Synth) RegisterBankJSON(raw []byte) error {
-	var bank AudioBank
+	var bank Bank
 	if err := json.Unmarshal(raw, &bank); err != nil {
 		return fmt.Errorf("decode audio bank: %w", err)
 	}
@@ -356,19 +357,19 @@ func (s *Synth) Play(name string) {
 	case "djump":
 		s.addTone(480, 0.14, waveSquare, 0.06, 980, 0)
 	case "punch":
-		s.addNoise(0.08, 0.30, 1400, 300, 0, 1.0)
+		s.addNoise(0.08, 0.30, 1400, 300, 0)
 	case "swish":
-		s.addNoise(0.12, 0.20, 3500, 700, 0, 1.0)
+		s.addNoise(0.12, 0.20, 3500, 700, 0)
 	case "sword":
 		s.addTone(900, 0.18, waveSquare, 0.06, 1900, 0)
-		s.addNoise(0.12, 0.12, 5000, 1500, 0, 1.0)
+		s.addNoise(0.12, 0.12, 5000, 1500, 0)
 	case "gun":
-		s.addNoise(0.05, 0.20, 2600, 500, 0, 1.0)
+		s.addNoise(0.05, 0.20, 2600, 500, 0)
 		s.addTone(170, 0.04, waveSquare, 0.05, 80, 0)
 	case "rocket":
-		s.addNoise(0.35, 0.22, 500, 2200, 0, 1.0)
+		s.addNoise(0.35, 0.22, 500, 2200, 0)
 	case "boom":
-		s.addNoise(0.70, 0.50, 900, 60, 0, 1.0)
+		s.addNoise(0.70, 0.50, 900, 60, 0)
 		s.addTone(90, 0.45, waveTriangle, 0.35, 30, 0)
 	case "fart":
 		s.playFart()
@@ -386,17 +387,17 @@ func (s *Synth) Play(name string) {
 	case "pickup":
 		s.addSeq([]int{67, 72, 76, 79}, 0.10, waveSquare, 0.07, 0.05)
 	case "enemyDie":
-		s.addNoise(0.20, 0.20, 2000, 200, 0, 1.0)
+		s.addNoise(0.20, 0.20, 2000, 200, 0)
 		s.addTone(500, 0.20, waveSquare, 0.06, 120, 0)
 	case "ko":
 		s.addSeq([]int{69, 66, 63, 57}, 0.18, waveSquare, 0.08, 0.12)
 	case "roar":
-		s.addNoise(1.20, 0.40, 350, 90, 0, 1.0)
+		s.addNoise(1.20, 0.40, 350, 90, 0)
 		s.addTone(80, 1.10, waveSawtooth, 0.12, 45, 0)
 	case "clear":
 		s.addSeq([]int{72, 76, 79, 84, 79, 84}, 0.22, waveSquare, 0.07, 0.11)
 	case "breath":
-		s.addNoise(1.60, 0.25, 1200, 300, 0, 1.0)
+		s.addNoise(1.60, 0.25, 1200, 300, 0)
 	case "freeze":
 		s.addTone(1800, 0.30, waveTriangle, 0.05, 2600, 0)
 	case "zap":
@@ -404,7 +405,7 @@ func (s *Synth) Play(name string) {
 		s.addTone(330, 1.40, waveSquare, 0.03, 240, 0)
 	case "stomp":
 		s.addTone(90, 0.30, waveTriangle, 0.35, 35, 0)
-		s.addNoise(0.30, 0.30, 500, 80, 0, 1.0)
+		s.addNoise(0.30, 0.30, 500, 80, 0)
 	case "select":
 		s.addTone(660, 0.08, waveSquare, 0.07, 0, 0)
 		s.addTone(990, 0.10, waveSquare, 0.07, 0, 0.08)
@@ -427,13 +428,13 @@ func (s *Synth) Play(name string) {
 	case "shoot":
 		s.addTone(600, 0.12, waveSquare, 0.05, 300, 0)
 	case "crumble":
-		s.addNoise(0.40, 0.15, 800, 200, 0, 1.0)
+		s.addNoise(0.40, 0.15, 800, 200, 0)
 	case "cash":
 		s.addTone(1568, 0.06, waveSquare, 0.05, 0, 0)
 		s.addTone(2093, 0.18, waveSquare, 0.05, 0, 0.06)
-		s.addNoise(0.08, 0.10, 6000, 2000, 0, 1.0)
+		s.addNoise(0.08, 0.10, 6000, 2000, 0)
 	case "jet":
-		s.addNoise(2.20, 0.18, 400, 2500, 0, 1.0)
+		s.addNoise(2.20, 0.18, 400, 2500, 0)
 		s.addTone(220, 2.20, waveSawtooth, 0.025, 110, 0)
 	case "win":
 		s.addSeq([]int{72, 76, 79, 84, 88, 91, 96}, 0.30, waveSquare, 0.08, 0.13)
@@ -453,7 +454,7 @@ func (s *Synth) Play(name string) {
 		s.addTone(783.99, 0.12, waveSquare, 0.14, 0, 0.18)
 		s.addTone(1046.5, 0.22, waveSquare, 0.16, 0, 0.28)
 	case "crash":
-		s.addNoise(0.24, 0.28, 3000, 300, 0, 1.0)
+		s.addNoise(0.24, 0.28, 3000, 300, 0)
 		s.addTone(140, 0.22, waveSawtooth, 0.22, 48, 0)
 	case "takeover":
 		s.addTone(330, 0.10, waveTriangle, 0.15, 494, 0)
@@ -481,7 +482,7 @@ func (s *Synth) playCustomSFX(steps []SFXStep) {
 			if filt0 <= 0 {
 				filt0 = 4000
 			}
-			s.addNoise(dur, vol, filt0, st.Freq1, delay, 1.0)
+			s.addNoise(dur, vol, filt0, st.Freq1, delay)
 			continue
 		}
 		if len(st.Notes) > 0 {
@@ -554,7 +555,7 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 	labGainStep := dt / 0.006 // ~6ms linear click-free ramp on mute/unmute
 	labActive := s.labEnabled || s.labGainCur > 0
 
-	for i := 0; i < numSamples; i++ {
+	for i := range numSamples {
 		t := s.nowSec + float64(i)*dt
 		mix := 0.0
 		for vi := range s.voices {
@@ -660,7 +661,7 @@ func (s *Synth) scheduleMusic(horizonSec float64) {
 				durSec:   0.04,
 				vol:      0.05 * musicGain,
 				filt0:    6000,
-				noiseIdx: rand.IntN(len(s.noiseBuf)),
+				noiseIdx: rand.IntN(len(s.noiseBuf)), //nolint:gosec // non-cryptographic noise offset for hi-hat synthesis
 			})
 		}
 		s.nextNote += stepDur
@@ -676,9 +677,9 @@ func (s *Synth) playVoice(key string) {
 		}
 	case "fairy":
 		s.addSeq([]int{96, 100, 103, 108, 103, 108, 112}, 0.08, waveTriangle, 0.07, 0.04)
-		s.addNoise(0.40, 0.03, 9000, 5000, 0, 1.0)
+		s.addNoise(0.40, 0.03, 9000, 5000, 0)
 	case "popstar":
-		tune := popstarTunes[rand.IntN(len(popstarTunes))]
+		tune := popstarTunes[rand.IntN(len(popstarTunes))] //nolint:gosec // non-cryptographic tune variation for SFX
 		for i, n := range tune {
 			f := midiHz(n)
 			d := float64(i) * 0.15
@@ -687,22 +688,22 @@ func (s *Synth) playVoice(key string) {
 		}
 	case "dino":
 		s.addWobble(waveSawtooth, 300, 110, 0.55, 18, 25, 0.14, filterLowpass, 1200, 0)
-		s.addNoise(0.50, 0.15, 900, 200, 0, 1.0)
+		s.addNoise(0.50, 0.15, 900, 200, 0)
 	case "tree":
 		s.addWobble(waveSawtooth, 75, 58, 0.70, 7, 22, 0.16, filterBandpass, 700, 0)
 		s.addWobble(waveSawtooth, 60, 50, 0.40, 11, 15, 0.12, filterBandpass, 500, 0.45)
 	case "pie":
-		s.addNoise(0.30, 0.45, 2500, 200, 0, 1.0)
+		s.addNoise(0.30, 0.45, 2500, 200, 0)
 		s.addTone(140, 0.15, waveTriangle, 0.30, 40, 0)
 	case "dog":
 		for _, d := range []float64{0, 0.24} {
 			s.addTone(430, 0.14, waveSquare, 0.09, 170, d)
-			s.addNoise(0.10, 0.15, 1500, 400, d, 1.0)
+			s.addNoise(0.10, 0.15, 1500, 400, d)
 		}
 	case "block":
 		for i, d := range []float64{0, 0.16} {
 			s.addTone(230-float64(i)*40, 0.12, waveTriangle, 0.35, 60, d)
-			s.addNoise(0.03, 0.25, 5000, 0, d, 1.0)
+			s.addNoise(0.03, 0.25, 5000, 0, d)
 		}
 	case "poopy":
 		s.playFart()
@@ -711,10 +712,10 @@ func (s *Synth) playVoice(key string) {
 		s.addWobble(waveSine, 520, 240, 0.70, 5, 18, 0.12, filterLowpass, 4000, 0.45)
 	case "beer":
 		s.addWobble(waveSawtooth, 110, 80, 0.60, 14, 30, 0.20, filterLowpass, 500, 0)
-		s.addNoise(0.50, 0.06, 600, 200, 0, 1.0)
+		s.addNoise(0.50, 0.06, 600, 200, 0)
 	case "spider":
 		for _, d := range []float64{0, 0.14} {
-			s.addNoise(0.10, 0.20, 9000, 1200, d, 1.0)
+			s.addNoise(0.10, 0.20, 9000, 1200, d)
 			s.addTone(1900, 0.08, waveTriangle, 0.06, 800, d)
 		}
 	}
@@ -726,13 +727,13 @@ func (s *Synth) playFart() {
 		env:       envLinear,
 		startSec:  s.nowSec,
 		durSec:    0.80,
-		f0:        90 + rand.Float64()*40,
-		f1:        45 + rand.Float64()*15,
+		f0:        90 + rand.Float64()*40, //nolint:gosec // non-cryptographic pitch jitter for SFX
+		f1:        45 + rand.Float64()*15, //nolint:gosec // non-cryptographic pitch jitter for SFX
 		vol:       0.10,
-		ampLfoHz:  22 + rand.Float64()*12,
+		ampLfoHz:  22 + rand.Float64()*12, //nolint:gosec // non-cryptographic LFO jitter for SFX
 		ampLfoDep: 0.08,
 	})
-	s.addNoise(0.60, 0.05, 400, 150, 0, 1.0)
+	s.addNoise(0.60, 0.05, 400, 150, 0)
 }
 
 func (s *Synth) addTone(f0, dur float64, w waveKind, vol, f1, delay float64) {
@@ -753,17 +754,17 @@ func (s *Synth) addSeq(notes []int, dur float64, w waveKind, vol, gap float64) {
 	}
 }
 
-func (s *Synth) addNoise(dur, vol, filt0, filt1, delay, gainScale float64) {
+func (s *Synth) addNoise(dur, vol, filt0, filt1, delay float64) {
 	s.pushVoice(voice{
 		wave:     waveNoise,
 		env:      envExpDecay,
 		filter:   filterLowpass,
 		startSec: s.nowSec + delay,
 		durSec:   dur,
-		vol:      vol * gainScale,
+		vol:      vol,
 		filt0:    filt0,
 		filt1:    filt1,
-		noiseIdx: rand.IntN(len(s.noiseBuf)),
+		noiseIdx: rand.IntN(len(s.noiseBuf)), //nolint:gosec // non-cryptographic noise offset for SFX
 	})
 }
 

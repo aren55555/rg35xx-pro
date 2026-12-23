@@ -1,3 +1,4 @@
+// Package parentconn implements the ephemeral SoftAP / Home Wi-Fi Parent Connect portal and Connect RPC service.
 package parentconn
 
 import (
@@ -19,6 +20,7 @@ import (
 // State represents the lifecycle stage of a Parent Connect session.
 type State uint8
 
+// Parent Connect session lifecycle states.
 const (
 	StateStopped State = iota
 	StateStarting
@@ -171,11 +173,9 @@ func (s *Session) Start() {
 	s.lastActivity = time.Now()
 	s.mu.Unlock()
 
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
+	s.wg.Go(func() {
 		s.runLifecycle()
-	}()
+	})
 }
 
 // StartLocalForTest starts only the pure-Go HTTP server (on an ephemeral loopback port)
@@ -200,11 +200,9 @@ func (s *Session) StartLocalForTest() (string, error) {
 	s.lastActivity = time.Now()
 	s.mu.Unlock()
 
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
+	s.wg.Go(func() {
 		_ = srv.Serve(ln)
-	}()
+	})
 	return baseURL, nil
 }
 
@@ -455,29 +453,29 @@ func (s *Session) runLifecycle() {
 		return
 	}
 
-	if isHomeWiFi {
-		// listenHTTP and portalHost already set to the DHCP LAN IP; no captive DNS needed.
-	} else if useHardwareAP {
-		listenHTTP = s.gatewayIP + ":80"
-		portalHost = s.gatewayIP
+	if !isHomeWiFi {
+		if useHardwareAP {
+			listenHTTP = s.gatewayIP + ":80"
+			portalHost = s.gatewayIP
 
-		dns, dnsErr := startWildcardDNS(s.gatewayIP+":53", net.ParseIP(s.gatewayIP), func(clientIP, _ string) {
-			s.noteClientContact(clientIP, false, "PHONE JOINED WIFI")
-		})
-		if dnsErr != nil {
-			if ap != nil {
-				ap.Close()
+			dns, dnsErr := startWildcardDNS(s.gatewayIP+":53", net.ParseIP(s.gatewayIP), func(clientIP, _ string) {
+				s.noteClientContact(clientIP, false, "PHONE JOINED WIFI")
+			})
+			if dnsErr != nil {
+				if ap != nil {
+					ap.Close()
+				}
+				s.setError("DNS: " + dnsErr.Error())
+				return
 			}
-			s.setError("DNS: " + dnsErr.Error())
-			return
+			s.mu.Lock()
+			s.dnsSrv = dns
+			s.mu.Unlock()
+		} else {
+			isLocalDev = true
+			listenHTTP = "0.0.0.0:0"
+			portalHost = detectLocalLANIP()
 		}
-		s.mu.Lock()
-		s.dnsSrv = dns
-		s.mu.Unlock()
-	} else {
-		isLocalDev = true
-		listenHTTP = "0.0.0.0:0"
-		portalHost = detectLocalLANIP()
 	}
 
 	ln, err := net.Listen("tcp4", listenHTTP)
@@ -596,8 +594,8 @@ func randomHexLower(nBytes int) string {
 	return hex.EncodeToString(b)
 }
 
-func randomInt(max int64) int64 {
-	n, err := rand.Int(rand.Reader, big.NewInt(max))
+func randomInt(limit int64) int64 {
+	n, err := rand.Int(rand.Reader, big.NewInt(limit))
 	if err != nil {
 		return 4242
 	}

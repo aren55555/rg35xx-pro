@@ -1,3 +1,4 @@
+// Package builder fetches and compiles configured Elm games into playable bundles.
 package builder
 
 import (

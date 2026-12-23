@@ -66,15 +66,15 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 
 	tests := []struct {
 		name           string
-		entry          DiskListEntry
-		info           DiskInfo
+		entry          ListEntry
+		info           Info
 		wantEligible   bool
 		wantStockOEM   bool
 		wantReasonPart string
 	}{
 		{
 			name: "valid new 64GB Kingston Canvas Select Plus",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk7",
 				Content:          "FDisk_partition_scheme",
 				Size:             63864569856,
@@ -88,7 +88,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 					},
 				},
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:               "disk7",
 				DeviceNode:                     "/dev/disk7",
 				ParentWholeDisk:                "disk7",
@@ -109,7 +109,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 		},
 		{
 			name: "valid previously flashed muOS 2606.0 Andromeda 64GB Kingston card",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk18",
 				Content:          "GUID_partition_scheme",
 				Size:             62537072640,
@@ -122,7 +122,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 					{DeviceIdentifier: "disk18s6", Content: "Microsoft Basic Data", DiskUUID: "35E86175-2D68-4610-9485-BB49A9F69576", VolumeName: "MustardOS", Size: 4194304},
 				},
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:               "disk18",
 				DeviceNode:                     "/dev/disk18",
 				ParentWholeDisk:                "disk18",
@@ -141,7 +141,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 		},
 		{
 			name: "internal Apple SSD refused",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk0",
 				Content:          "GUID_partition_scheme",
 				Size:             1000555581440,
@@ -151,7 +151,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 					{DeviceIdentifier: "disk0s2", Content: "Apple_APFS", Size: 994662584320},
 				},
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:               "disk0",
 				DeviceNode:                     "/dev/disk0",
 				ParentWholeDisk:                "disk0",
@@ -172,7 +172,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 		},
 		{
 			name: "synthesized APFS container refused",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk3",
 				Content:          "Apple_APFS_Container",
 				Size:             994662584320,
@@ -184,7 +184,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 					{DeviceIdentifier: "disk3s5", VolumeName: "Data", MountPoint: "/System/Volumes/Data"},
 				},
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:  "disk3",
 				DeviceNode:        "/dev/disk3",
 				ParentWholeDisk:   "disk3",
@@ -201,7 +201,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 		},
 		{
 			name: "iOS Simulator disk image refused",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk4",
 				Content:          "GUID_partition_scheme",
 				Size:             19327352832,
@@ -209,7 +209,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 					{DeviceIdentifier: "disk4s1", Content: "Apple_APFS", Size: 19320000000},
 				},
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:               "disk4",
 				DeviceNode:                     "/dev/disk4",
 				ParentWholeDisk:                "disk4",
@@ -230,7 +230,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 		},
 		{
 			name: "oversized 1TB external backup SSD refused",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk8",
 				Content:          "GUID_partition_scheme",
 				Size:             1000204886016,
@@ -238,7 +238,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 					{DeviceIdentifier: "disk8s1", Content: "Microsoft Basic Data", VolumeName: "Backups", Size: 1000000000000},
 				},
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:               "disk8",
 				DeviceNode:                     "/dev/disk8",
 				ParentWholeDisk:                "disk8",
@@ -258,7 +258,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 		},
 		{
 			name: "OEM card caught by Volumn layout even without UUIDs",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk9",
 				Content:          "GUID_partition_scheme",
 				Size:             62534975488,
@@ -267,7 +267,7 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 					{DeviceIdentifier: "disk9s2", VolumeName: "Volumn"},
 				},
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:               "disk9",
 				DeviceNode:                     "/dev/disk9",
 				ParentWholeDisk:                "disk9",
@@ -288,11 +288,11 @@ func TestEvaluateDiskScenarios(t *testing.T) {
 		},
 		{
 			name: "partition slice instead of whole disk refused",
-			entry: DiskListEntry{
+			entry: ListEntry{
 				DeviceIdentifier: "disk7s1",
 				Size:             63847792640,
 			},
-			info: DiskInfo{
+			info: Info{
 				DeviceIdentifier:               "disk7s1",
 				DeviceNode:                     "/dev/disk7s1",
 				ParentWholeDisk:                "disk7",

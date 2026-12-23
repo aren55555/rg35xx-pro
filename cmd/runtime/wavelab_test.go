@@ -127,8 +127,8 @@ func TestWaveLabElmGameEndToEndAudioAndCharts(t *testing.T) {
 	if n := drainAudio(); n == 0 {
 		t.Fatal("expected Ports.audio update when switching to DESTRUCTIVE preset")
 	}
-	if !hasText(fDest, "DESTRUCTIVE!") || !hasText(fDest, "CANCELLED (0%)") {
-		t.Fatal("expected DESTRUCTIVE! badge and CANCELLED (0%) indicator on preset 2")
+	if !hasText(fDest, "DESTRUCTIVE!") || !hasText(fDest, "CANCELLED (0%)") { //nolint:misspell // matches Wave Lab Elm UI text
+		t.Fatal("expected DESTRUCTIVE! badge and CANCELLED (0%) indicator on preset 2") //nolint:misspell // matches Wave Lab Elm UI text
 	}
 	rend.Render(fDest.Draws)
 	saveCanvas("wavelab-destructive.png", rend.Canvas)
@@ -169,12 +169,12 @@ func TestWaveLabElmGameEndToEndAudioAndCharts(t *testing.T) {
 
 	// 5. Verify Game Library discovers all 4 playable games + 1 trailing COMING SOON slot.
 	gamesDir := filepath.Join("..", "..", ".build", "games")
-	entries := discoverLibraryEntries(gamesDir, "")
+	entries := discoverLibraryEntries(gamesDir)
 	if len(entries) != 5 {
 		t.Fatalf("expected 4 playable games + 1 trailing COMING SOON (5 total), got %d: %+v", len(entries), entries)
 	}
 	foundWave := false
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		if entries[i].ComingSoon {
 			t.Fatalf("slot %d unexpectedly ComingSoon: %+v", i, entries[i])
 		}

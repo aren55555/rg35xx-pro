@@ -1,37 +1,128 @@
 version: "2"
 
+run:
+  timeout: 5m
+
 linters:
+  default: none
   enable:
+    # Correctness, bugs, and security (Google Go nogo / Critique equivalents)
+    - bodyclose
+    - copyloopvar
+    - durationcheck
     - errcheck
+    - errorlint
+    - fatcontext
+    - gocritic
+    - gosec
     - govet
     - ineffassign
-    - misspell
-    - revive
+    - nilerr
+    - nolintlint
     - staticcheck
+    - unconvert
+    - unparam
     - unused
+    - usestdlibvars
+
+    # Google Go Style Guide naming, control flow, testing, and idioms
+    - misspell
+    - modernize
+    - revive
+    - thelper
 
   settings:
     errcheck:
       check-type-assertions: true
+    govet:
+      enable-all: true
+      disable:
+        # Google Go Style Guide discourages reordering struct fields solely for padding
+        # outside measured hot paths, because it hurts logical field grouping.
+        - fieldalignment
+        - shadow
+    staticcheck:
+      checks:
+        - all
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+      disabled-checks:
+        - filepathJoin
+        - hugeParam
+        - rangeValCopy
+        - octalLiteral
+        - unnamedResult
+    gosec:
+      excludes:
+        # Framebuffer/SDL pixel math and fixed-size protocol fields intentionally convert bounded ints.
+        - G115
+        # CLI/runtime legitimately reads/writes user-configured SD/cartridge paths and spawns system tools.
+        - G204
+        - G301
+        - G304
+        - G306
+        - G703
+        - G704
+        - G705
+    misspell:
+      locale: US
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     revive:
       rules:
         - name: blank-imports
         - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: empty-block
+        - name: error-naming
         - name: error-return
         - name: error-strings
-        - name: error-naming
+        - name: errorf
         - name: exported
-          disabled: true
+          arguments:
+            - sayRepetitiveInsteadOfStutters
         - name: increment-decrement
-        - name: var-declaration
+        - name: indent-error-flow
         - name: range
         - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
         - name: time-naming
         - name: unexported-return
-        - name: indent-error-flow
-        - name: errorf
+        - name: unreachable-code
+        - name: var-declaration
+        - name: var-naming
+
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gosec
+          - unparam
+          - bodyclose
+      - path: internal/sdl/sdl\.go
+        linters:
+          - gocritic
+        text: "dupImport|dupSubExpr"
+      - path: internal/sim/supervisor\.go
+        linters:
+          - gosec
+        text: "G102"
 
 formatters:
   enable:
     - gofmt
     - goimports
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes:
+        - github.com/aren55555/rg35xx-pro

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,12 +43,14 @@ func openHost(simAddr string, cfg sdl.Config) (runtimeHost, bool, error) {
 	return h, false, err
 }
 
-func paceFrame(frameStart time.Time, target time.Duration, isSim bool) {
-	if elapsed := time.Since(frameStart); elapsed < target {
+const targetFrameDuration = time.Second / 60
+
+func paceFrame(frameStart time.Time, isSim bool) {
+	if elapsed := time.Since(frameStart); elapsed < targetFrameDuration {
 		if isSim {
-			time.Sleep(target - elapsed)
+			time.Sleep(targetFrameDuration - elapsed)
 		} else {
-			sleepMs := uint32((target - elapsed) / time.Millisecond)
+			sleepMs := uint32((targetFrameDuration - elapsed) / time.Millisecond)
 			if sleepMs > 0 {
 				sdl.Delay(sleepMs)
 			}
@@ -178,7 +181,6 @@ func runLauncher(dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, 
 	lib := newLibraryUI(entries)
 	lib.SyncButtons(host.PollInput())
 
-	const targetFrameDuration = time.Second / 60
 	samplesPerFrame := host.SampleRate() / 60
 	targetQueuedBytes := uint32(host.SampleRate() * 2 * 80 / 1000)
 
@@ -259,9 +261,7 @@ func runLauncher(dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, 
 				// Pass active GAYMBOIII colorway & cartridge paths to Elm games via standard ExtraFlags.
 				launchCfg := elmCfg
 				mergedFlags := make(map[string]any, len(elmCfg.ExtraFlags)+3)
-				for k, v := range elmCfg.ExtraFlags {
-					mergedFlags[k] = v
-				}
+				maps.Copy(mergedFlags, elmCfg.ExtraFlags)
 				mergedFlags["theme"] = string(themes.Palette().ID)
 				if launched.CartridgeDir != "" {
 					mergedFlags["cartridgeDir"] = launched.CartridgeDir
@@ -303,7 +303,7 @@ func runLauncher(dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, 
 		if maxFrames > 0 && totalFrames >= maxFrames {
 			return nil
 		}
-		paceFrame(frameStart, targetFrameDuration, isSim)
+		paceFrame(frameStart, isSim)
 	}
 }
 
@@ -347,13 +347,7 @@ func queueUIFrame(host runtimeHost, uiSynth *audio.Synth, samplesPerFrame int, t
 		return
 	}
 	if queued := host.QueuedAudioBytes(); queued < targetQueuedBytes {
-		needSamples := int((targetQueuedBytes - queued) / 2)
-		if needSamples < samplesPerFrame/2 {
-			needSamples = samplesPerFrame / 2
-		}
-		if needSamples > samplesPerFrame*4 {
-			needSamples = samplesPerFrame * 4
-		}
+		needSamples := min(max(int((targetQueuedBytes-queued)/2), samplesPerFrame/2), samplesPerFrame*4)
 		_ = host.QueueAudio(uiSynth.RenderFrame(needSamples))
 	}
 }
@@ -449,7 +443,6 @@ func runElmSession(
 	}()
 	bootDur := time.Since(bootStart)
 
-	const targetFrameDuration = time.Second / 60
 	samplesPerFrame := host.SampleRate() / 60
 	// On real SDL2/PipeWire hardware (!isSim), keep ~80ms buffered so 45-55 FPS frames on
 	// Cortex-A53 never underrun or crackle (fixing fixed 16.67ms push starvation at <60 FPS).
@@ -545,7 +538,7 @@ func runElmSession(
 				return false, err
 			}
 			queueUIFrame(host, uiSynth, samplesPerFrame, targetQueuedBytes, isSim)
-			paceFrame(frameStart, targetFrameDuration, isSim)
+			paceFrame(frameStart, isSim)
 			continue
 		}
 
@@ -555,7 +548,7 @@ func runElmSession(
 		legacyFiveBtn := strings.Contains(strings.ToLower(gameTitle), "diablo") || strings.Contains(gameDirName, "diablo")
 
 		var pads [4]elmhost.PadState
-		for i := 0; i < 4; i++ {
+		for i := range 4 {
 			up := in.Pads[i].Up
 			down := in.Pads[i].Down
 			if legacyFiveBtn {
@@ -615,13 +608,7 @@ func runElmSession(
 				}
 				totalAudioSamples += int64(len(pcm))
 			} else if queued := host.QueuedAudioBytes(); queued < targetQueuedBytes {
-				needSamples := int((targetQueuedBytes - queued) / 2)
-				if needSamples < samplesPerFrame/2 {
-					needSamples = samplesPerFrame / 2
-				}
-				if needSamples > samplesPerFrame*4 {
-					needSamples = samplesPerFrame * 4
-				}
+				needSamples := min(max(int((targetQueuedBytes-queued)/2), samplesPerFrame/2), samplesPerFrame*4)
 				pcm := synth.RenderFrame(needSamples)
 				if err := host.QueueAudio(pcm); err != nil {
 					return false, err
@@ -638,7 +625,7 @@ func runElmSession(
 			break
 		}
 
-		paceFrame(frameStart, targetFrameDuration, isSim)
+		paceFrame(frameStart, isSim)
 	}
 
 	elapsed := time.Since(start)
@@ -688,7 +675,6 @@ func runSmoke(maxFrames int, windowed, mute bool, simAddr string) error {
 
 	app := smoke.New(host.SampleRate())
 
-	const targetFrameDuration = time.Second / 60
 	start := time.Now()
 	fpsWindowStart := start
 	fpsWindowFrames := 0
@@ -735,7 +721,7 @@ func runSmoke(maxFrames int, windowed, mute bool, simAddr string) error {
 			break
 		}
 
-		paceFrame(frameStart, targetFrameDuration, isSim)
+		paceFrame(frameStart, isSim)
 	}
 
 	elapsed := time.Since(start)

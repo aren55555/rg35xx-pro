@@ -18,7 +18,7 @@ func TestSynthMusicAndAllSFX(t *testing.T) {
 	for _, track := range []string{"title", "climb", "boss", "win", "cruise", "pass", "hub"} {
 		s.SetTrack(track)
 		gotSignal := false
-		for i := 0; i < 10; i++ {
+		for range 10 {
 			if hasSignal(s.RenderFrame(735)) {
 				gotSignal = true
 			}
@@ -98,7 +98,7 @@ func TestSynthCustomAudioBankRegistration(t *testing.T) {
 
 	s.SetTrack("hyperdrive")
 	gotMusic := false
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		if hasSignal(s.RenderFrame(735)) {
 			gotMusic = true
 		}
@@ -138,7 +138,7 @@ func TestAudioProfilesProduceDistinctSignal(t *testing.T) {
 		}
 		s.SetTrack("climb")
 		var buf []int16
-		for i := 0; i < 12; i++ {
+		for range 12 {
 			buf = append(buf, s.RenderFrame(735)...)
 		}
 		if !hasSignal(buf) {
@@ -243,7 +243,7 @@ func TestSynthLabInterferenceAndWaveforms(t *testing.T) {
 	})
 	_ = sBeat.RenderFrame(1000)
 	minWin, maxWin := 1e9, 0.0
-	for i := 0; i < 12; i++ { // 12 * 25ms = 300ms (> 1 full 250ms beat period)
+	for range 12 { // 12 * 25ms = 300ms (> 1 full 250ms beat period)
 		r := rms(sBeat.RenderFrame(1102))
 		if r < minWin {
 			minWin = r

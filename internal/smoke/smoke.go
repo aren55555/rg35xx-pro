@@ -1,3 +1,4 @@
+// Package smoke implements the Stage 2 pixel-grid, audio, and controller hardware smoke test.
 package smoke
 
 import (
@@ -8,8 +9,8 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/sdl"
 )
 
+// LogicalWidth and LogicalHeight scale exactly 2x to the RG35XX Pro's 640x480 IPS panel.
 const (
-	// LogicalWidth and LogicalHeight scale exactly 2x to the RG35XX Pro's 640x480 IPS panel.
 	LogicalWidth  = 320
 	LogicalHeight = 240
 )
@@ -121,7 +122,7 @@ func (a *App) synthAudioFrame() []int16 {
 
 	const amp = 4800.0 // Crisp ~15% peak volume (comfortable on handheld mono speaker)
 	step := a.toneFreq / float64(a.SampleRate)
-	for i := 0; i < samplesPerFrame; i++ {
+	for i := range samplesPerFrame {
 		a.phase += step
 		if a.phase >= 1.0 {
 			a.phase -= 1.0

@@ -1,3 +1,4 @@
+// Package simhost provides the TCP-backed runtimeHost client used when rg-runtime runs inside cmd/rgsim.
 package simhost
 
 import (

@@ -1,3 +1,4 @@
+// Package cartridge implements signed .gbcart.tar.gz packaging, verification, atomic storage, and RSS 2.0 feeds.
 package cartridge
 
 import (
@@ -505,7 +506,7 @@ func ExtractAndVerify(r io.Reader, destDir string, keyring Keyring, opts VerifyO
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 			return nil, nil, fmt.Errorf("create parent dir for %s: %w", clean, err)
 		}
-		outFile, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644)
+		outFile, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644) //nolint:gosec // cartridge payload files are standard world-readable game assets
 		if err != nil {
 			return nil, nil, fmt.Errorf("create extracted file %s: %w", clean, err)
 		}
@@ -568,7 +569,7 @@ func ExtractAndVerify(r io.Reader, destDir string, keyring Keyring, opts VerifyO
 			return nil, nil, fmt.Errorf("sha256 mismatch for %q: got %s, manifest expects %s", mf.Path, got.sha256Hex, mf.Sha256)
 		}
 		if mf.Executable {
-			_ = os.Chmod(filepath.Join(destDir, filepath.FromSlash(mf.Path)), 0o755)
+			_ = os.Chmod(filepath.Join(destDir, filepath.FromSlash(mf.Path)), 0o755) //nolint:gosec // native ARM64 cartridge entrypoint requires execute permission
 		}
 	}
 

@@ -26,11 +26,14 @@ type deps struct {
 }
 
 func main() {
+	os.Exit(runMain())
+}
+
+func runMain() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	code := run(ctx, os.Args[1:], deps{runner: disk.ExecRunner{}}, os.Stdout, os.Stderr)
-	os.Exit(code)
+	return run(ctx, os.Args[1:], deps{runner: disk.ExecRunner{}}, os.Stdout, os.Stderr)
 }
 
 func run(ctx context.Context, args []string, d deps, stdout, stderr io.Writer) int {

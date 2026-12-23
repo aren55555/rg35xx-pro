@@ -316,7 +316,7 @@ func resolveRelativeURL(base *url.URL, raw string) (string, error) {
 }
 
 func httpGetLimited(ctx context.Context, client *http.Client, targetURL string, maxBytes int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, http.NoBody)
 	if err != nil {
 		return nil, err
 	}

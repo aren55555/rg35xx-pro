@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-func mountDiabloBundlePath(t testing.TB) string {
-	t.Helper()
+func mountDiabloBundlePath(tb testing.TB) string {
+	tb.Helper()
 	p := filepath.Join("..", "..", ".build", "games", "mount-diablo", "elm.js")
 	if _, err := os.Stat(p); err != nil {
-		t.Skipf("compiled Mount Diablo bundle not found at %s (run `just build-games`)", p)
+		tb.Skipf("compiled Mount Diablo bundle not found at %s (run `just build-games`)", p)
 	}
 	return p
 }
@@ -22,7 +22,7 @@ func advanceToGameplay(tb testing.TB, host *Host) {
 		if err := host.SendGamepads([4]PadState{pad}); err != nil {
 			tb.Fatal(err)
 		}
-		for i := 0; i < holdFrames; i++ {
+		for range holdFrames {
 			if _, err := host.Step(16.666); err != nil {
 				tb.Fatal(err)
 			}
@@ -30,7 +30,7 @@ func advanceToGameplay(tb testing.TB, host *Host) {
 		if err := host.SendGamepads([4]PadState{}); err != nil {
 			tb.Fatal(err)
 		}
-		for i := 0; i < waitFrames; i++ {
+		for range waitFrames {
 			if _, err := host.Step(16.666); err != nil {
 				tb.Fatal(err)
 			}
@@ -38,7 +38,7 @@ func advanceToGameplay(tb testing.TB, host *Host) {
 	}
 
 	// Title: settle, press Up to join Player 1, then Start -> Options -> Select -> Story -> Playing.
-	for i := 0; i < 25; i++ {
+	for range 25 {
 		if _, err := host.Step(16.666); err != nil {
 			tb.Fatal(err)
 		}
@@ -65,7 +65,7 @@ func TestMountDiabloBootsAndPlaysFrames(t *testing.T) {
 
 	// Step Title screen.
 	var frame Frame
-	for i := 0; i < 15; i++ {
+	for i := range 15 {
 		frame, err = host.Step(16.666)
 		if err != nil {
 			t.Fatalf("Step title %d failed: %v", i, err)
@@ -83,7 +83,7 @@ func TestMountDiabloBootsAndPlaysFrames(t *testing.T) {
 	// Simulate active movement + jumping + attacking in gameplay.
 	sawClimbMusic := false
 	maxDraws := 0
-	for i := 0; i < 60; i++ {
+	for i := range 60 {
 		pad := PadState{Right: true, Up: i%12 < 3, Down: i%15 == 0}
 		if err := host.SendGamepads([4]PadState{pad}); err != nil {
 			t.Fatal(err)

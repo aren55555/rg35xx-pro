@@ -1,3 +1,4 @@
+// Package disk implements safe removable microSD detection, policy guards, and image flashing.
 package disk
 
 import (
@@ -14,7 +15,7 @@ const (
 	anbernicOEMUUIDPrefix = "A0085546-4166-744A-A353-FCA9272B8E4"
 )
 
-var wholeDiskIDPattern = regexp.MustCompile(`^disk[0-9]+$`)
+var wholeDiskIDPattern = regexp.MustCompile(`^disk\d+$`)
 
 // Policy captures the safety constraints enforced before any disk write.
 type Policy struct {
@@ -66,7 +67,7 @@ func RawDevicePath(diskID string) (string, error) {
 
 // Evaluate applies all mandatory disk safety rules without short-circuiting so
 // callers see every reason a disk was refused.
-func Evaluate(entry DiskListEntry, info DiskInfo, policy Policy) Assessment {
+func Evaluate(entry ListEntry, info Info, policy Policy) Assessment {
 	diskID := info.DeviceIdentifier
 	if diskID == "" {
 		diskID = entry.DeviceIdentifier
@@ -174,7 +175,7 @@ func Evaluate(entry DiskListEntry, info DiskInfo, policy Policy) Assessment {
 	return a
 }
 
-func hasAPFSOrSystemVolume(entry DiskListEntry, info DiskInfo) bool {
+func hasAPFSOrSystemVolume(entry ListEntry, info Info) bool {
 	if containsAPFS(info.Content) || containsAPFS(entry.Content) || strings.EqualFold(info.FilesystemType, "apfs") {
 		return true
 	}
@@ -208,7 +209,7 @@ func isMacOSSystemMount(mp string) bool {
 	return mp == "/" || strings.HasPrefix(mp, "/System/Volumes/")
 }
 
-func isStockAnbernicOEM(entry DiskListEntry) bool {
+func isStockAnbernicOEM(entry ListEntry) bool {
 	hasVolumn := false
 	hasBaseUUID := false
 	hasMustardMarker := false

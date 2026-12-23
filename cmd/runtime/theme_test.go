@@ -87,7 +87,7 @@ func TestSysMenuColorPickerOnLibrary(t *testing.T) {
 	menu.SetLibraryMode(true, true)
 	menu.refreshHardwareStatus()
 
-	entries := discoverLibraryEntries("", "")
+	entries := discoverLibraryEntries("")
 	entries[0] = libraryEntry{
 		ID:    "mount-diablo",
 		Title: "Mt. Diablo",

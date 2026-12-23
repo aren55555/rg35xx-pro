@@ -31,7 +31,7 @@ func TestDiscoverLibraryEntriesAndShelfNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	entries := discoverLibraryEntries(tmp, "")
+	entries := discoverLibraryEntries(tmp)
 	if len(entries) != 3 {
 		t.Fatalf("expected 3 shelf slots (1 game + 2 coming-soon), got %d", len(entries))
 	}

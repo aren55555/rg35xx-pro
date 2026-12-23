@@ -99,10 +99,10 @@ func buildDNSResponse(req []byte, targetIP [4]byte) ([]byte, string, bool) {
 	pos := 12
 	var labels []string
 	for {
-		if pos >= len(req) {
+		if pos < 0 || pos >= len(req) {
 			return nil, "", false
 		}
-		l := int(req[pos])
+		l := int(req[pos]) //nolint:gosec // bounds checked directly above (0 <= pos < len(req))
 		pos++
 		if l == 0 {
 			break
@@ -115,7 +115,7 @@ func buildDNSResponse(req []byte, targetIP [4]byte) ([]byte, string, bool) {
 		pos += l
 	}
 	// Need 4 bytes after QNAME for QTYPE + QCLASS.
-	if pos+4 > len(req) {
+	if pos < 12 || pos+4 > len(req) {
 		return nil, "", false
 	}
 	qtype := binary.BigEndian.Uint16(req[pos : pos+2])
@@ -142,7 +142,10 @@ func buildDNSResponse(req []byte, targetIP [4]byte) ([]byte, string, bool) {
 	resp = binary.BigEndian.AppendUint16(resp, 0) // ARCOUNT = 0
 
 	// Copy original Question section verbatim.
-	resp = append(resp, req[12:qEnd]...)
+	if qEnd > len(req) {
+		return nil, "", false
+	}
+	resp = append(resp, req[12:qEnd]...) //nolint:gosec // bounds checked above (12 <= pos, qEnd <= len(req))
 
 	if answerA {
 		resp = append(resp, 0xC0, 0x0C)               // Pointer to QNAME at offset 12

@@ -1,3 +1,4 @@
+// Package settings manages persistent protobuf DeviceSettings storage and parent passcode hashing.
 package settings
 
 import (
@@ -154,11 +155,12 @@ func Normalize(in *settingspb.DeviceSettings) *settingspb.DeviceSettings {
 	if out.Display.Theme == settingspb.ColorTheme_COLOR_THEME_UNSPECIFIED {
 		out.Display.Theme = settingspb.ColorTheme_COLOR_THEME_PURPLE
 	}
-	if out.Display.BrightnessPct == 0 {
+	switch {
+	case out.Display.BrightnessPct == 0:
 		out.Display.BrightnessPct = 80
-	} else if out.Display.BrightnessPct < 10 {
+	case out.Display.BrightnessPct < 10:
 		out.Display.BrightnessPct = 10
-	} else if out.Display.BrightnessPct > 100 {
+	case out.Display.BrightnessPct > 100:
 		out.Display.BrightnessPct = 100
 	}
 

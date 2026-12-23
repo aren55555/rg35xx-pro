@@ -1,3 +1,4 @@
+// Package simui embeds the static web UI assets served by the cmd/rgsim simulator.
 package simui
 
 import (

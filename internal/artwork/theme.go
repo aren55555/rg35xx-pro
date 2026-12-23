@@ -9,6 +9,7 @@ import (
 // ThemeID identifies one of the 4 official GAYMBOIII system colorways.
 type ThemeID string
 
+// Official GAYMBOIII system colorways.
 const (
 	ThemePurple  ThemeID = "purple"
 	ThemeRuby    ThemeID = "ruby"

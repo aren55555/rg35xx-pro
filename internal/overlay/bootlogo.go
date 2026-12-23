@@ -1,11 +1,12 @@
+// Package overlay builds offline lockdown, direct-boot, and bootlogo overlay bundles for muOS.
 package overlay
 
 import (
 	"github.com/aren55555/rg35xx-pro/internal/artwork"
 )
 
+// BootLogoWidth and BootLogoHeight match the RG35XX Pro's 640x480 IPS panel.
 const (
-	// BootLogoWidth and BootLogoHeight match the RG35XX Pro's 640x480 IPS panel.
 	BootLogoWidth  = artwork.BootLogoWidth
 	BootLogoHeight = artwork.BootLogoHeight
 )

@@ -76,7 +76,7 @@ func TestRenderRealMountDiabloTitleFrame(t *testing.T) {
 	}
 
 	var frame elmhost.Frame
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		frame, err = host.Step(16.666)
 		if err != nil {
 			t.Fatalf("Step %d: %v", i, err)

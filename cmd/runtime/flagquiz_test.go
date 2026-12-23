@@ -214,7 +214,7 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 
 	// Render the full GAYMBOIII Library shelf (all built playable cartridges + 1 trailing COMING SOON slot).
 	gamesDir := filepath.Join("..", "..", ".build", "games")
-	entries := discoverLibraryEntries(gamesDir, "")
+	entries := discoverLibraryEntries(gamesDir)
 	if len(entries) < 4 || entries[0].ComingSoon || entries[1].ComingSoon || entries[2].ComingSoon || !entries[len(entries)-1].ComingSoon {
 		t.Fatalf("expected >=3 playable cartridges + 1 trailing COMING SOON slot, got %+v", entries)
 	}

@@ -65,7 +65,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"unsafe"
 )
 
@@ -122,7 +122,7 @@ func Init(cfg Config) (*Host, error) {
 		audioFlag = 1
 	}
 	if C.rg_init_sdl(audioFlag) != 0 {
-		return nil, fmt.Errorf("SDL_Init: %s", sdlError())
+		return nil, fmt.Errorf("SDL_Init: %w", sdlError())
 	}
 
 	h := &Host{
@@ -160,7 +160,7 @@ func Init(cfg Config) (*Host, error) {
 	)
 	if h.window == nil {
 		h.Close()
-		return nil, fmt.Errorf("SDL_CreateWindow: %s", sdlError())
+		return nil, fmt.Errorf("SDL_CreateWindow: %w", sdlError())
 	}
 
 	h.renderer = C.SDL_CreateRenderer(h.window, -1, C.SDL_RENDERER_ACCELERATED|C.SDL_RENDERER_PRESENTVSYNC)
@@ -170,12 +170,12 @@ func Init(cfg Config) (*Host, error) {
 	}
 	if h.renderer == nil {
 		h.Close()
-		return nil, fmt.Errorf("SDL_CreateRenderer: %s", sdlError())
+		return nil, fmt.Errorf("SDL_CreateRenderer: %w", sdlError())
 	}
 
 	if C.SDL_RenderSetLogicalSize(h.renderer, C.int(cfg.LogicalWidth), C.int(cfg.LogicalHeight)) != 0 {
 		h.Close()
-		return nil, fmt.Errorf("SDL_RenderSetLogicalSize: %s", sdlError())
+		return nil, fmt.Errorf("SDL_RenderSetLogicalSize: %w", sdlError())
 	}
 
 	// ABGR8888 on little-endian CPUs (ARM64/x86_64) corresponds to byte order [R, G, B, A].
@@ -188,7 +188,7 @@ func Init(cfg Config) (*Host, error) {
 	)
 	if h.texture == nil {
 		h.Close()
-		return nil, fmt.Errorf("SDL_CreateTexture: %s", sdlError())
+		return nil, fmt.Errorf("SDL_CreateTexture: %w", sdlError())
 	}
 
 	C.SDL_ShowCursor(C.SDL_DISABLE)
@@ -223,12 +223,12 @@ func (h *Host) Present(rgba []byte) error {
 	}
 	pitch := C.int(h.logicalWidth * 4)
 	if C.SDL_UpdateTexture(h.texture, nil, unsafe.Pointer(&rgba[0]), pitch) != 0 {
-		return fmt.Errorf("SDL_UpdateTexture: %s", sdlError())
+		return fmt.Errorf("SDL_UpdateTexture: %w", sdlError())
 	}
 	C.SDL_SetRenderDrawColor(h.renderer, 0, 0, 0, 255)
 	C.SDL_RenderClear(h.renderer)
 	if C.SDL_RenderCopy(h.renderer, h.texture, nil, nil) != 0 {
-		return fmt.Errorf("SDL_RenderCopy: %s", sdlError())
+		return fmt.Errorf("SDL_RenderCopy: %w", sdlError())
 	}
 	C.SDL_RenderPresent(h.renderer)
 	return nil
@@ -241,7 +241,7 @@ func (h *Host) QueueAudio(samples []int16) error {
 	}
 	byteLen := C.Uint32(len(samples) * 2)
 	if C.SDL_QueueAudio(h.audioDev, unsafe.Pointer(&samples[0]), byteLen) != 0 {
-		return fmt.Errorf("SDL_QueueAudio: %s", sdlError())
+		return fmt.Errorf("SDL_QueueAudio: %w", sdlError())
 	}
 	return nil
 }
@@ -268,7 +268,7 @@ func (h *Host) PollInput() InputState {
 		case C.SDL_CONTROLLERDEVICEADDED:
 			h.openControllerAtIndex(int(C.rg_event_which(&ev)))
 		case C.SDL_CONTROLLERDEVICEREMOVED:
-			id := C.SDL_JoystickID(C.rg_event_which(&ev))
+			id := C.rg_event_which(&ev)
 			if ctrl, ok := h.controllers[id]; ok {
 				C.SDL_GameControllerClose(ctrl)
 				delete(h.controllers, id)
@@ -336,7 +336,7 @@ func (h *Host) PollInput() InputState {
 	for id := range h.controllers {
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 
 	for idx, id := range ids {
 		ctrl := h.controllers[id]
@@ -499,7 +499,7 @@ func (h *Host) Close() {
 
 func (h *Host) openAttachedControllers() {
 	n := int(C.SDL_NumJoysticks())
-	for i := 0; i < n; i++ {
+	for i := range n {
 		h.openControllerAtIndex(i)
 	}
 }

@@ -1,3 +1,4 @@
+// Package fb provides a pure-Go RGBA8888 software framebuffer and 5x7 pixel font renderer.
 package fb
 
 import "unicode"
@@ -191,9 +192,9 @@ func (c *Canvas) drawText(x, y int, text string, col Color, scale int, forceUppe
 		if !ok {
 			glyph = font5x7['?']
 		}
-		for row := 0; row < 7; row++ {
+		for row := range 7 {
 			bits := glyph[row]
-			for bit := 0; bit < 5; bit++ {
+			for bit := range 5 {
 				if bits&(1<<(4-bit)) != 0 {
 					c.FillRect(cx+bit*scale, y+row*scale, scale, scale, col)
 				}

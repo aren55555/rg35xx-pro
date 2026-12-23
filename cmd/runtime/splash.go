@@ -17,7 +17,7 @@ func drawLoadingSplash(c *fb.Canvas, title, subtitle string) {
 	c.Alpha = 255
 
 	// Deep twilight sky gradient (midnight indigo -> warm volcano dusk).
-	for y := 0; y < h; y++ {
+	for y := range h {
 		t := float64(y) / float64(max(h-1, 1))
 		r := splashLerpU8(12, 46, t*t)
 		g := splashLerpU8(16, 22, t)
@@ -128,7 +128,7 @@ func drawThemedLoadingSplash(c *fb.Canvas, title, subtitle string, pal artwork.T
 }
 
 func drawSplashMountain(c *fb.Canvas, peakX, baseY, halfW, height int, body, highlight fb.Color) {
-	for dy := 0; dy < height; dy++ {
+	for dy := range height {
 		span := (halfW * dy) / max(height, 1)
 		y := baseY - height + dy
 		c.FillRect(peakX-span, y, span*2+1, 1, body)

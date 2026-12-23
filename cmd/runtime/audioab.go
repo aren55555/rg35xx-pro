@@ -64,16 +64,16 @@ var abSFXCues = []string{"jump", "coin", "sword", "punch", "diamond", "boom", "l
 func newABSession() *abSession {
 	profiles := audio.AllProfiles()
 	rounds := make([]abRound, 0, len(profiles)*(len(profiles)-1)/2)
-	for i := 0; i < len(profiles); i++ {
+	for i := range profiles {
 		for j := i + 1; j < len(profiles); j++ {
 			a, b := profiles[i].ID, profiles[j].ID
-			if rand.IntN(2) == 1 {
+			if rand.IntN(2) == 1 { //nolint:gosec // non-cryptographic shuffling for blind audio A/B rounds
 				a, b = b, a
 			}
 			rounds = append(rounds, abRound{profA: a, profB: b})
 		}
 	}
-	rand.Shuffle(len(rounds), func(i, j int) {
+	rand.Shuffle(len(rounds), func(i, j int) { //nolint:gosec // non-cryptographic shuffling for blind audio A/B rounds
 		rounds[i], rounds[j] = rounds[j], rounds[i]
 	})
 	return &abSession{
@@ -346,7 +346,6 @@ func runAudioAB(maxFrames int, windowed, mute bool, simAddr string) error {
 	synth.SetTrack(abSources[sess.sourceIdx].track)
 	synth.SetProfile(sess.activeProfile())
 
-	const targetFrameDuration = time.Second / 60
 	samplesPerFrame := host.SampleRate() / 60
 	targetQueuedBytes := uint32(host.SampleRate() * 2 * 80 / 1000)
 
@@ -391,13 +390,7 @@ func runAudioAB(maxFrames int, windowed, mute bool, simAddr string) error {
 					return err
 				}
 			} else if queued := host.QueuedAudioBytes(); queued < targetQueuedBytes {
-				needSamples := int((targetQueuedBytes - queued) / 2)
-				if needSamples < samplesPerFrame/2 {
-					needSamples = samplesPerFrame / 2
-				}
-				if needSamples > samplesPerFrame*4 {
-					needSamples = samplesPerFrame * 4
-				}
+				needSamples := min(max(int((targetQueuedBytes-queued)/2), samplesPerFrame/2), samplesPerFrame*4)
 				if err := host.QueueAudio(synth.RenderFrame(needSamples)); err != nil {
 					return err
 				}
@@ -410,7 +403,7 @@ func runAudioAB(maxFrames int, windowed, mute bool, simAddr string) error {
 		if maxFrames > 0 && totalFrames >= maxFrames {
 			break
 		}
-		paceFrame(frameStart, targetFrameDuration, isSim)
+		paceFrame(frameStart, isSim)
 	}
 	return nil
 }
