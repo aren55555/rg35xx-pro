@@ -1,0 +1,16 @@
+id = "pi-craft"
+title = "PI-CRAFT"
+version = "1.0.0"
+version_code = 1
+summary = "Cozy retro adventure teaching pi (3 and a tiny bit) across ancient wheels, Archimedes' pie, and Buffon's sticks."
+author = "GAYMBOIII"
+category = "educational"
+esrb_rating = "E"
+tags = ["math", "pi", "adventure", "circles", "kids"]
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = true
+earn_bonus_ratio_pct = 50

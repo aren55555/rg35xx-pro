@@ -62,3 +62,11 @@ path = "games/more-cowbell"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "pi-craft"
+title = "PI-CRAFT"
+path = "games/pi-craft"
+runtime = "elm-canvas-v1"
+entrypoint = "elm.js"
+enabled = true
