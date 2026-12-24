@@ -1,14 +1,14 @@
 id = "more-cowbell"
 title = "More Cowbell"
-version = "1.0.0"
-version_code = 1
+version = "1.1.0"
+version_code = 2
 summary = "Spin the vinyl to a quantized 8-bit '(Don't Fear) The Reaper' groove and press any button for MORE COWBELL!"
 author = "GAYMBOIII"
 category = "creative"
 esrb_rating = "E"
 tags = ["music", "rhythm", "creative", "cowbell"]
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 cover = "cover.png"
 
 [policy_defaults]

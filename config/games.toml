@@ -59,8 +59,8 @@ enabled = true
 id = "more-cowbell"
 title = "More Cowbell"
 path = "games/more-cowbell"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]

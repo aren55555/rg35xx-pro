@@ -12,20 +12,21 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
 
-func TestMoreCowbellElmGameSpinsReaperAndRingsOnAnyButton(t *testing.T) {
-	bundle := filepath.Join("..", "..", ".build", "games", "more-cowbell", "elm.js")
+func TestMoreCowbellWasmGameSpinsReaperAndRingsOnAnyButton(t *testing.T) {
+	bundle := filepath.Join("..", "..", ".build", "games", "more-cowbell", "game.wasm")
 	if _, err := os.Stat(bundle); err != nil {
-		t.Skipf("compiled More Cowbell bundle not found at %s (run `just build-games --offline`)", bundle)
+		t.Skipf("compiled More Cowbell WASM bundle not found at %s (run `just build-games --offline`)", bundle)
 	}
 
-	host, err := elmhost.NewFromFile(bundle, elmhost.Config{
-		Seed:       1976,
-		ExtraFlags: map[string]any{"theme": "purple"},
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:  1976,
+		Theme: "purple",
 	})
 	if err != nil {
-		t.Fatalf("NewFromFile(more-cowbell): %v", err)
+		t.Fatalf("wasmhost.NewFromFile(more-cowbell): %v", err)
 	}
 	defer host.Close()
 
@@ -182,4 +183,16 @@ func TestMoreCowbellElmGameSpinsReaperAndRingsOnAnyButton(t *testing.T) {
 	}
 	rend.Render(frame.Draws)
 	savePreview("cowbell-hit.png", rend.Canvas)
+
+	// Memory soak check (300 frames)
+	_, _, memBefore := host.AllocStats()
+	for range 300 {
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatalf("soak step: %v", err)
+		}
+	}
+	_, _, memAfter := host.AllocStats()
+	if memAfter > memBefore+256*1024 {
+		t.Fatalf("More Cowbell WASM memory grew unexpectedly: %d -> %d bytes", memBefore, memAfter)
+	}
 }
