@@ -1,14 +1,14 @@
 id = "solar-system"
 title = "Solar System"
-version = "1.0.0"
-version_code = 1
+version = "1.1.0"
+version_code = 2
 summary = "Real-time Keplerian solar system orrery synced to device time with analog joystick time-travel."
 author = "GAYMBOIII"
 category = "educational"
 esrb_rating = "E"
 tags = ["space", "astronomy", "planets", "science"]
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 cover = "cover.png"
 
 [policy_defaults]

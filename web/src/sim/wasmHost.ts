@@ -66,6 +66,7 @@ export class BrowserWasmHost implements CanvasGameHost {
     opts: {
       theme?: string;
       seed?: number;
+      epochMs?: number;
       callbacks?: ElmHostCallbacks;
     }
   ): Promise<BrowserWasmHost> {
@@ -125,6 +126,9 @@ export class BrowserWasmHost implements CanvasGameHost {
           if (!raw) return;
           const bank = JSON.parse(raw) as AudioBank;
           opts.callbacks?.onAudioBank?.(bank);
+        },
+        epoch_ms(): bigint {
+          return BigInt(Math.trunc(opts.epochMs ?? Date.now()));
         },
         panic(ptr: number, len: number) {
           throw new Error(`WASM cartridge panic: ${readStr(ptr, len)}`);

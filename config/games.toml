@@ -51,8 +51,8 @@ enabled = true
 id = "solar-system"
 title = "Solar System"
 path = "games/solar-system"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]

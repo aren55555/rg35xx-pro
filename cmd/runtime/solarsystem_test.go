@@ -12,24 +12,25 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
 
-func TestSolarSystemElmGameBootsAndScrubsTimeWithJoysticks(t *testing.T) {
-	bundle := filepath.Join("..", "..", ".build", "games", "solar-system", "elm.js")
+func TestSolarSystemWasmGameBootsAndScrubsTimeWithJoysticks(t *testing.T) {
+	bundle := filepath.Join("..", "..", ".build", "games", "solar-system", "game.wasm")
 	if _, err := os.Stat(bundle); err != nil {
-		t.Skipf("compiled Solar System bundle not found at %s (run `just build-games --offline`)", bundle)
+		t.Skipf("compiled Solar System WASM bundle not found at %s (run `just build-games --offline`)", bundle)
 	}
 
 	// Deterministic reference epoch: 2026-12-23 19:15:00 UTC
 	refEpoch := time.Date(2026, 12, 23, 19, 15, 0, 0, time.UTC)
 
-	host, err := elmhost.NewFromFile(bundle, elmhost.Config{
-		Seed:       2026,
-		EpochMs:    refEpoch.UnixMilli(),
-		ExtraFlags: map[string]any{"theme": "purple"},
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:    2026,
+		EpochMs: refEpoch.UnixMilli(),
+		Theme:   "purple",
 	})
 	if err != nil {
-		t.Fatalf("NewFromFile(solar-system): %v", err)
+		t.Fatalf("wasmhost.NewFromFile(solar-system): %v", err)
 	}
 	defer host.Close()
 
@@ -272,5 +273,17 @@ func TestSolarSystemElmGameBootsAndScrubsTimeWithJoysticks(t *testing.T) {
 	frame = tap(elmhost.PadState{X: true})
 	if !hasText(frame, "ALL 8 PLANETS") {
 		t.Fatalf("expected X from Planet Moon View to return to ALL 8 PLANETS")
+	}
+
+	// Memory soak check (300 frames)
+	_, _, memBefore := host.AllocStats()
+	for range 300 {
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatalf("soak step: %v", err)
+		}
+	}
+	_, _, memAfter := host.AllocStats()
+	if memAfter > memBefore+256*1024 {
+		t.Fatalf("Solar System WASM memory grew unexpectedly: %d -> %d bytes", memBefore, memAfter)
 	}
 }

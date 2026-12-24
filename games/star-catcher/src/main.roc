@@ -202,7 +202,7 @@ make_rocks = |rem, seed, acc|
         make_rocks(rem - 1, r4, List.append(acc, rock))
     }
 
-init : { seed : U32, theme : Color.Theme } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
 init = |flags| {
     s0 = if flags.seed == 0 { 314159 } else { flags.seed }
     r1 = next_rng(s0)
@@ -328,7 +328,7 @@ update = |m, pad, dt_ms| {
     next_fps = m.fps_smooth * 0.9 + inst_fps * 0.1
 
     if b_pressed {
-        fresh = init({ seed: next_rng(m.rng), theme: m.theme })
+        fresh = init({ seed: next_rng(m.rng), theme: m.theme, epoch_ms: 0 })
         {
             model: { ..fresh, best: m.best, prev_a: pad.a, prev_b: pad.b, fps_smooth: next_fps },
             sfx: ["ui_back"],

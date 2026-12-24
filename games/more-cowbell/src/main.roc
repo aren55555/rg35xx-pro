@@ -254,7 +254,7 @@ take_sparks = |items, limit, idx, acc|
 
 # Init
 
-init : { seed : U32, theme : Color.Theme } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
 init = |flags| {
     s = if flags.seed == 0 { 1976.U64 } else { flags.seed.to_u64() }
     {

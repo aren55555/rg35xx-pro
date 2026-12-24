@@ -746,7 +746,7 @@ generate_question = |choice_count, preset, prev_target, rng0| {
 
 # Init
 
-init : { seed : U32, theme : Color.Theme } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
 init = |flags| {
     s = if flags.seed == 0 { 4500.U64 } else { flags.seed.to_u64() }
     {

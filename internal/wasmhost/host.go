@@ -29,6 +29,7 @@ const (
 type Config struct {
 	Seed           uint32
 	Theme          string // "purple" | "ruby" | "teal" | "stealth" | "forest"
+	EpochMs        int64  // Unix epoch milliseconds passed to gb.epoch_ms() (0 = time.Now())
 	MaxMemoryPages uint32
 	StepTimeout    time.Duration
 }
@@ -59,6 +60,7 @@ type Host struct {
 	fnDealloc   api.Function
 	stepTimeout time.Duration
 	stepArity   int
+	epochMs     int64
 
 	sheet      elmhost.SpriteSheet
 	hasSheet   bool
@@ -96,9 +98,15 @@ func New(wasmBytes []byte, cfg Config) (*Host, error) {
 
 	rt := wazero.NewRuntimeWithConfig(ctx, rtCfg)
 
+	epochMs := cfg.EpochMs
+	if epochMs == 0 {
+		epochMs = time.Now().UnixMilli()
+	}
+
 	h := &Host{
 		rt:          rt,
 		stepTimeout: timeout,
+		epochMs:     epochMs,
 		music:       "none",
 		frame: elmhost.Frame{
 			Draws: make([]elmhost.DrawCmd, 0, 256),
@@ -268,6 +276,11 @@ func (h *Host) registerHostModule(ctx context.Context) error {
 			}
 		}).
 		Export("register_audio_json").
+		NewFunctionBuilder().
+		WithFunc(func(_ context.Context) int64 {
+			return h.epochMs
+		}).
+		Export("epoch_ms").
 		NewFunctionBuilder().
 		WithFunc(func(_ context.Context, m api.Module, ptr, length uint32) {
 			h.lastErr = fmt.Errorf("cartridge panic: %s", readGuestString(m, ptr, length))

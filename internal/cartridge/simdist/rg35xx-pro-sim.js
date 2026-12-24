@@ -3505,6 +3505,9 @@ var ch = class e {
 				let i = JSON.parse(r);
 				n.callbacks?.onAudioBank?.(i);
 			},
+			epoch_ms() {
+				return BigInt(Math.trunc(n.epochMs ?? Date.now()));
+			},
 			panic(e, t) {
 				throw Error(`WASM cartridge panic: ${a(e, t)}`);
 			},

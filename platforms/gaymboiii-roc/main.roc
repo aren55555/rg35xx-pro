@@ -3,7 +3,7 @@ platform ""
         [Model : model] for game : {
             sprites : Sprite.Sheet,
             audio : Audio.Bank,
-            init : { seed : U32, theme : Color.Theme } -> model,
+            init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> model,
             update : model, Input.Pad, F32 -> { model : model, sfx : List(Str), music : Str },
             render : model -> List(Canvas.Draw),
             live_audio : model -> Audio.Bank,
@@ -83,14 +83,14 @@ emit_sfx! = |cues| {
     }
 }
 
-init_for_host! : U32, U32 => Box(Model)
-init_for_host! = |seed, theme_id| {
+init_for_host! : U32, U32, I64 => Box(Model)
+init_for_host! = |seed, theme_id, epoch_ms| {
     Host.register_sprites!(Sprite.to_json(game.sprites))
     audio_json = Audio.to_json(game.audio)
     if !Str.is_empty(audio_json) {
         Host.register_audio!(audio_json)
     }
-    initial = (game.init)({ seed, theme: Color.theme_from_id(theme_id) })
+    initial = (game.init)({ seed, theme: Color.theme_from_id(theme_id), epoch_ms })
     emit_draws!((game.render)(initial))
     Box.box(initial)
 }

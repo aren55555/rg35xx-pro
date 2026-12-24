@@ -49,7 +49,7 @@ my_sprites =
         ],
     )
 
-init : { seed : U32, theme : Color.Theme } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
 init = |flags| {
     theme: flags.theme,
     x: 192.0,

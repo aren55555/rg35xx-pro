@@ -375,7 +375,7 @@ palette_for = |theme|
 
 # Init & Live Audio
 
-init : { seed : U32, theme : Color.Theme } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
 init = |flags| {
     first = get_preset(0)
     {

@@ -42,6 +42,9 @@ extern void gb_register_sprites_json(const uint8_t *ptr, uint32_t len);
 __attribute__((import_module("gb"), import_name("register_audio_json")))
 extern void gb_register_audio_json(const uint8_t *ptr, uint32_t len);
 
+__attribute__((import_module("gb"), import_name("epoch_ms")))
+extern int64_t gb_epoch_ms(void);
+
 __attribute__((import_module("gb"), import_name("panic")))
 extern void gb_panic(const uint8_t *ptr, uint32_t len);
 
@@ -287,14 +290,14 @@ void roc_gb_register_audio(RocStr json_str) {
 
 /* ---- Roc entrypoints & exported WASM cartridge API ---- */
 
-extern void *roc_init(uint32_t seed, uint32_t theme_id);
+extern void *roc_init(uint32_t seed, uint32_t theme_id, int64_t epoch_ms);
 extern void *roc_step(void *boxed_model, float dt_ms, uint32_t pad_mask, int32_t lx, int32_t ly, int32_t rx, int32_t ry);
 
 static void *g_model = NULL;
 
 __attribute__((export_name("gb_init")))
 void gb_init(uint32_t seed, uint32_t theme_id) {
-    g_model = roc_init(seed, theme_id);
+    g_model = roc_init(seed, theme_id, gb_epoch_ms());
 }
 
 __attribute__((export_name("gb_step")))
