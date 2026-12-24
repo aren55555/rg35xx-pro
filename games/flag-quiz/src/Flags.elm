@@ -13,6 +13,7 @@ rendered using elm-canvas-v1 primitives + crisp pixel-art emblem sprites.
 -}
 
 import Json.Encode as E
+import Outlines
 
 
 type alias FlagDef =
@@ -42,7 +43,7 @@ levelName lvl =
             "GLOBE TROTTER"
 
         _ ->
-            "FLAG MASTER"
+            "WORLD MASTER"
 
 
 flagsForLevel : Int -> List FlagDef
@@ -112,19 +113,21 @@ emblemSpriteSheet =
     E.object
         [ ( "palette"
           , E.object
-                [ ( "R", E.string "#D82428" )
-                , ( "W", E.string "#FFFFFF" )
-                , ( "Y", E.string "#F7CE2E" )
-                , ( "G", E.string "#177E43" )
-                , ( "B", E.string "#123488" )
-                , ( "K", E.string "#1B1E28" )
-                , ( "O", E.string "#9E6228" )
-                , ( "C", E.string "#4090E0" )
-                ]
+                ([ ( "R", E.string "#D82428" )
+                 , ( "W", E.string "#FFFFFF" )
+                 , ( "Y", E.string "#F7CE2E" )
+                 , ( "G", E.string "#177E43" )
+                 , ( "B", E.string "#123488" )
+                 , ( "K", E.string "#1B1E28" )
+                 , ( "O", E.string "#9E6228" )
+                 , ( "C", E.string "#4090E0" )
+                 ]
+                    ++ Outlines.outlinePaletteEntries
+                )
           )
         , ( "sprites"
           , E.list identity
-                [ spriteDef "maple"
+                ([ spriteDef "maple"
                     [ ".......R......."
                     , "......RRR......"
                     , ".....RRRRR....."
@@ -232,6 +235,8 @@ emblemSpriteSheet =
                     , ".GY...YG."
                     ]
                 ]
+                    ++ Outlines.outlineSprites
+                )
           )
         ]
 

@@ -1,14 +1,17 @@
 module Main exposing (main)
 
-{-| GAYMBOIII Flag Quiz — 40 world flags across 4 increasing difficulty tiers on elm-canvas-v1.
+{-| GAYMBOIII Worldle — 41 world countries across 4 increasing difficulty tiers on elm-canvas-v1.
 
+  - Two playable modes configured from the Title Screen or the mid-game [START] menu:
+      1. FLAG MODE       : Identify countries from their authentic pixel-art flags
+      2. COUNTRY OUTLINE : Identify countries from their Natural Earth silhouettes
   - Instant 4-button choices arranged in the exact RG35XX Pro physical ABXY diamond:
       Top:    X (Blue)
       Left:   Y (Green)
       Right:  A (Red)
       Bottom: B (Yellow)
-  - Level 1 (Rookie Explorer) -> Level 2 (World Traveler) -> Level 3 (Globe Trotter) -> Level 4 (Flag Master)
-  - L toggles optional background chiptune music; M opens GAYMBOIII OS Menu.
+  - Level 1 (Rookie Explorer) -> Level 2 (World Traveler) -> Level 3 (Globe Trotter) -> Level 4 (World Master)
+  - START opens the in-game Worldle Menu during a question; L toggles optional chiptune music; M opens GAYMBOIII OS Menu.
 -}
 
 import Browser
@@ -17,6 +20,7 @@ import Flags exposing (FlagDef)
 import Html exposing (Html)
 import Json.Decode as D
 import Json.Encode as E
+import Outlines
 import Ports
 
 
@@ -78,16 +82,53 @@ type alias Palette =
     }
 
 
+type GameMode
+    = FlagMode
+    | OutlineMode
+
+
+toggleMode : GameMode -> GameMode
+toggleMode mode =
+    case mode of
+        FlagMode ->
+            OutlineMode
+
+        OutlineMode ->
+            FlagMode
+
+
+modeLabel : GameMode -> String
+modeLabel mode =
+    case mode of
+        FlagMode ->
+            "FLAG MODE"
+
+        OutlineMode ->
+            "COUNTRY OUTLINE"
+
+
+modeBadge : GameMode -> String
+modeBadge mode =
+    case mode of
+        FlagMode ->
+            "FLAGS"
+
+        OutlineMode ->
+            "MAP"
+
+
 type Phase
     = Title
     | Question
     | Reveal Bool Int Float -- (wasCorrect, pickedSlot 0..3, timer)
+    | InGameMenu GameMode Int -- (modeWhenOpened, selectedRow 0..3)
     | LevelComplete
     | GrandVictory
 
 
 type alias Model =
     { phase : Phase
+    , mode : GameMode
     , rng : Int
     , theme : String
     , level : Int -- 1..4
@@ -95,7 +136,7 @@ type alias Model =
     , current : FlagDef
     , choices : List FlagDef -- always 4 entries: 0=X(Top), 1=Y(Left), 2=A(Right), 3=B(Bottom)
     , correctSlot : Int -- 0..3
-    , questionNum : Int -- 1..10 within current level
+    , questionNum : Int -- 1..10 (or 11 in Lv4) within current level
     , levelTotal : Int
     , levelScore : Int
     , totalScore : Int
@@ -138,7 +179,7 @@ init flagsVal =
                 |> Result.withDefault "purple"
 
         model =
-            initTitle seed theme False
+            initTitle seed theme FlagMode False
     in
     ( model
     , Cmd.batch
@@ -149,20 +190,21 @@ init flagsVal =
     )
 
 
-initTitle : Int -> String -> Bool -> Model
-initTitle seed theme musicOn =
+initTitle : Int -> String -> GameMode -> Bool -> Model
+initTitle seed theme mode musicOn =
     let
         started =
-            startGame seed theme musicOn
+            startGame seed theme mode musicOn
     in
     { started | phase = Title }
 
 
-startGame : Int -> String -> Bool -> Model
-startGame seed theme musicOn =
+startGame : Int -> String -> GameMode -> Bool -> Model
+startGame seed theme mode musicOn =
     let
         base =
             { phase = Question
+            , mode = mode
             , rng = seed
             , theme = theme
             , level = 1
@@ -205,7 +247,7 @@ beginLevel lvl m =
                     ( defaultFlag, [] )
 
         ( choices, correctIdx, seed2 ) =
-            buildChoices seed1 lvl firstFlag
+            buildChoices seed1 m.mode lvl firstFlag
     in
     { m
         | phase = Question
@@ -270,25 +312,40 @@ shuffleList seed items =
     )
 
 
-buildChoices : Int -> Int -> FlagDef -> ( List FlagDef, Int, Int )
-buildChoices seed lvl target =
+buildChoices : Int -> GameMode -> Int -> FlagDef -> ( List FlagDef, Int, Int )
+buildChoices seed mode lvl target =
     let
         others =
             List.filter (\f -> f.id /= target.id) Flags.allFlags
 
         -- Difficulty scaling:
         -- Level 1-2: diverse distractors from unlocked tiers (clear contrast for younger players).
-        -- Level 3-4: prioritize same-group look-alikes & same-continent flags for true Flag Master challenge!
+        -- Level 3-4: in Flag Mode, same-group look-alikes & same-continent flags;
+        --            in Outline Mode, same-continent countries for genuine geography challenge!
         ( primaryPool, fallbackPool ) =
             if lvl >= 3 then
-                ( List.filter (\f -> f.group == target.group || f.continent == target.continent) others
-                , others
-                )
+                case mode of
+                    FlagMode ->
+                        ( List.filter (\f -> f.group == target.group || f.continent == target.continent) others
+                        , others
+                        )
+
+                    OutlineMode ->
+                        ( List.filter (\f -> f.continent == target.continent) others
+                        , others
+                        )
 
             else
-                ( List.filter (\f -> f.level <= lvl + 1 && f.group /= target.group) others
-                , others
-                )
+                case mode of
+                    FlagMode ->
+                        ( List.filter (\f -> f.level <= lvl + 1 && f.group /= target.group) others
+                        , others
+                        )
+
+                    OutlineMode ->
+                        ( List.filter (\f -> f.level <= lvl + 1 && f.continent /= target.continent) others
+                        , others
+                        )
 
         ( shufPrimary, s1 ) =
             shuffleList seed primaryPool
@@ -428,6 +485,18 @@ boolField name =
     D.oneOf [ D.field name D.bool, D.succeed False ]
 
 
+musicTrackFor : Phase -> Bool -> String
+musicTrackFor phase on =
+    if not on then
+        "none"
+
+    else if phase == GrandVictory then
+        "win"
+
+    else
+        "hub"
+
+
 stepGame : Float -> Model -> ( Model, List String, Cmd Msg )
 stepGame dt m0 =
     let
@@ -436,6 +505,18 @@ stepGame dt m0 =
 
         prev =
             m0.prevPad
+
+        leftEdge =
+            p.left && not prev.left
+
+        rightEdge =
+            p.right && not prev.right
+
+        upEdge =
+            p.up && not prev.up
+
+        downEdge =
+            p.down && not prev.down
 
         xEdge =
             p.x && not prev.x
@@ -461,18 +542,8 @@ stepGame dt m0 =
                 let
                     nextOn =
                         not m0.musicOn
-
-                    track =
-                        if not nextOn then
-                            "none"
-
-                        else if m0.phase == GrandVictory then
-                            "win"
-
-                        else
-                            "hub"
                 in
-                ( nextOn, Ports.music track, [ "ui_tick" ] )
+                ( nextOn, Ports.music (musicTrackFor m0.phase nextOn), [ "ui_tick" ] )
 
             else
                 ( m0.musicOn, Cmd.none, [] )
@@ -496,10 +567,16 @@ stepGame dt m0 =
     in
     case m1.phase of
         Title ->
-            if aEdge || startEdge then
+            if leftEdge || rightEdge || yEdge || xEdge then
+                ( { m1 | mode = toggleMode m1.mode }
+                , sfxMusic ++ [ "ui_tick" ]
+                , musicCmd0
+                )
+
+            else if aEdge || startEdge then
                 let
                     fresh =
-                        startGame (m1.rng + round (m1.pulseTime * 1000)) m1.theme m1.musicOn
+                        startGame (m1.rng + round (m1.pulseTime * 1000)) m1.theme m1.mode m1.musicOn
                 in
                 ( { fresh | pad = p, prevPad = p }
                 , sfxMusic ++ [ "ui_launch" ]
@@ -510,87 +587,179 @@ stepGame dt m0 =
                 ( m1, sfxMusic, musicCmd0 )
 
         Question ->
-            -- Slot mapping matches physical RG35XX Pro ABXY diamond:
-            --   0 = Top (X Blue), 1 = Left (Y Green), 2 = Right (A Red), 3 = Bottom (B Yellow)
-            let
-                picked =
-                    if xEdge then
-                        Just 0
+            if startEdge then
+                -- Open the in-game Worldle Menu (pauses timer; configure Flag Mode vs Country Outline Mode!)
+                ( { m1 | phase = InGameMenu m1.mode 0 }
+                , sfxMusic ++ [ "ui_open" ]
+                , musicCmd0
+                )
 
-                    else if yEdge then
-                        Just 1
+            else
+                -- Slot mapping matches physical RG35XX Pro ABXY diamond:
+                --   0 = Top (X Blue), 1 = Left (Y Green), 2 = Right (A Red), 3 = Bottom (B Yellow)
+                let
+                    picked =
+                        if xEdge then
+                            Just 0
 
-                    else if aEdge then
-                        Just 2
+                        else if yEdge then
+                            Just 1
 
-                    else if bEdge then
-                        Just 3
+                        else if aEdge then
+                            Just 2
 
-                    else
-                        Nothing
-            in
-            case picked of
-                Just slot ->
-                    let
-                        isRight =
-                            slot == m1.correctSlot
+                        else if bEdge then
+                            Just 3
 
-                        newStreak =
-                            if isRight then
-                                m1.streak + 1
+                        else
+                            Nothing
+                in
+                case picked of
+                    Just slot ->
+                        let
+                            isRight =
+                                slot == m1.correctSlot
 
-                            else
-                                0
-
-                        newBest =
-                            max m1.bestStreak newStreak
-
-                        sfx =
-                            if isRight then
-                                if modBy 5 newStreak == 0 then
-                                    [ "diamond" ]
+                            newStreak =
+                                if isRight then
+                                    m1.streak + 1
 
                                 else
-                                    [ "coin" ]
-
-                            else
-                                [ "ui_locked" ]
-
-                        revealDur =
-                            if isRight then
-                                0.95
-
-                            else
-                                1.55
-                    in
-                    ( { m1
-                        | phase = Reveal isRight slot revealDur
-                        , levelScore =
-                            m1.levelScore
-                                + (if isRight then
-                                    1
-
-                                   else
                                     0
-                                  )
-                        , totalScore =
-                            m1.totalScore
-                                + (if isRight then
-                                    1
 
-                                   else
-                                    0
-                                  )
-                        , totalAnswered = m1.totalAnswered + 1
-                        , streak = newStreak
-                        , bestStreak = newBest
-                      }
-                    , sfxMusic ++ sfx
-                    , musicCmd0
-                    )
+                            newBest =
+                                max m1.bestStreak newStreak
 
-                Nothing ->
-                    ( m1, sfxMusic, musicCmd0 )
+                            sfx =
+                                if isRight then
+                                    if modBy 5 newStreak == 0 then
+                                        [ "diamond" ]
+
+                                    else
+                                        [ "coin" ]
+
+                                else
+                                    [ "ui_locked" ]
+
+                            revealDur =
+                                if isRight then
+                                    0.95
+
+                                else
+                                    1.55
+                        in
+                        ( { m1
+                            | phase = Reveal isRight slot revealDur
+                            , levelScore =
+                                m1.levelScore
+                                    + (if isRight then
+                                        1
+
+                                       else
+                                        0
+                                      )
+                            , totalScore =
+                                m1.totalScore
+                                    + (if isRight then
+                                        1
+
+                                       else
+                                        0
+                                      )
+                            , totalAnswered = m1.totalAnswered + 1
+                            , streak = newStreak
+                            , bestStreak = newBest
+                          }
+                        , sfxMusic ++ sfx
+                        , musicCmd0
+                        )
+
+                    Nothing ->
+                        ( m1, sfxMusic, musicCmd0 )
+
+        InGameMenu openedMode cursor ->
+            let
+                menuCount =
+                    4
+
+                resumeOrRestart =
+                    if m1.mode /= openedMode then
+                        let
+                            fresh =
+                                startGame (m1.rng + round (m1.pulseTime * 1000)) m1.theme m1.mode m1.musicOn
+                        in
+                        ( { fresh | pad = p, prevPad = p }
+                        , sfxMusic ++ [ "ui_launch" ]
+                        , musicCmd0
+                        )
+
+                    else
+                        ( { m1 | phase = Question }
+                        , sfxMusic ++ [ "ui_tick" ]
+                        , musicCmd0
+                        )
+            in
+            if bEdge || startEdge then
+                resumeOrRestart
+
+            else if upEdge then
+                let
+                    nextCur =
+                        modBy menuCount (cursor + menuCount - 1)
+                in
+                ( { m1 | phase = InGameMenu openedMode nextCur }
+                , sfxMusic ++ [ "ui_move" ]
+                , musicCmd0
+                )
+
+            else if downEdge then
+                let
+                    nextCur =
+                        modBy menuCount (cursor + 1)
+                in
+                ( { m1 | phase = InGameMenu openedMode nextCur }
+                , sfxMusic ++ [ "ui_move" ]
+                , musicCmd0
+                )
+
+            else if cursor == 1 && (leftEdge || rightEdge || aEdge) then
+                -- Toggle Flag Mode <-> Country Outline Mode
+                ( { m1 | mode = toggleMode m1.mode }
+                , sfxMusic ++ [ "ui_tick" ]
+                , musicCmd0
+                )
+
+            else if cursor == 2 && (leftEdge || rightEdge || aEdge) then
+                -- Toggle Music ON <-> OFF
+                let
+                    nextOn =
+                        not m1.musicOn
+                in
+                ( { m1 | musicOn = nextOn }
+                , sfxMusic ++ [ "ui_tick" ]
+                , Cmd.batch [ musicCmd0, Ports.music (musicTrackFor Question nextOn) ]
+                )
+
+            else if aEdge then
+                case cursor of
+                    0 ->
+                        resumeOrRestart
+
+                    3 ->
+                        let
+                            titled =
+                                initTitle (m1.rng + 3571) m1.theme m1.mode m1.musicOn
+                        in
+                        ( { titled | pad = p, prevPad = p }
+                        , sfxMusic ++ [ "ui_tick" ]
+                        , musicCmd0
+                        )
+
+                    _ ->
+                        ( m1, sfxMusic, musicCmd0 )
+
+            else
+                ( m1, sfxMusic, musicCmd0 )
 
         Reveal wasRight pickedSlot timer ->
             let
@@ -621,7 +790,7 @@ stepGame dt m0 =
             if aEdge || startEdge then
                 let
                     fresh =
-                        startGame (m1.rng + 7919) m1.theme m1.musicOn
+                        startGame (m1.rng + 7919) m1.theme m1.mode m1.musicOn
 
                     freshMusic =
                         if m1.musicOn then
@@ -645,7 +814,7 @@ advanceAfterReveal m sfx0 cmd0 =
         nextFlag :: rest ->
             let
                 ( choices, correctIdx, nextSeed ) =
-                    buildChoices m.rng m.level nextFlag
+                    buildChoices m.rng m.mode m.level nextFlag
             in
             ( { m
                 | phase = Question
@@ -776,6 +945,9 @@ emitFrame m sfx =
                 GrandVictory ->
                     drawGrandVictory m pal
 
+                InGameMenu openedMode cursor ->
+                    drawQuizScreen m pal ++ drawInGameMenu m pal openedMode cursor
+
                 _ ->
                     drawQuizScreen m pal
     in
@@ -796,22 +968,32 @@ emitFrame m sfx =
         )
 
 
-titleShowcaseFlags : List String
-titleShowcaseFlags =
-    [ "usa", "japan", "brazil", "canada", "uk", "moldova", "south-korea", "france", "sweden", "mexico" ]
+titleShowcaseIds : List String
+titleShowcaseIds =
+    [ "usa", "italy", "japan", "brazil", "australia", "uk", "france", "canada", "greece", "mexico" ]
+
+
+drawShowcase : GameMode -> String -> Int -> Int -> Int -> Int -> List E.Value
+drawShowcase mode id x y w h =
+    case mode of
+        FlagMode ->
+            Flags.drawFlag id x y w h
+
+        OutlineMode ->
+            Outlines.drawOutline id x y w h
 
 
 drawTitleScreen : Model -> Palette -> List E.Value
 drawTitleScreen m pal =
     let
-        flagIdx =
-            modBy (List.length titleShowcaseFlags) (floor (m.pulseTime / 1.25))
+        idx =
+            modBy (List.length titleShowcaseIds) (floor (m.pulseTime / 1.25))
 
-        flagId =
-            getAt flagIdx titleShowcaseFlags
+        countryId =
+            getAt idx titleShowcaseIds
                 |> Maybe.withDefault "usa"
 
-        -- Framed showcase flag (120 x 80, exact 3:2) centered in middle of title screen.
+        -- Framed showcase (120 x 80, exact 3:2) centered in middle of title screen.
         fw =
             120
 
@@ -822,7 +1004,7 @@ drawTitleScreen m pal =
             (384 - fw) // 2
 
         fy =
-            58
+            55
 
         pulse =
             0.5 + 0.5 * sin (m.pulseTime * 5.0)
@@ -840,6 +1022,14 @@ drawTitleScreen m pal =
 
             else
                 "[L] SND OFF"
+
+        modePillCol =
+            case m.mode of
+                FlagMode ->
+                    "#FFE044"
+
+                OutlineMode ->
+                    "#5AF4C6"
     in
     [ -- Header strip
       rect 0 0 384 20 pal.headerBg
@@ -848,40 +1038,45 @@ drawTitleScreen m pal =
     , text sndLabel 376 7 pal.textMuted 2 1
 
     -- Bold title + subtitle
-    , text "WORLD FLAG QUIZ" 192 27 "#FFE044" 1 2
-    , text (String.fromInt (List.length Flags.allFlags) ++ " FLAGS  -  4 INCREASING LEVELS") 192 46 pal.textMuted 1 1
+    , text "WORLDLE" 192 25 "#FFE044" 1 2
+    , text (String.fromInt (List.length Flags.allFlags) ++ " COUNTRIES  -  4 INCREASING LEVELS") 192 43 pal.textMuted 1 1
 
-    -- Framed animated showcase flag
+    -- Framed animated showcase (live-switches between Flags & Country Outlines!)
     , rect (fx - 3) (fy - 3) (fw + 6) (fh + 6) pal.frameBorder
     , rect (fx - 1) (fy - 1) (fw + 2) (fh + 2) "#0A0B10"
     ]
-        ++ Flags.drawFlag flagId fx fy fw fh
+        ++ drawShowcase m.mode countryId fx fy fw fh
         ++ [ rect (fx - 3) (fy - 3) (fw + 6) 2 pal.frameBorder
            , rect (fx - 3) (fy + fh + 1) (fw + 6) 2 pal.frameBorder
            , rect (fx - 3) (fy - 3) 2 (fh + 6) pal.frameBorder
            , rect (fx + fw + 1) (fy - 3) 2 (fh + 6) pal.frameBorder
 
-           -- Level ladder preview bar
-           , text "LV1 ROOKIE > LV2 TRAVELER > LV3 GLOBE > LV4 MASTER" 192 148 pal.accent 1 1
+           -- Interactive In-Game Mode Selector (D-Pad Left / Right toggles Flag Mode <-> Country Outline)
+           , rect 58 142 268 18 pal.cardBorder
+           , rect 59 143 266 16 pal.cardBg
+           , text "MODE:" 68 148 pal.textMuted 0 1
+           , text "<" 110 148 pal.accent 0 1
+           , text (modeLabel m.mode) 212 148 modePillCol 1 1
+           , text ">" 316 148 pal.accent 2 1
 
            -- Pulsing Start CTA button pill
-           , rect 118 164 148 28 ctaBdr
-           , rect 120 166 144 24 pal.pillBg
+           , rect 118 167 148 26 ctaBdr
+           , rect 120 169 144 22 pal.pillBg
            ]
-        ++ drawButtonCap 154 173 "A" "#FF5656"
-        ++ [ text "START QUIZ" 170 174 "#FFFFFF" 0 1
+        ++ drawButtonCap 154 176 "A" "#FF5656"
+        ++ [ text "START QUIZ" 170 177 "#FFFFFF" 0 1
 
-           -- Bottom controls legend showing color-coded ABXY answer buttons + M OS Menu
+           -- Bottom controls legend showing Mode switch, color-coded ABXY answers + START menu
            , rect 18 202 348 1 pal.cardBorder
+           , text "< > MODE" 24 214 pal.accent 0 1
            ]
-        ++ drawButtonCap 42 213 "X" "#60A2FF"
-        ++ drawButtonCap 56 213 "Y" "#54EA74"
-        ++ drawButtonCap 70 213 "A" "#FF5656"
-        ++ drawButtonCap 84 213 "B" "#FFE044"
-        ++ [ text "ANSWER" 100 214 pal.textPrimary 0 1 ]
-        ++ drawButtonCap 188 213 "M" "#EAECEF"
-        ++ [ text "OS MENU" 204 214 pal.textMuted 0 1
-           , text "TIMER STARTS ON A" 366 214 pal.textMuted 2 1
+        ++ drawButtonCap 96 213 "X" "#60A2FF"
+        ++ drawButtonCap 110 213 "Y" "#54EA74"
+        ++ drawButtonCap 124 213 "A" "#FF5656"
+        ++ drawButtonCap 138 213 "B" "#FFE044"
+        ++ [ text "ANSWER" 154 214 pal.textPrimary 0 1
+           , text "[START] MENU" 290 214 pal.textMuted 1 1
+           , text "[M] OS" 366 214 pal.textMuted 2 1
            ]
 
 
@@ -894,8 +1089,19 @@ drawTopBar m pal =
         prog =
             String.fromInt m.questionNum ++ "/" ++ String.fromInt m.levelTotal
 
+        badge =
+            modeBadge m.mode
+
+        badgeCol =
+            case m.mode of
+                FlagMode ->
+                    "#FFE044"
+
+                OutlineMode ->
+                    "#5AF4C6"
+
         streakStr =
-            "STREAK " ++ String.fromInt m.streak
+            "STRK " ++ String.fromInt m.streak
 
         streakCol =
             if m.streak >= 5 then
@@ -907,32 +1113,27 @@ drawTopBar m pal =
             else
                 pal.textMuted
 
-        sndLabel =
-            if m.musicOn then
-                "[L] SND ON"
-
-            else
-                "[L] SND OFF"
-
         timeStr =
             "TIME " ++ formatElapsed m.elapsedSec
     in
     [ rect 0 0 384 20 pal.headerBg
     , rect 0 20 384 1 pal.headerRule
-    , text "FLAG QUIZ" 8 7 pal.textPrimary 0 1
-    , rect 67 5 31 11 pal.pillBg
-    , text lvlTag 71 7 "#FFE044" 0 1
-    , text prog 106 7 pal.accent 0 1
-    , text streakStr 146 7 streakCol 0 1
-    , text timeStr 218 7 pal.textPrimary 0 1
-    , text sndLabel 376 7 pal.textMuted 2 1
+    , text "WORLDLE" 8 7 "#FFE044" 0 1
+    , rect 56 5 30 11 pal.pillBg
+    , text lvlTag 60 7 "#FFE044" 0 1
+    , text prog 92 7 pal.accent 0 1
+    , rect 126 5 36 11 pal.cardBg
+    , text badge 144 7 badgeCol 1 1
+    , text streakStr 168 7 streakCol 0 1
+    , text timeStr 226 7 pal.textPrimary 0 1
+    , text "[START] MENU" 378 7 pal.textMuted 2 1
     ]
 
 
 drawQuizScreen : Model -> Palette -> List E.Value
 drawQuizScreen m pal =
     let
-        -- Flag showcase centered in upper half (156 x 104, exact 3:2 ratio)
+        -- Showcase centered in upper half (156 x 104, exact 3:2 ratio)
         fw =
             156
 
@@ -956,7 +1157,15 @@ drawQuizScreen m pal =
                 _ ->
                     pal.frameBorder
 
-        -- Status / reveal banner between flag and ABXY answer diamond
+        promptSuffix =
+            case m.mode of
+                FlagMode ->
+                    " - WHICH FLAG?"
+
+                OutlineMode ->
+                    " - WHICH COUNTRY?"
+
+        -- Status / reveal banner between showcase and ABXY answer diamond
         bannerDraw =
             case m.phase of
                 Reveal True _ _ ->
@@ -974,7 +1183,7 @@ drawQuizScreen m pal =
                     [ text ("IT WAS " ++ m.current.name ++ " (" ++ m.current.continent ++ ")") 192 137 "#FF8492" 1 1 ]
 
                 _ ->
-                    [ text (Flags.levelName m.level ++ " - WHICH COUNTRY?") 192 137 pal.textMuted 1 1 ]
+                    [ text (Flags.levelName m.level ++ promptSuffix) 192 137 pal.textMuted 1 1 ]
 
         -- Physical RG35XX Pro ABXY Diamond Answer Cards (146 x 22 each)
         slotSpecs =
@@ -1029,8 +1238,8 @@ drawQuizScreen m pal =
     [ rect (fx - 3) (fy - 3) (fw + 6) (fh + 6) frameBdr
     , rect (fx - 1) (fy - 1) (fw + 2) (fh + 2) "#0A0B10"
     ]
-        ++ Flags.drawFlag m.current.id fx fy fw fh
-        ++ [ -- Re-stroke crisp 1px inner matte + 2px outer frame edges over flag perimeter.
+        ++ drawShowcase m.mode m.current.id fx fy fw fh
+        ++ [ -- Re-stroke crisp 1px inner matte + 2px outer frame edges over showcase perimeter.
              rect (fx - 3) (fy - 3) (fw + 6) 2 frameBdr
            , rect (fx - 3) (fy + fh + 1) (fw + 6) 2 frameBdr
            , rect (fx - 3) (fy - 3) 2 (fh + 6) frameBdr
@@ -1039,6 +1248,133 @@ drawQuizScreen m pal =
         ++ bannerDraw
         ++ List.concatMap drawChoiceCard slotSpecs
         ++ compass
+
+
+drawInGameMenu : Model -> Palette -> GameMode -> Int -> List E.Value
+drawInGameMenu m pal openedMode cursor =
+    let
+        px =
+            44
+
+        py =
+            36
+
+        pw =
+            296
+
+        ph =
+            174
+
+        modeChanged =
+            m.mode /= openedMode
+
+        resumeLabel =
+            if modeChanged then
+                "START IN NEW MODE"
+
+            else
+                "RESUME QUIZ"
+
+        musicVal =
+            if m.musicOn then
+                "< ON >"
+
+            else
+                "< OFF >"
+
+        modeVal =
+            "< " ++ modeLabel m.mode ++ " >"
+
+        modeValCol =
+            case m.mode of
+                FlagMode ->
+                    "#FFE044"
+
+                OutlineMode ->
+                    "#5AF4C6"
+
+        rows =
+            [ { idx = 0, leftTxt = resumeLabel, rightTxt = "", valCol = "#94F5C6" }
+            , { idx = 1, leftTxt = "GAME MODE", rightTxt = modeVal, valCol = modeValCol }
+            , { idx = 2, leftTxt = "MUSIC", rightTxt = musicVal, valCol = pal.accent }
+            , { idx = 3, leftTxt = "TITLE SCREEN", rightTxt = "", valCol = pal.textPrimary }
+            ]
+
+        drawRow row =
+            let
+                ry =
+                    py + 44 + row.idx * 24
+
+                selected =
+                    row.idx == cursor
+
+                bg =
+                    if selected then
+                        pal.pillBg
+
+                    else
+                        pal.cardBg
+
+                bdr =
+                    if selected then
+                        "#FFE044"
+
+                    else
+                        pal.cardBorder
+
+                lblCol =
+                    if selected then
+                        "#FFFFFF"
+
+                    else
+                        pal.textPrimary
+            in
+            [ rect (px + 14) ry (pw - 28) 20 bdr
+            , rect (px + 15) (ry + 1) (pw - 30) 18 bg
+            , text
+                (if selected then
+                    "> " ++ row.leftTxt
+
+                 else
+                    "  " ++ row.leftTxt
+                )
+                (px + 22)
+                (ry + 7)
+                lblCol
+                0
+                1
+            ]
+                ++ (if row.rightTxt /= "" then
+                        [ text row.rightTxt (px + pw - 22) (ry + 7) row.valCol 2 1 ]
+
+                    else
+                        []
+                   )
+
+        noteDraw =
+            if modeChanged then
+                [ text "MODE CHANGED - STARTS FRESH LEVEL 1" 192 (py + 142) "#FFE044" 1 1 ]
+
+            else
+                [ text "USE < > ON GAME MODE TO SWITCH" 192 (py + 142) pal.textMuted 1 1 ]
+    in
+    [ alpha 0.72
+    , rect 0 21 384 219 "#05070C"
+    , alpha 1.0
+    , rect px py pw ph pal.frameBorder
+    , rect (px + 2) (py + 2) (pw - 4) (ph - 4) pal.frameBg
+    , text "WORLDLE MENU" 192 (py + 14) "#FFE044" 1 2
+    , rect (px + 18) (py + 34) (pw - 36) 1 pal.cardBorder
+    ]
+        ++ List.concatMap drawRow rows
+        ++ noteDraw
+        ++ [ rect (px + 18) (py + 152) (pw - 36) 1 pal.cardBorder ]
+        ++ drawButtonCap (px + 26) (py + 158) "A" "#FF5656"
+        ++ [ text "SELECT" (px + 42) (py + 159) pal.textPrimary 0 1
+           , text "< > TOGGLE" 192 (py + 159) pal.accent 1 1
+           ]
+        ++ drawButtonCap (px + 216) (py + 158) "B" "#FFE044"
+        ++ [ text "BACK" (px + 232) (py + 159) pal.textMuted 0 1 ]
 
 
 drawLevelComplete : Model -> Palette -> List E.Value
@@ -1062,7 +1398,7 @@ drawLevelComplete m pal =
     [ rect px py pw ph pal.frameBorder
     , rect (px + 2) (py + 2) (pw - 4) (ph - 4) pal.frameBg
     , text ("LEVEL " ++ String.fromInt m.level ++ " COMPLETE!") 192 (py + 18) "#FFE044" 1 2
-    , text (Flags.levelName m.level) 192 (py + 42) pal.accent 1 1
+    , text (Flags.levelName m.level ++ "  (" ++ modeLabel m.mode ++ ")") 192 (py + 42) pal.accent 1 1
     , rect (px + 24) (py + 56) (pw - 48) 1 pal.cardBorder
     , text ("SCORE: " ++ String.fromInt m.levelScore ++ " / " ++ String.fromInt m.levelTotal) 192 (py + 68) "#94F5C6" 1 2
     , text ("BEST STREAK: " ++ String.fromInt m.bestStreak ++ "   TIME: " ++ formatElapsed m.elapsedSec) 192 (py + 94) pal.textPrimary 1 1
@@ -1097,12 +1433,13 @@ drawGrandVictory m pal =
     in
     [ rect px py pw ph "#FFE044"
     , rect (px + 2) (py + 2) (pw - 4) (ph - 4) pal.frameBg
-    , text "WORLD FLAG" 192 (py + 16) "#FFE044" 1 2
+    , text "WORLDLE" 192 (py + 16) "#FFE044" 1 2
     , text "MASTER!" 192 (py + 36) "#94F5C6" 1 2
-    , rect (px + 24) (py + 58) (pw - 48) 1 pal.cardBorder
-    , text ("FINAL SCORE: " ++ String.fromInt m.totalScore ++ " / " ++ String.fromInt m.totalAnswered) 192 (py + 68) pal.textPrimary 1 2
-    , text ("ACCURACY: " ++ String.fromInt acc ++ "%   TIME: " ++ formatElapsed m.elapsedSec) 192 (py + 94) pal.accent 1 1
-    , text ("BEST STREAK: " ++ String.fromInt m.bestStreak) 192 (py + 114) "#FFE044" 1 1
+    , rect (px + 24) (py + 56) (pw - 48) 1 pal.cardBorder
+    , text ("FINAL SCORE: " ++ String.fromInt m.totalScore ++ " / " ++ String.fromInt m.totalAnswered) 192 (py + 64) pal.textPrimary 1 2
+    , text ("MODE: " ++ modeLabel m.mode) 192 (py + 86) "#5AF4C6" 1 1
+    , text ("ACCURACY: " ++ String.fromInt acc ++ "%   TIME: " ++ formatElapsed m.elapsedSec) 192 (py + 100) pal.accent 1 1
+    , text ("BEST STREAK: " ++ String.fromInt m.bestStreak) 192 (py + 116) "#FFE044" 1 1
     , rect (px + 24) (py + 136) (pw - 48) 1 pal.cardBorder
     ]
         ++ drawButtonCap 140 (py + 148) "A" "#FF5656"
@@ -1180,4 +1517,12 @@ text s x y col anchor scale =
         , E.string col
         , E.int anchor
         , E.int scale
+        ]
+
+
+alpha : Float -> E.Value
+alpha a =
+    E.list identity
+        [ E.string "a"
+        , E.float a
         ]

@@ -17,7 +17,7 @@ enabled = true
 
 [[games]]
 id = "flag-quiz"
-title = "Flag Quiz"
+title = "Worldle"
 path = "games/flag-quiz"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"

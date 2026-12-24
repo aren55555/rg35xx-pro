@@ -1,12 +1,12 @@
 id = "flag-quiz"
-title = "Flag Quiz"
+title = "Worldle"
 version = "1.0.0"
 version_code = 1
-summary = "Guess 40 world flags in rapid-fire arcade rounds."
+summary = "Guess 41 countries by Flag or Country Outline in rapid-fire arcade rounds."
 author = "GAYMBOIII"
 category = "educational"
 esrb_rating = "E"
-tags = ["geography", "flags"]
+tags = ["geography", "flags", "worldle"]
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 cover = "cover.png"
