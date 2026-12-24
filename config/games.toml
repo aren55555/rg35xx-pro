@@ -11,8 +11,8 @@ enabled = true
 id = "times-table"
 title = "Times Table"
 path = "games/times-table"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]
