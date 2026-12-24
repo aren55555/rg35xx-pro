@@ -196,10 +196,15 @@ func scanLegacyGamesDir(gamesDir, fallbackGame string) []libraryEntry {
 					continue
 				}
 
+				rt := settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1
+				if strings.HasSuffix(strings.ToLower(entryFile), ".wasm") {
+					rt = settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_WASM_CANVAS_V1
+				}
+
 				games = append(games, libraryEntry{
 					ID:           id,
 					Title:        title,
-					Runtime:      settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1,
+					Runtime:      rt,
 					CartridgeDir: subDir,
 					BundlePath:   bundlePath,
 					SortWeight:   weight,

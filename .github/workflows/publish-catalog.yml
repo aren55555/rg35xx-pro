@@ -14,6 +14,7 @@ on:
       - "config/games.toml"
       - "config/overrides/**"
       - "games/**"
+      - "platforms/**"
       - "web/**"
       - ".github/workflows/publish-catalog.yml"
     tags:
@@ -35,10 +36,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Go, Node, and Elm via mise
+      - name: Install Go, Node, Elm, and Roc via mise
         uses: jdx/mise-action@v2
         with:
-          install_args: "go node npm:@lydell/elm"
+          install_args: "go node npm:@lydell/elm http:roc"
 
       - name: Write Ed25519 signing key from secret
         env:

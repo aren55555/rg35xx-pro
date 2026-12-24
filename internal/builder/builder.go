@@ -156,6 +156,12 @@ func (b *Builder) buildOne(ctx context.Context, runner Runner, out io.Writer, ga
 		if _, err := runner.RunInDir(ctx, srcDir, elmBin, "make", "src/Main.elm", "--optimize", "--output="+entryOut); err != nil {
 			return Manifest{}, err
 		}
+	case "wasm-canvas-v1":
+		_, _ = fmt.Fprintf(out, "Compiling %s (Roc wasm32 --opt=speed) -> %s\n", game.ID, entryOut)
+		rocBin := resolveRocBinary()
+		if _, err := runner.RunInDir(ctx, srcDir, rocBin, "build", "--target=wasm32", "--opt=speed", "--wasm-stack-size=262144", "src/main.roc", "--output="+entryOut); err != nil {
+			return Manifest{}, err
+		}
 	default:
 		return Manifest{}, fmt.Errorf("unsupported game runtime %q", game.Runtime)
 	}
@@ -305,6 +311,27 @@ func resolveElmBinary() string {
 		}
 	}
 	return "elm"
+}
+
+func resolveRocBinary() string {
+	if env := strings.TrimSpace(os.Getenv("ROC_BIN")); env != "" {
+		return env
+	}
+	if p, err := exec.LookPath("roc"); err == nil {
+		return p
+	}
+	for _, pat := range []string{
+		filepath.Join(".build", "tools", "roc-*", "*", "roc"),
+		filepath.Join(".build", "tools", "roc-*", "roc"),
+	} {
+		if matches, err := filepath.Glob(pat); err == nil && len(matches) > 0 {
+			if abs, absErr := filepath.Abs(matches[len(matches)-1]); absErr == nil {
+				return abs
+			}
+			return matches[len(matches)-1]
+		}
+	}
+	return "roc"
 }
 
 func isELFBinary(p string) bool {

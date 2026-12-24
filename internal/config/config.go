@@ -26,8 +26,9 @@ var (
 	sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 	supportedRuntimes = map[string]struct{}{
-		"elm-canvas-v1": {},
-		"native-arm64":  {},
+		"elm-canvas-v1":  {},
+		"native-arm64":   {},
+		"wasm-canvas-v1": {},
 	}
 )
 

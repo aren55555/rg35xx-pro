@@ -6,6 +6,7 @@ require github.com/BurntSushi/toml v1.6.0
 
 require (
 	connectrpc.com/connect v1.21.1 // indirect
+	github.com/tetratelabs/wazero v1.12.0 // indirect
 	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect

@@ -70,3 +70,11 @@ path = "games/pi-craft"
 runtime = "elm-canvas-v1"
 entrypoint = "elm.js"
 enabled = true
+
+[[games]]
+id = "star-catcher"
+title = "Star Catcher"
+path = "games/star-catcher"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
+enabled = true

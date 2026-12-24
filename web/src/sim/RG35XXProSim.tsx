@@ -5,6 +5,7 @@ import { findTheme } from "../ui/theme";
 import { WebChiptuneSynth } from "./audio";
 import { loadCartridgeFromUrls, type LoadedCartridge } from "./cartridge";
 import { BrowserElmHost, emptyPad, type PadState } from "./elmHost";
+import { BrowserWasmHost, type CanvasGameHost } from "./wasmHost";
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, PixelRenderer } from "./renderer";
 import "./sim.css";
 
@@ -61,7 +62,7 @@ const PREVENT_DEFAULT_KEYS = new Set(Object.keys(KEY_TO_BUTTON));
 export function RG35XXProSim(props: RG35XXProSimProps) {
   let canvasEl: HTMLCanvasElement | undefined;
   let renderer: PixelRenderer | null = null;
-  let host: BrowserElmHost | null = null;
+  let host: CanvasGameHost | null = null;
   let synth: WebChiptuneSynth | null = null;
   let rafId = 0;
   let loadedCart: LoadedCartridge | null = null;
@@ -147,24 +148,39 @@ export function RG35XXProSim(props: RG35XXProSimProps) {
     synth?.reset();
   }
 
-  function startHostFromLoaded(cart: LoadedCartridge) {
+  async function startHostFromLoaded(cart: LoadedCartridge, mySeq?: number) {
     stopLoop();
     if (!renderer || !synth) return;
 
     renderer.clearSprites();
     synth.setAssetFiles(cart.files);
     const themeTok = findTheme(props.theme);
+    const callbacks = {
+      onSprites: (sheet: Parameters<PixelRenderer["bakeSprites"]>[0]) => renderer?.bakeSprites(sheet),
+      onAudioBank: (bank: Parameters<WebChiptuneSynth["registerBank"]>[0]) => synth?.registerBank(bank),
+      onMusic: (track: string) => synth?.setTrack(track),
+    };
 
-    host = new BrowserElmHost(cart.elmCode, {
-      cartridgeId: props.cartridgeId,
-      title: props.title,
-      theme: themeTok.id,
-      callbacks: {
-        onSprites: (sheet) => renderer?.bakeSprites(sheet),
-        onAudioBank: (bank) => synth?.registerBank(bank),
-        onMusic: (track) => synth?.setTrack(track),
-      },
-    });
+    if (cart.kind === "wasm" && cart.wasmBytes) {
+      const wasmHost = await BrowserWasmHost.create(cart.wasmBytes, {
+        theme: themeTok.id,
+        callbacks,
+      });
+      if (mySeq !== undefined && mySeq !== loadSeq) {
+        wasmHost.dispose();
+        return;
+      }
+      host = wasmHost;
+    } else if (cart.elmCode) {
+      host = new BrowserElmHost(cart.elmCode, {
+        cartridgeId: props.cartridgeId,
+        title: props.title,
+        theme: themeTok.id,
+        callbacks,
+      });
+    } else {
+      throw new Error("Cartridge has neither WASM nor Elm entrypoint.");
+    }
 
     setStatus("running");
     setErrorMsg("");
@@ -245,7 +261,7 @@ export function RG35XXProSim(props: RG35XXProSimProps) {
       }
       if (mySeq !== loadSeq) return;
 
-      startHostFromLoaded(cart);
+      await startHostFromLoaded(cart, mySeq);
     } catch (err) {
       if (mySeq !== loadSeq) return;
       setStatus("error");

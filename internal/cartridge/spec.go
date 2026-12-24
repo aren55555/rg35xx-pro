@@ -149,6 +149,8 @@ func ParseRuntime(s string) (settingspb.CartridgeRuntime, error) {
 		return settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1, nil
 	case "native-arm64":
 		return settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_NATIVE_ARM64, nil
+	case "wasm-canvas-v1":
+		return settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_WASM_CANVAS_V1, nil
 	default:
 		return settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_UNSPECIFIED, fmt.Errorf("unsupported runtime %q", s)
 	}
@@ -161,6 +163,8 @@ func RuntimeString(r settingspb.CartridgeRuntime) string {
 		return "elm-canvas-v1"
 	case settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_NATIVE_ARM64:
 		return "native-arm64"
+	case settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_WASM_CANVAS_V1:
+		return "wasm-canvas-v1"
 	default:
 		return "unspecified"
 	}

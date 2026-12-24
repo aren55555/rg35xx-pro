@@ -21,6 +21,27 @@ checksum = "sha256:dc3b78d8707b2163a510bc6a4715315e7735df71282d5112544fceeb96ad9
 url = "https://dl.google.com/android/repository/platform-tools_r{{ version }}-darwin.zip"
 checksum = "sha256:afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045"
 
+[tools."http:roc"]
+version = "0.1.0"
+strip_components = 1
+bin_path = "."
+
+[tools."http:roc".platforms."linux-x64"]
+url = "https://github.com/roc-lang/roc/releases/download/{{ version }}/roc-linux_x86_64-{{ version }}.tar.gz"
+checksum = "sha256:40f3e43f762dbf18597201739a6f645badcd05edbf9ea353805c5453a9336cfd"
+
+[tools."http:roc".platforms."linux-arm64"]
+url = "https://github.com/roc-lang/roc/releases/download/{{ version }}/roc-linux_arm64-{{ version }}.tar.gz"
+checksum = "sha256:635c38a0128fdc77cfe4f225ecd2e213e24f04fe65e3ccbafea5ca20e041d01f"
+
+[tools."http:roc".platforms."macos-arm64"]
+url = "https://github.com/roc-lang/roc/releases/download/{{ version }}/roc-macos_apple_silicon-{{ version }}.tar.gz"
+checksum = "sha256:6143ed7eb2b5bebaefa6c4b48f97dede0e97644d4fde076b6258076cbecfc504"
+
+[tools."http:roc".platforms."macos-x64"]
+url = "https://github.com/roc-lang/roc/releases/download/{{ version }}/roc-macos_x86_64-{{ version }}.tar.gz"
+checksum = "sha256:12ac24a0eea147134d74b060746388e7f1981db996c2fbeb47c21f2fafd9ca45"
+
 [tools."http:platform-tools".platforms."macos-x64"]
 url = "https://dl.google.com/android/repository/platform-tools_r{{ version }}-darwin.zip"
 checksum = "sha256:afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045"

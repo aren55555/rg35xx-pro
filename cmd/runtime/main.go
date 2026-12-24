@@ -23,7 +23,17 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 	"github.com/aren55555/rg35xx-pro/internal/simhost"
 	"github.com/aren55555/rg35xx-pro/internal/smoke"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
+
+type canvasHost interface {
+	SpriteSheet() (elmhost.SpriteSheet, bool)
+	DrainAudioBanks() [][]byte
+	MusicTrack() string
+	SendGamepads([4]elmhost.PadState) error
+	Step(float64) (elmhost.Frame, error)
+	Close()
+}
 
 type runtimeHost interface {
 	SampleRate() int
@@ -421,26 +431,41 @@ func runElmSession(
 	_ = host.Present(rend.Canvas.Pix)
 	_ = host.PollInput()
 
-	bootElm := func() (*elmhost.Host, *audio.Synth, error) {
-		e, err := elmhost.NewFromFile(gamePath, elmCfg)
+	bootGame := func() (canvasHost, *audio.Synth, error) {
+		var (
+			gh  canvasHost
+			err error
+		)
+		if strings.HasSuffix(strings.ToLower(gamePath), ".wasm") {
+			themeStr := "purple"
+			if t, ok := elmCfg.ExtraFlags["theme"].(string); ok && t != "" {
+				themeStr = t
+			}
+			gh, err = wasmhost.NewFromFile(gamePath, wasmhost.Config{
+				Seed:  uint32(max(elmCfg.Seed, 0)),
+				Theme: themeStr,
+			})
+		} else {
+			gh, err = elmhost.NewFromFile(gamePath, elmCfg)
+		}
 		if err != nil {
 			return nil, nil, err
 		}
-		if sheet, ok := e.SpriteSheet(); ok {
+		if sheet, ok := gh.SpriteSheet(); ok {
 			rend.BakeSprites(sheet)
 		}
 		s := audio.New(host.SampleRate())
 		s.SetAssetDir(filepath.Dir(gamePath))
-		for _, bankRaw := range e.DrainAudioBanks() {
+		for _, bankRaw := range gh.DrainAudioBanks() {
 			if err := s.RegisterBankJSON(bankRaw); err != nil {
 				fmt.Fprintf(os.Stderr, "rg-runtime audio bank warning: %v\n", err)
 			}
 		}
-		s.SetTrack(e.MusicTrack())
-		return e, s, nil
+		s.SetTrack(gh.MusicTrack())
+		return gh, s, nil
 	}
 
-	elm, synth, err := bootElm()
+	elm, synth, err := bootGame()
 	if err != nil {
 		return false, err
 	}
@@ -508,7 +533,7 @@ func runElmSession(
 				elm = nil
 			}
 			var restartErr error
-			elm, synth, restartErr = bootElm()
+			elm, synth, restartErr = bootGame()
 			if restartErr != nil {
 				return false, restartErr
 			}

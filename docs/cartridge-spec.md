@@ -3,6 +3,7 @@
 A **GAYMBOIII Cartridge** is a self-contained, cryptographically signed `.gbcart.tar.gz` game package that installs atomically onto any **GAYMBOIII** (RG35XX Pro) handheld via SD card, USB ADB, Parent Connect SoftAP upload (Connect RPC `InstallCartridge`), or a static GitHub Releases / GitHub Pages catalog — with **zero runtime code changes**.
 
 Starter templates live right alongside this spec:
+- **Roc WebAssembly (`wasm-canvas-v1`, recommended — zero Node, sandboxed):** [`templates/cartridge-roc/`](../templates/cartridge-roc/)
 - **Elm Canvas (`elm-canvas-v1`):** [`templates/cartridge-elm/`](../templates/cartridge-elm/)
 - **Native ARM64 (`native-arm64`):** [`templates/cartridge-native/`](../templates/cartridge-native/)
 
@@ -172,6 +173,17 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
 
 ### Built-in Chiptune SFX Cues (`frame.sfx`)
 `jump`, `djump`, `punch`, `swish`, `sword`, `gun`, `rocket`, `boom`, `laser`, `hurt`, `coin`, `diamond`, `heart`, `pickup`, `enemyDie`, `ko`, `roar`, `clear`, `breath`, `freeze`, `zap`, `stomp`, `select`, `click`, `shoot`, `crumble`, `cash`, `jet`, `win`, `horn`, `lane`, `boost`, `hub`, `crash`, `ui_move`, `ui_tick`, `ui_open`, `ui_back`, `ui_locked`, `ui_launch`.
+
+---
+
+## 4b. Runtime Contract: `wasm-canvas-v1` (Zero-Node Sandboxed WebAssembly)
+
+- **Logical Canvas:** `384 × 240` pixels @ locked **60 FPS** (executed inside pure-Go **`wazero`** ARM64 JIT on the handheld, and native `WebAssembly.instantiate` in the browser at `games.arenpatel.com`).
+- **Sandbox Guarantee:** Zero Node.js, zero WASI, zero filesystem/network/exec imports, hard **32 MiB** linear memory cap, and **250 ms** per-frame timeout. Cartridges may *only* import functions from the `"gb"` host module (`draw_rect`, `draw_circle`, `draw_line`, `draw_text`, `draw_sprite`, `set_alpha`, `play_sfx`, `set_music`, `register_sprites_json`, `register_audio_json`, `panic`, `dbg`) and export `memory`, `gb_init(seed, theme_id)`, and `gb_step(dt_ms, pad0_mask, lx, ly, rx, ry)`.
+- **Recommended Authoring (Roc 0.1.0):** Use [`platforms/gaymboiii-roc/`](../platforms/gaymboiii-roc/) (see [`templates/cartridge-roc/`](../templates/cartridge-roc/) and [`games/star-catcher/`](../games/star-catcher/)). Authors write pure functional `init`, `update`, and `render` with typed `Canvas`, `Color`, `Input`, `Sprite`, and `Audio` APIs — zero C/Zig/JSON boilerplate — and compile with:
+  ```bash
+  roc build --target=wasm32 --opt=speed --wasm-stack-size=262144 src/main.roc --output=game.wasm
+  ```
 
 ---
 

@@ -30,6 +30,8 @@ const (
 	CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1 CartridgeRuntime = 1
 	// Native linux/arm64 ELF binary speaking the GAYMBOIII runtime contract.
 	CartridgeRuntime_CARTRIDGE_RUNTIME_NATIVE_ARM64 CartridgeRuntime = 2
+	// Sandboxed WebAssembly (wasm32) cartridge executed by pure-Go wazero (wasm-canvas-v1).
+	CartridgeRuntime_CARTRIDGE_RUNTIME_WASM_CANVAS_V1 CartridgeRuntime = 3
 )
 
 // Enum value maps for CartridgeRuntime.
@@ -38,11 +40,13 @@ var (
 		0: "CARTRIDGE_RUNTIME_UNSPECIFIED",
 		1: "CARTRIDGE_RUNTIME_ELM_CANVAS_V1",
 		2: "CARTRIDGE_RUNTIME_NATIVE_ARM64",
+		3: "CARTRIDGE_RUNTIME_WASM_CANVAS_V1",
 	}
 	CartridgeRuntime_value = map[string]int32{
-		"CARTRIDGE_RUNTIME_UNSPECIFIED":   0,
-		"CARTRIDGE_RUNTIME_ELM_CANVAS_V1": 1,
-		"CARTRIDGE_RUNTIME_NATIVE_ARM64":  2,
+		"CARTRIDGE_RUNTIME_UNSPECIFIED":    0,
+		"CARTRIDGE_RUNTIME_ELM_CANVAS_V1":  1,
+		"CARTRIDGE_RUNTIME_NATIVE_ARM64":   2,
+		"CARTRIDGE_RUNTIME_WASM_CANVAS_V1": 3,
 	}
 )
 
@@ -786,11 +790,12 @@ const file_gaymboiii_v1_cartridge_proto_rawDesc = "" +
 	"\fdownload_url\x18\x02 \x01(\tR\vdownloadUrl\x12%\n" +
 	"\x0earchive_sha256\x18\x03 \x01(\tR\rarchiveSha256\x12,\n" +
 	"\x12archive_size_bytes\x18\x04 \x01(\x04R\x10archiveSizeBytes\x12\x1b\n" +
-	"\tcover_url\x18\x05 \x01(\tR\bcoverUrl*~\n" +
+	"\tcover_url\x18\x05 \x01(\tR\bcoverUrl*\xa4\x01\n" +
 	"\x10CartridgeRuntime\x12!\n" +
 	"\x1dCARTRIDGE_RUNTIME_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fCARTRIDGE_RUNTIME_ELM_CANVAS_V1\x10\x01\x12\"\n" +
-	"\x1eCARTRIDGE_RUNTIME_NATIVE_ARM64\x10\x02*\xba\x01\n" +
+	"\x1eCARTRIDGE_RUNTIME_NATIVE_ARM64\x10\x02\x12$\n" +
+	" CARTRIDGE_RUNTIME_WASM_CANVAS_V1\x10\x03*\xba\x01\n" +
 	"\x11CartridgeCategory\x12\"\n" +
 	"\x1eCARTRIDGE_CATEGORY_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CARTRIDGE_CATEGORY_ARCADE\x10\x01\x12\"\n" +

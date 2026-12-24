@@ -250,7 +250,7 @@ function StorefrontApp() {
                     <For each={filteredItems()}>
                       {(item) => {
                         const kb = Math.max(1, Math.ceil(item.sizeBytes / 1024));
-                        const playable = item.runtime === "elm-canvas-v1";
+                        const playable = item.runtime === "elm-canvas-v1" || item.runtime === "wasm-canvas-v1";
                         return (
                           <PhysicalCartridge
                             title={item.title}

@@ -4,7 +4,9 @@
  */
 
 export interface LoadedCartridge {
-  elmCode: string;
+  kind: "elm" | "wasm";
+  elmCode?: string;
+  wasmBytes?: Uint8Array;
   coverBlobUrl?: string;
   files: Map<string, Uint8Array>;
 }
@@ -87,7 +89,29 @@ export async function unpackCartridgeArchive(archiveBytes: Uint8Array): Promise<
   const tarBytes = await gunzip(archiveBytes);
   const files = parseTar(tarBytes);
 
-  // Find Elm JS entrypoint (default elm.js, or any *.js inside the archive)
+  let coverBlobUrl: string | undefined;
+  const coverBytes = files.get("cover.png");
+  if (coverBytes) {
+    const coverCopy = new Uint8Array(coverBytes.byteLength);
+    coverCopy.set(coverBytes);
+    coverBlobUrl = URL.createObjectURL(new Blob([coverCopy], { type: "image/png" }));
+  }
+
+  // Prefer wasm-canvas-v1 entrypoint (game.wasm or any *.wasm) when present
+  let wasmBytes = files.get("game.wasm");
+  if (!wasmBytes) {
+    for (const [path, data] of files.entries()) {
+      if (path.endsWith(".wasm")) {
+        wasmBytes = data;
+        break;
+      }
+    }
+  }
+  if (wasmBytes) {
+    return { kind: "wasm", wasmBytes, coverBlobUrl, files };
+  }
+
+  // Otherwise fall back to elm-canvas-v1 JS entrypoint (default elm.js, or any *.js)
   let elmBytes = files.get("elm.js");
   if (!elmBytes) {
     for (const [path, data] of files.entries()) {
@@ -98,19 +122,11 @@ export async function unpackCartridgeArchive(archiveBytes: Uint8Array): Promise<
     }
   }
   if (!elmBytes) {
-    throw new Error("Cartridge archive does not contain an elm-canvas-v1 JavaScript entrypoint.");
+    throw new Error("Cartridge archive does not contain an elm-canvas-v1 (.js) or wasm-canvas-v1 (.wasm) entrypoint.");
   }
 
   const elmCode = new TextDecoder("utf-8").decode(elmBytes);
-  let coverBlobUrl: string | undefined;
-  const coverBytes = files.get("cover.png");
-  if (coverBytes) {
-    const coverCopy = new Uint8Array(coverBytes.byteLength);
-    coverCopy.set(coverBytes);
-    coverBlobUrl = URL.createObjectURL(new Blob([coverCopy], { type: "image/png" }));
-  }
-
-  return { elmCode, coverBlobUrl, files };
+  return { kind: "elm", elmCode, coverBlobUrl, files };
 }
 
 /**
@@ -131,7 +147,11 @@ export async function loadCartridgeFromUrls(urls: string[]): Promise<LoadedCartr
       }
       if (url.toLowerCase().endsWith(".js")) {
         const elmCode = await res.text();
-        return { elmCode, files: new Map() };
+        return { kind: "elm", elmCode, files: new Map() };
+      }
+      if (url.toLowerCase().endsWith(".wasm")) {
+        const wasmBytes = new Uint8Array(await res.arrayBuffer());
+        return { kind: "wasm", wasmBytes, files: new Map() };
       }
       const bytes = new Uint8Array(await res.arrayBuffer());
       return await unpackCartridgeArchive(bytes);

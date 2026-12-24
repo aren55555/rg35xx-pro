@@ -356,7 +356,8 @@ func ValidateManifest(m *settingspb.CartridgeManifest) error {
 		return fmt.Errorf("cartridge requires OS API %d (this device supports up to %d)", m.MinOsApi, CurrentOSAPI)
 	}
 	if m.Runtime != settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_ELM_CANVAS_V1 &&
-		m.Runtime != settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_NATIVE_ARM64 {
+		m.Runtime != settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_NATIVE_ARM64 &&
+		m.Runtime != settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_WASM_CANVAS_V1 {
 		return fmt.Errorf("unsupported cartridge runtime %v", m.Runtime)
 	}
 	if m.EsrbRating == settingspb.AgeRating_AGE_RATING_UNSPECIFIED {

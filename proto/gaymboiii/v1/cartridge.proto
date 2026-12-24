@@ -11,6 +11,8 @@ enum CartridgeRuntime {
   CARTRIDGE_RUNTIME_ELM_CANVAS_V1 = 1;
   // Native linux/arm64 ELF binary speaking the GAYMBOIII runtime contract.
   CARTRIDGE_RUNTIME_NATIVE_ARM64 = 2;
+  // Sandboxed WebAssembly (wasm32) cartridge executed by pure-Go wazero (wasm-canvas-v1).
+  CARTRIDGE_RUNTIME_WASM_CANVAS_V1 = 3;
 }
 
 // CartridgeCategory classifies a cartridge for Library & Parent Portal grouping.
