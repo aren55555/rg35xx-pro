@@ -21,6 +21,7 @@ game = {
     init,
     update,
     render,
+    live_audio: |_| Audio.none,
 }
 
 my_sprites : Sprite.Sheet

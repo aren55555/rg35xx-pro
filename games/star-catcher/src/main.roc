@@ -56,6 +56,7 @@ game = {
     init,
     update,
     render,
+    live_audio: |_| Audio.none,
 }
 
 star_sprites : Sprite.Sheet

@@ -1,14 +1,14 @@
 id = "wave-lab"
 title = "Wave Lab"
-version = "1.0.0"
-version_code = 1
+version = "1.1.0"
+version_code = 2
 summary = "Interactive sound wave interference and chiptune synth lab."
 author = "GAYMBOIII"
 category = "creative"
 esrb_rating = "E"
 tags = ["audio", "science", "waves"]
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 cover = "cover.png"
 
 [policy_defaults]

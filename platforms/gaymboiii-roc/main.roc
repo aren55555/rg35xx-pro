@@ -6,6 +6,7 @@ platform ""
             init : { seed : U32, theme : Color.Theme } -> model,
             update : model, Input.Pad, F32 -> { model : model, sfx : List(Str), music : Str },
             render : model -> List(Canvas.Draw),
+            live_audio : model -> Audio.Bank,
         }
     }
     exposes [Canvas, Input, Color, Sprite, Audio]
@@ -99,6 +100,10 @@ step_for_host! = |boxed, dt_ms, pad_mask, lx, ly, rx, ry| {
     model = Box.unbox(boxed)
     pad = Input.decode_pad(pad_mask, lx, ly, rx, ry)
     res = (game.update)(model, pad, dt_ms)
+    live_json = Audio.to_json((game.live_audio)(res.model))
+    if !Str.is_empty(live_json) {
+        Host.register_audio!(live_json)
+    }
     Host.set_music!(res.music)
     emit_sfx!(res.sfx)
     emit_draws!((game.render)(res.model))

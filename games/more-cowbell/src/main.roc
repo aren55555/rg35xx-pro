@@ -168,6 +168,7 @@ game = {
     init: init,
     update: update,
     render: render,
+    live_audio: |_| Audio.none,
 }
 
 # Utilities

@@ -78,6 +78,7 @@ game = {
     init,
     update,
     render,
+    live_audio: |_| Audio.none,
 }
 
 empty_pad : Input.Pad

@@ -27,8 +27,8 @@ enabled = true
 id = "wave-lab"
 title = "Wave Lab"
 path = "games/wave-lab"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]

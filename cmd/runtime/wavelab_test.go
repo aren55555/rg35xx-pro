@@ -14,21 +14,23 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 	"github.com/aren55555/rg35xx-pro/internal/simproto"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
 
-func TestWaveLabElmGameEndToEndAudioAndCharts(t *testing.T) {
-	bundle := filepath.Join("..", "..", ".build", "games", "wave-lab", "elm.js")
+func TestWaveLabWasmGameEndToEndAudioAndCharts(t *testing.T) {
+	bundle := filepath.Join("..", "..", ".build", "games", "wave-lab", "game.wasm")
 	if _, err := os.Stat(bundle); err != nil {
-		t.Skipf("compiled Wave Lab bundle not found at %s (run `just build-games --offline`)", bundle)
+		t.Skipf("compiled Wave Lab WASM bundle not found at %s (run `just build-games --offline`)", bundle)
 	}
 
-	host, err := elmhost.NewFromFile(bundle, elmhost.Config{
-		Seed:       2026,
-		ExtraFlags: map[string]any{"theme": "purple"},
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:  2026,
+		Theme: "purple",
 	})
 	if err != nil {
-		t.Fatalf("NewFromFile(wave-lab): %v", err)
+		t.Fatalf("wasmhost.NewFromFile(wave-lab): %v", err)
 	}
 	defer host.Close()
 
@@ -185,6 +187,21 @@ func TestWaveLabElmGameEndToEndAudioAndCharts(t *testing.T) {
 	}
 	if waveIdx < 0 || !entries[playableCount].ComingSoon {
 		t.Fatalf("expected wave-lab in playable entries and trailing COMING SOON at index %d: %+v", playableCount, entries)
+	}
+	if entries[waveIdx].Runtime != settingspb.CartridgeRuntime_CARTRIDGE_RUNTIME_WASM_CANVAS_V1 {
+		t.Fatalf("expected wave-lab runtime wasm-canvas-v1, got %v", entries[waveIdx].Runtime)
+	}
+
+	// Memory soak check (300 frames)
+	_, _, memBefore := host.AllocStats()
+	for range 300 {
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatalf("soak step: %v", err)
+		}
+	}
+	_, _, memAfter := host.AllocStats()
+	if memAfter > memBefore+256*1024 {
+		t.Fatalf("Wave Lab WASM memory grew unexpectedly: %d -> %d bytes", memBefore, memAfter)
 	}
 
 	if previewDir != "" {

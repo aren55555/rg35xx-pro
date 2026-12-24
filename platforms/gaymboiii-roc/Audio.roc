@@ -17,6 +17,17 @@ Audio := [].{
         loop : Bool,
     }
 
+    SynthLab : {
+        enabled : Bool,
+        wave1 : Str,
+        freq1 : F32,
+        wave2 : Str,
+        freq2 : F32,
+        phase2 : F32,
+        op : Str,
+        gain : F32,
+    }
+
     Bank : {
         songs : List(Song),
         samples : List(Sample),
@@ -37,6 +48,13 @@ Audio := [].{
 
     raw : Str -> Bank
     raw = |json| { songs: [], samples: [], raw_json: json }
+
+    synth_lab : SynthLab -> Bank
+    synth_lab = |cfg| {
+        songs: [],
+        samples: [],
+        raw_json: "{\"synth_lab\":{\"enabled\":${bool_json(cfg.enabled)},\"wave1\":\"${cfg.wave1}\",\"freq1\":${cfg.freq1.to_str()},\"wave2\":\"${cfg.wave2}\",\"freq2\":${cfg.freq2.to_str()},\"phase2\":${cfg.phase2.to_str()},\"op\":\"${cfg.op}\",\"gain\":${cfg.gain.to_str()}}}",
+    }
 
     song : Str, U32, List(U32), List(U32), U32 -> Song
     song = |name, bpm, bass, lead, hihat_step| { name, bpm, bass, lead, hihat_step }
