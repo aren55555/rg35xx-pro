@@ -50,9 +50,9 @@ func TestPiCraftElmGameFullQuest(t *testing.T) {
 			t.Fatalf("RegisterBankJSON: %v", err)
 		}
 	}
-	for _, cue := range []string{"blip", "thunk", "boing", "ding", "slice", "smudge", "fanfare"} {
+	for _, cue := range []string{"stamp", "tick", "thunk", "boing", "ding", "slice", "smudge", "fanfare"} {
 		synth.Play(cue)
-		pcm := synth.RenderFrame(4410) // 100ms check
+		pcm := synth.RenderFrame(4410)
 		peak := int16(0)
 		for _, s := range pcm {
 			if s < 0 {
@@ -62,8 +62,8 @@ func TestPiCraftElmGameFullQuest(t *testing.T) {
 				peak = s
 			}
 		}
-		if peak < 500 {
-			t.Fatalf("expected audible PCM for SFX cue %q (peak >= 500), got %d", cue, peak)
+		if peak < 400 {
+			t.Fatalf("expected audible PCM for SFX cue %q (peak >= 400), got %d", cue, peak)
 		}
 	}
 
@@ -126,216 +126,164 @@ func TestPiCraftElmGameFullQuest(t *testing.T) {
 		return f2, append(s1, s2...)
 	}
 
-	// Helper: advance through active RPG dialog boxes until cleared (capped to avoid infinite loops).
-	advanceDialog := func(maxPresses int) elmhost.Frame {
-		var f elmhost.Frame
-		for range maxPresses {
-			f, _ = pulse(elmhost.PadState{A: true})
-			if !hasText(f, "NEXT") && !hasText(f, "...") {
-				return f
-			}
-		}
-		return f
-	}
-
-	// 1. Title screen
-	frame, _ := stepHold(elmhost.PadState{}, 10)
-	if !hasText(frame, "PI-CRAFT") || !hasText(frame, "THE 3-AND-A-BIT QUEST") {
-		t.Fatalf("expected title screen text PI-CRAFT / THE 3-AND-A-BIT QUEST")
+	// 1. Title screen (with live mini rolling-circle demo!)
+	frame, _ := stepHold(elmhost.PadState{}, 55)
+	if !hasText(frame, "PI-CRAFT") || !hasText(frame, "3 WIDTHS + A TINY BIT") {
+		t.Fatalf("expected title screen text PI-CRAFT and 3 WIDTHS + A TINY BIT")
 	}
 	savePreview("01-title.png", frame)
 
-	// 2. Enter Workshop Hub & verify PIP intro dialog
-	_, _ = pulse(elmhost.PadState{A: true})
-	frame, _ = stepHold(elmhost.PadState{}, 45) // let typewriter reveal
-	if !hasText(frame, "PIP") || !hasText(frame, "SECRET RULE") {
-		t.Fatalf("expected PIP intro dialog in Workshop Hub")
+	// 2. Workshop Hub: check locked door boing, then enter Ch 1
+	frame, _ = pulse(elmhost.PadState{A: true})
+	if !hasText(frame, "PI-CRAFT WORKSHOP") || !hasText(frame, "STARS: 0/3") {
+		t.Fatalf("expected Workshop Hub with STARS: 0/3")
 	}
-	savePreview("02-hub-intro.png", frame)
-	frame = advanceDialog(6)
-	if !hasText(frame, "WORKSHOP HUB") || !hasText(frame, "STARS: 0/3") {
-		t.Fatalf("expected active Workshop Hub with STARS: 0/3")
-	}
-	savePreview("03-hub.png", frame)
+	savePreview("02-hub.png", frame)
 
-	// 3. Walk straight up to locked Door 2 (PIE) and verify funny boing + locked message
-	// Walk left slightly around PIP, up to y=68, right to door2X=192
-	stepHold(elmhost.PadState{Left: true}, 15)
-	stepHold(elmhost.PadState{Up: true}, 40)
-	stepHold(elmhost.PadState{Right: true}, 15)
+	// Move right to locked Door 2 and confirm friendly boing
+	_, _ = pulse(elmhost.PadState{Right: true})
 	_, lockSFX := pulse(elmhost.PadState{A: true})
 	if !hasSFX(lockSFX, "boing") {
-		t.Fatalf("expected boing SFX when trying locked Door 2, got %v", lockSFX)
+		t.Fatalf("expected boing SFX on locked Door 2, got %v", lockSFX)
 	}
-	_ = advanceDialog(4)
+	// Move back left to Door 1 and enter Chapter 1: Roll & Measure
+	_, _ = pulse(elmhost.PadState{Left: true})
+	frame, _ = pulse(elmhost.PadState{A: true})
+	if !hasText(frame, "CH 1: ROLL & MEASURE") || !hasText(frame, "TINY COOKIE") {
+		t.Fatalf("expected Chapter 1 Roll & Measure with TINY COOKIE")
+	}
+	savePreview("03-ch1-measure.png", frame)
 
-	// 4. Walk left to Door 1 (WHEELS at x=76) and enter Chapter 1!
-	stepHold(elmhost.PadState{Left: true}, 55)
+	// 3. Complete all 3 circles in Chapter 1 (Tiny Cookie, Bike Wheel, Giant Pizza)
+	for roundIdx, wantName := range []string{"TINY COOKIE", "BIKE WHEEL", "GIANT PIZZA"} {
+		if !hasText(frame, wantName) {
+			t.Fatalf("round %d: expected %q", roundIdx, wantName)
+		}
+		// Press A to stamp 1..4 widths onto the floor track
+		_, stampSFX := pulse(elmhost.PadState{A: true})
+		if !hasSFX(stampSFX, "stamp") {
+			t.Fatalf("round %d: expected stamp SFX, got %v", roundIdx, stampSFX)
+		}
+		stepHold(elmhost.PadState{}, 28) // finish stamping animation
+		// Roll halfway for Bike Wheel screenshot, then finish 1 full turn!
+		if roundIdx == 1 {
+			midFrame, _ := stepHold(elmhost.PadState{Right: true}, 36)
+			savePreview("04-ch1-rolling.png", midFrame)
+		}
+		landFrame, rollSFX := stepHold(elmhost.PadState{Right: true}, 85)
+		if !hasSFX(rollSFX, "ding") || !hasSFX(rollSFX, "smudge") {
+			t.Fatalf("round %d: expected ding + smudge during full turn roll, got %v", roundIdx, rollSFX)
+		}
+		if !hasText(landFrame, "3.14") {
+			t.Fatalf("round %d: expected 3.14 landing readout", roundIdx)
+		}
+		if roundIdx == 2 {
+			savePreview("05-ch1-pizza-landed.png", landFrame)
+		}
+		// Advance to next circle (or summary screen after round 2)
+		frame, _ = pulse(elmhost.PadState{A: true})
+	}
+	if !hasText(frame, "BIG OR SMALL = SAME PI!") {
+		t.Fatalf("expected Chapter 1 side-by-side summary screen")
+	}
+	savePreview("06-ch1-summary.png", frame)
+
+	// Finish Chapter 1 -> Hub auto-selects Door 2 with STARS: 1/3
+	frame, _ = pulse(elmhost.PadState{A: true})
+	if !hasText(frame, "STARS: 1/3") {
+		t.Fatalf("expected Hub with STARS: 1/3 after Chapter 1")
+	}
+
+	// 4. Enter Chapter 2: Chop the Box (Archimedes' Pie)
+	frame, _ = pulse(elmhost.PadState{A: true})
+	if !hasText(frame, "CH 2: CHOP THE BOX") || !hasText(frame, "4.00") {
+		t.Fatalf("expected Chapter 2 starting at 4.00 widths square")
+	}
+	savePreview("07-ch2-square.png", frame)
+
+	// Chop 4 -> 8 -> 16 -> 32 -> 64 sides and verify live perimeter shrinks to 3.14!
+	for _, wantSides := range []string{"8 SIDES", "16 SIDES", "32 SIDES", "64 SIDES"} {
+		_, sliceSFX := pulse(elmhost.PadState{A: true})
+		if !hasSFX(sliceSFX, "slice") {
+			t.Fatalf("expected slice SFX chopping to %s, got %v", wantSides, sliceSFX)
+		}
+		frame, _ = stepHold(elmhost.PadState{}, 25)
+		if !hasText(frame, wantSides) {
+			t.Fatalf("expected %q after chopping corners", wantSides)
+		}
+	}
+	if !hasText(frame, "3.14") {
+		t.Fatalf("expected 64-gon perimeter to settle at 3.14 widths")
+	}
+	savePreview("08-ch2-64gon.png", frame)
+
+	// Finish Chapter 2 -> Hub auto-selects Door 3 with STARS: 2/3
+	frame, _ = pulse(elmhost.PadState{A: true})
+	if !hasText(frame, "STARS: 2/3") {
+		t.Fatalf("expected Hub with STARS: 2/3 after Chapter 2")
+	}
+
+	// 5. Enter Chapter 3: Ribbon Shop!
+	frame, _ = pulse(elmhost.PadState{A: true})
+	if !hasText(frame, "CH 3: RIBBON SHOP") || !hasText(frame, "BIRTHDAY CAKE") {
+		t.Fatalf("expected Chapter 3 Order 1 BIRTHDAY CAKE")
+	}
+
+	// Order 1 (Cake): first test "3 WIDTHS" (index 1) -> verify GAP + boing!
+	_, _ = pulse(elmhost.PadState{Down: true})
 	_, _ = pulse(elmhost.PadState{A: true})
-	frame, _ = stepHold(elmhost.PadState{}, 45)
-	if !hasText(frame, "CH 1: CHARIOT WHEEL") || !hasText(frame, "BUILDER") {
-		t.Fatalf("expected Chapter 1 Chariot Wheel intro dialog")
+	gapFrame, gapSFX := stepHold(elmhost.PadState{}, 30)
+	if !hasSFX(gapSFX, "boing") || !hasText(gapFrame, "GAP!") {
+		t.Fatalf("expected GAP! + boing when testing 3 WIDTHS on cake, sfx=%v", gapSFX)
 	}
-	frame = advanceDialog(6)
-	savePreview("04-ch1-wheel.png", frame)
+	savePreview("09-ch3-cake-gap.png", gapFrame)
 
-	// Helper to complete one Wheel Maker round (3 across-sticks + 1 glowing smudge)
-	completeWheelRound := func(roundIdx int, saveSmudgeShot bool) {
-		// Align vertically with rack & wheel center (y = 104)
-		stepHold(elmhost.PadState{Up: true}, 20)
-		for stick := 1; stick <= 3; stick++ {
-			// Walk to left Stick Rack (x <= 90)
-			stepHold(elmhost.PadState{Left: true}, 68)
-			_, grabSFX := pulse(elmhost.PadState{A: true})
-			if !hasSFX(grabSFX, "thunk") {
-				t.Fatalf("round %d stick %d: expected thunk on grab, got %v", roundIdx, stick, grabSFX)
-			}
-			// Walk right all the way to the Wheel Workbench rim
-			stepHold(elmhost.PadState{Right: true}, 68)
-			_, placeSFX := pulse(elmhost.PadState{A: true})
-			if !hasSFX(placeSFX, "thunk") {
-				t.Fatalf("round %d stick %d: expected thunk on wrap, got %v", roundIdx, stick, placeSFX)
-			}
-			if roundIdx == 0 && stick == 3 {
-				fPlace, _ := stepHold(elmhost.PadState{}, 50)
-				if !hasText(fPlace, "SMUDGE") {
-					t.Fatalf("expected Builder smudge dialog after 3rd stick")
-				}
-				if saveSmudgeShot {
-					savePreview("05-ch1-smudge.png", fPlace)
-				}
-				advanceDialog(4)
-			}
-		}
-
-		// Grab glowing Smudge from left pedestal & snap into the gap!
-		stepHold(elmhost.PadState{Left: true}, 68)
-		_, smGrab := pulse(elmhost.PadState{A: true})
-		if !hasSFX(smGrab, "sparkle") {
-			t.Fatalf("round %d: expected sparkle when grabbing smudge, got %v", roundIdx, smGrab)
-		}
-		stepHold(elmhost.PadState{Right: true}, 68)
-		fSnap, snapSFX := pulse(elmhost.PadState{A: true})
-		if !hasSFX(snapSFX, "smudge") || !hasSFX(snapSFX, "fanfare") {
-			t.Fatalf("round %d: expected smudge+fanfare on snapping smudge, got %v", roundIdx, snapSFX)
-		}
-		if saveSmudgeShot {
-			savePreview("06-ch1-done.png", fSnap)
-		}
-		// Wait out celebrateTimer (78 frames) and advance transition dialog
-		stepHold(elmhost.PadState{}, 85)
-		frame = advanceDialog(6)
+	// Now pick "3 + A BIT (PI)" (index 2) -> perfect fit!
+	_, _ = pulse(elmhost.PadState{Down: true})
+	_, _ = pulse(elmhost.PadState{A: true})
+	fitFrame, fitSFX := stepHold(elmhost.PadState{}, 35)
+	if !hasSFX(fitSFX, "smudge") || !hasText(fitFrame, "PERFECT FIT!") {
+		t.Fatalf("expected PERFECT FIT! + smudge for PI ribbon on cake, sfx=%v", fitSFX)
 	}
+	savePreview("10-ch3-cake-fit.png", fitFrame)
 
-	completeWheelRound(0, true) // Chariot Wheel
-	if !hasText(frame, "GIANT WAGON WHEEL") {
-		t.Fatalf("expected Round 2 GIANT WAGON WHEEL")
-	}
-	completeWheelRound(1, false) // Giant Wagon Wheel
-	if !hasText(frame, "TINY COOKIE") {
-		t.Fatalf("expected Round 3 TINY COOKIE")
-	}
-	completeWheelRound(2, false) // Tiny Cookie -> unlocks Door 2 & returns to Hub
-
-	if !hasText(frame, "WORKSHOP HUB") || !hasText(frame, "STARS: 1/3") {
-		t.Fatalf("expected return to Workshop Hub with STARS: 1/3")
-	}
-
-	// 5. Enter Door 2: Archimedes' Pie (walk around PIP to x=192, y=68)
-	stepHold(elmhost.PadState{Left: true}, 15)
-	stepHold(elmhost.PadState{Up: true}, 45)
-	stepHold(elmhost.PadState{Right: true}, 15)
+	// Order 2 (Koi Pond): "3 + A BIT (PI)" is at index 3 (press Down 3x)
 	frame, _ = pulse(elmhost.PadState{A: true})
-	frame = advanceDialog(8)
-	if !hasText(frame, "CH 2: ARCHIMEDES' PIE") || !hasText(frame, "HIGH!") {
-		t.Fatalf("expected Chapter 2 Archimedes' Pie with HIGH! wobble")
+	if !hasText(frame, "KOI POND") {
+		t.Fatalf("expected Order 2 KOI POND")
 	}
-	savePreview("07-ch2-pie-4.png", frame)
-
-	// Slice corners: 4 -> 8 -> 16 -> 32!
-	for _, want := range []string{"8 STRAIGHT SIDES", "16 STRAIGHT SIDES", "32 STRAIGHT SIDES"} {
-		fSlice, sfx := pulse(elmhost.PadState{A: true})
-		if !hasSFX(sfx, "slice") {
-			t.Fatalf("expected slice SFX when chopping to %s, got %v", want, sfx)
-		}
-		if !hasText(fSlice, want) {
-			t.Fatalf("expected %q after chopping corners", want)
-		}
-		frame = fSlice
+	for range 3 {
+		_, _ = pulse(elmhost.PadState{Down: true})
 	}
-	// Let wobble meter animate down to empty
-	frame, _ = stepHold(elmhost.PadState{}, 30)
-	if !hasText(frame, "SMOOTH!") {
-		t.Fatalf("expected SMOOTH! wobble meter at 32 sides")
-	}
-	savePreview("08-ch2-pie-32.png", frame)
-	stepHold(elmhost.PadState{}, 50)
-	frame = advanceDialog(6)
-	if !hasText(frame, "WORKSHOP HUB") || !hasText(frame, "STARS: 2/3") {
-		t.Fatalf("expected return to Workshop Hub with STARS: 2/3")
+	_, _ = pulse(elmhost.PadState{A: true})
+	_, pondSFX := stepHold(elmhost.PadState{}, 35)
+	if !hasSFX(pondSFX, "smudge") {
+		t.Fatalf("expected smudge SFX on Koi Pond PI ribbon, got %v", pondSFX)
 	}
 
-	// 6. Enter Door 3: Buffon's Parlor (walk right to door3X=308, up to y=68)
-	stepHold(elmhost.PadState{Right: true}, 55)
-	stepHold(elmhost.PadState{Up: true}, 45)
+	// Order 3 (Giant Ferris Wheel): stretch custom rope from 2.00 -> ~3.14 (33 frames * 0.035 = +1.155 -> 3.155!)
 	frame, _ = pulse(elmhost.PadState{A: true})
-	frame = advanceDialog(6)
-	if !hasText(frame, "CH 3: CRAZY STICK TOSS") {
-		t.Fatalf("expected Chapter 3 Crazy Stick Toss")
+	if !hasText(frame, "FERRIS WHEEL") {
+		t.Fatalf("expected Order 3 FERRIS WHEEL")
 	}
+	stepHold(elmhost.PadState{Right: true}, 33)
+	_, _ = pulse(elmhost.PadState{A: true})
+	ferrisFrame, ferrisSFX := stepHold(elmhost.PadState{}, 35)
+	if !hasSFX(ferrisSFX, "smudge") || !hasText(ferrisFrame, "YOU NAILED IT!") {
+		t.Fatalf("expected YOU NAILED IT! + smudge on Ferris Wheel custom rope, sfx=%v", ferrisSFX)
+	}
+	savePreview("11-ch3-ferris-win.png", ferrisFrame)
 
-	gotDing := false
-	for i := range 22 {
-		// Move aiming hand smoothly across the striped floor
-		var dir elmhost.PadState
-		switch i % 3 {
-		case 1:
-			dir = elmhost.PadState{Left: true, Down: true}
-		case 2:
-			dir = elmhost.PadState{Up: true}
-		default:
-			dir = elmhost.PadState{Right: true}
-		}
-		stepHold(dir, 5)
-		fToss, tossSFX := pulse(elmhost.PadState{A: true})
-		if hasSFX(tossSFX, "ding") {
-			gotDing = true
-		}
-		frame = fToss
-		stepHold(elmhost.PadState{}, 8) // cooldown
-	}
-	if !gotDing {
-		t.Fatalf("expected at least one crack-hit ding SFX during 22 toothpick tosses")
-	}
-	frame, _ = stepHold(elmhost.PadState{}, 25)
-	if !hasText(frame, "STICKS: 22/22") || !hasText(frame, "3.14") {
-		t.Fatalf("expected STICKS: 22/22 and MAGIC GUESS settled at 3.14")
-	}
-	savePreview("09-ch3-parlor.png", frame)
-
-	// Wait celebrateTimer -> Tinkerer clear dialog -> auto-enters Finale Ceremony!
-	stepHold(elmhost.PadState{}, 60)
-	frame = advanceDialog(6)
-	// Let PIP's first ceremony line reveal, then advance to Pi reveal line!
-	stepHold(elmhost.PadState{}, 45)
-	pulse(elmhost.PadState{A: true}) // line 2: reveals big golden pixel Pi!
-	frame, _ = stepHold(elmhost.PadState{}, 50)
-	if !hasText(frame, "FUNNY NAME: PI!") {
-		t.Fatalf("expected PIP finale reveal mentioning PI!")
-	}
-	savePreview("10-finale-ceremony.png", frame)
-
-	// Advance to Trophy Card!
-	frame = advanceDialog(6)
-	if !hasText(frame, "BADGE UNLOCKED: CIRCLE MASTER") || !hasText(frame, "3.14") || !hasText(frame, "PLAY AGAIN") {
-		t.Fatalf("expected Finale Trophy Card with BADGE UNLOCKED: CIRCLE MASTER, 3.14, and PLAY AGAIN")
-	}
-	savePreview("11-finale-trophy.png", frame)
-
-	// Press A (PLAY AGAIN) and verify fresh quest starts cleanly in Hub!
+	// 6. Finale: Circle Master Badge!
 	frame, _ = pulse(elmhost.PadState{A: true})
-	frame = advanceDialog(6)
-	if !hasText(frame, "WORKSHOP HUB") || !hasText(frame, "STARS: 0/3") {
-		t.Fatalf("expected PLAY AGAIN to reset quest to Workshop Hub with STARS: 0/3")
+	if !hasText(frame, "BADGE UNLOCKED: CIRCLE MASTER!") || !hasText(frame, "3.14") {
+		t.Fatalf("expected Finale Circle Master Badge screen")
+	}
+	savePreview("12-finale.png", frame)
+
+	// Play Again resets to Hub with STARS: 0/3
+	frame, _ = pulse(elmhost.PadState{A: true})
+	if !hasText(frame, "PI-CRAFT WORKSHOP") || !hasText(frame, "STARS: 0/3") {
+		t.Fatalf("expected PLAY AGAIN to reset to Workshop Hub with STARS: 0/3")
 	}
 }

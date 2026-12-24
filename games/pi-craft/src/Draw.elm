@@ -1,26 +1,28 @@
 module Draw exposing
     ( Palette
-    , Speaker(..)
     , btnColorA
     , btnColorB
     , btnColorX
     , btnColorY
+    , drawAlpha
     , drawArc
     , drawBox
     , drawButtonCap
     , drawCircle
-    , drawDialogueBox
     , drawLine
+    , drawPipBanner
     , drawPolygon
     , drawRect
     , drawSprite
     , drawText
-    , drawAlpha
+    , drawWidthRuler
+    , formatTwoDecimals
     , palette
     )
 
 {-| Cozy pixel-art drawing primitives, RG35XX Pro color-coded button caps,
-and classic Game Boy-style RPG dialogue boxes for 384x240 logical canvas.
+shared Width-Ruler visualization, and compact kid-friendly PIP coaching bar
+for the 384x240 logical canvas.
 -}
 
 import Json.Encode as E
@@ -41,6 +43,7 @@ type alias Palette =
     , woodLight : String
     , terracotta : String
     , teal : String
+    , tealBright : String
     , berry : String
     }
 
@@ -60,7 +63,8 @@ palette =
     , woodDark = "#6e4427"
     , woodLight = "#b87e4b"
     , terracotta = "#d45a4a"
-    , teal = "#5cb5ae"
+    , teal = "#4ab5ad"
+    , tealBright = "#8ef0e8"
     , berry = "#b83e52"
     }
 
@@ -243,105 +247,113 @@ drawPolygon cx cy radius sides rot thickness col =
     List.map seg (List.range 0 (n - 1))
 
 
-type Speaker
-    = SpeakerPip
-    | SpeakerBuilder
-    | SpeakerArchimedes
-    | SpeakerTinkerer
-
-
-speakerMeta : Speaker -> { name : String, idleSprite : String, talkSprite : String, tagColor : String }
-speakerMeta speaker =
-    case speaker of
-        SpeakerPip ->
-            { name = "PIP"
-            , idleSprite = "pip_portrait"
-            , talkSprite = "pip_portrait_talk"
-            , tagColor = palette.teal
-            }
-
-        SpeakerBuilder ->
-            { name = "BUILDER"
-            , idleSprite = "builder_portrait"
-            , talkSprite = "builder_portrait_talk"
-            , tagColor = palette.amber
-            }
-
-        SpeakerArchimedes ->
-            { name = "ARCHIMEDES"
-            , idleSprite = "archimedes_portrait"
-            , talkSprite = "archimedes_portrait_talk"
-            , tagColor = palette.midOlive
-            }
-
-        SpeakerTinkerer ->
-            { name = "TINKERER"
-            , idleSprite = "tinkerer_portrait"
-            , talkSprite = "tinkerer_portrait_talk"
-            , tagColor = palette.woodDark
-            }
-
-
-{-| Classic cozy bottom-of-screen RPG dialogue box (max 2 short lines, expressive pixel portrait).
--}
-drawDialogueBox : Speaker -> String -> String -> Int -> Bool -> Int -> List E.Value
-drawDialogueBox speaker line1 line2 revealedChars isDone tick =
+formatTwoDecimals : Float -> String
+formatTwoDecimals val =
     let
-        meta =
-            speakerMeta speaker
+        scaled =
+            round (val * 100)
 
-        len1 =
-            String.length line1
+        whole =
+            scaled // 100
 
-        vis1 =
-            String.left (min revealedChars len1) line1
+        frac =
+            modBy 100 (abs scaled)
 
-        vis2 =
-            if revealedChars > len1 then
-                String.left (revealedChars - len1) line2
-
-            else
-                ""
-
-        talking =
-            not isDone && (modBy 12 tick < 6)
-
-        portraitId =
-            if talking then
-                meta.talkSprite
+        fracStr =
+            if frac < 10 then
+                "0" ++ String.fromInt frac
 
             else
-                meta.idleSprite
-
-        bobY =
-            if isDone && (modBy 36 tick < 18) then
-                1
-
-            else
-                0
-
-        tagW =
-            toFloat (String.length meta.name * 6 + 10)
+                String.fromInt frac
     in
-    drawBox 8 178 368 58 palette.cream palette.ink palette.sage
-        ++ [ -- Portrait frame
-             drawRect 15 185 42 42 palette.ink
-           , drawRect 16 186 40 40 palette.darkOlive
-           , drawSprite portraitId 36 206 2 False False 2
+    String.fromInt whole ++ "." ++ fracStr
 
-           -- Speaker pill
-           , drawRect 64 184 tagW 11 palette.ink
-           , drawRect 65 185 (tagW - 2) 9 meta.tagColor
-           , drawText meta.name 69 186 palette.highlight 0 1
 
-           -- Max 2 short lines of crisp dialogue
-           , drawText vis1 64 200 palette.ink 0 1
-           , drawText vis2 64 214 palette.ink 0 1
-           ]
-        ++ (if isDone then
-                drawButtonCap 324 (221 + bobY) "A" btnColorA
-                    ++ [ drawText "NEXT" 338 (222 + bobY) palette.darkOlive 0 1 ]
+{-| Compact, high-contrast bottom PIP coaching bar with portrait + 1-line guidance + controls.
+No multi-box reading walls — immediately readable for a 7-year-old!
+-}
+drawPipBanner : String -> String -> Bool -> Int -> List E.Value -> List E.Value
+drawPipBanner line1 line2 excited tick controls =
+    let
+        portraitId =
+            if excited && modBy 24 tick < 12 then
+                "pip_portrait_talk"
 
             else
-                [ drawText "..." 348 223 palette.midOlive 0 1 ]
+                "pip_portrait"
+    in
+    drawBox 8 182 368 54 palette.darkOlive palette.ink palette.sage
+        ++ [ drawRect 14 188 38 38 palette.ink
+           , drawRect 15 189 36 36 "#1f3026"
+           , drawSprite portraitId 33 207 2 False False 2
+           , drawText line1 59 189 palette.goldBright 0 1
+           , drawText line2 59 202 palette.cream 0 1
+           ]
+        ++ controls
+
+
+{-| Shared visual 0..4 WIDTHS ruler used across chapters so the child builds ONE
+unified mental model: 1 width across -> 3 widths + a tiny bit (PI = 3.14) around!
+-}
+drawWidthRuler : Float -> Float -> Float -> Float -> Float -> Bool -> String -> List E.Value
+drawWidthRuler x y totalW valueWidths maxWidths showPiMarker labelCol =
+    let
+        h =
+            16
+
+        unitW =
+            totalW / maxWidths
+
+        clampedVal =
+            clamp 0 maxWidths valueWidths
+
+        fillW =
+            clampedVal * unitW
+
+        piX =
+            x + pi * unitW
+
+        -- Color segments: 1st width, 2nd width, 3rd width, tiny bit past 3, overflow past pi!
+        seg1W =
+            min unitW fillW
+
+        seg2W =
+            max 0 (min unitW (fillW - unitW))
+
+        seg3W =
+            max 0 (min unitW (fillW - 2 * unitW))
+
+        segBitW =
+            max 0 (min ((pi - 3.0) * unitW) (fillW - 3 * unitW))
+
+        segOverW =
+            max 0 (fillW - pi * unitW)
+
+        tickDraw i =
+            let
+                tx =
+                    x + toFloat i * unitW
+            in
+            [ drawRect tx y 1 (h + 3) palette.ink
+            , drawText (String.fromInt i) tx (y + h + 4) labelCol 1 1
+            ]
+    in
+    [ drawRect (x - 2) (y - 2) (totalW + 4) (h + 4) palette.ink
+    , drawRect x y totalW h "#1c2b22"
+
+    -- Colored filled width blocks
+    , drawRect x y seg1W h palette.teal
+    , drawRect (x + unitW) y seg2W h palette.amber
+    , drawRect (x + 2 * unitW) y seg3W h palette.terracotta
+    , drawRect (x + 3 * unitW) y segBitW h palette.goldBright
+    , drawRect (x + pi * unitW) y segOverW h "#d95565"
+    ]
+        ++ List.concatMap tickDraw (List.range 0 (floor maxWidths))
+        ++ (if showPiMarker then
+                [ drawRect (piX - 1) (y - 4) 2 (h + 8) palette.goldBright
+                , drawSprite "pi_small" piX (y - 10) 2 False False 1
+                ]
+
+            else
+                []
            )

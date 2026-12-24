@@ -1,8 +1,8 @@
 id = "pi-craft"
 title = "PI-CRAFT"
-version = "1.0.0"
-version_code = 1
-summary = "Cozy retro adventure teaching pi (3 and a tiny bit) across ancient wheels, Archimedes' pie, and Buffon's sticks."
+version = "1.1.0"
+version_code = 2
+summary = "Hands-on adventure teaching kids what Pi is (3 widths + a tiny bit = 3.14) via rolling circles, Archimedes' pie, and the Ribbon Shop."
 author = "GAYMBOIII"
 category = "educational"
 esrb_rating = "E"

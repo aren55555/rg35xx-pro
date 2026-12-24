@@ -31,6 +31,8 @@ encodeAudioBank =
                 , ( "sparkle", encodeSfxSparkle )
                 , ( "door", encodeSfxDoor )
                 , ( "fanfare", encodeSfxFanfare )
+                , ( "stamp", encodeSfxStamp )
+                , ( "tick", encodeSfxTick )
                 ]
           )
         ]
@@ -257,3 +259,15 @@ encodeSfxFanfare =
         [ sfxArp "square" [ 72, 76, 79, 84, 88 ] 0.16 0.22 0.085 0
         , sfxArp "triangle" [ 60, 64, 67, 72, 76 ] 0.18 0.22 0.085 0
         ]
+
+
+encodeSfxStamp : E.Value
+encodeSfxStamp =
+    E.list identity
+        [ sfxArp "triangle" [ 64, 67, 71, 72 ] 0.08 0.22 0.055 0 ]
+
+
+encodeSfxTick : E.Value
+encodeSfxTick =
+    E.list identity
+        [ sfxStep "triangle" 740 820 0.025 0.12 0 ]
