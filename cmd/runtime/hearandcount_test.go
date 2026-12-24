@@ -14,20 +14,21 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
 
-func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
-	bundle := filepath.Join("..", "..", ".build", "games", "hear-and-count", "elm.js")
+func TestHearAndCountWasmGameBootsSpeaksAndPlays(t *testing.T) {
+	bundle := filepath.Join("..", "..", ".build", "games", "hear-and-count", "game.wasm")
 	if _, err := os.Stat(bundle); err != nil {
-		t.Skipf("compiled Hear & Count bundle not found at %s (run `just build-games --offline`)", bundle)
+		t.Skipf("compiled Hear & Count WASM bundle not found at %s (run `just build-games --offline`)", bundle)
 	}
 
-	host, err := elmhost.NewFromFile(bundle, elmhost.Config{
-		Seed:       4500,
-		ExtraFlags: map[string]any{"theme": "teal"},
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:  4500,
+		Theme: "teal",
 	})
 	if err != nil {
-		t.Fatalf("NewFromFile(hear-and-count): %v", err)
+		t.Fatalf("wasmhost.NewFromFile(hear-and-count): %v", err)
 	}
 	defer host.Close()
 
@@ -241,4 +242,16 @@ func TestHearAndCountElmGameBootsSpeaksAndPlays(t *testing.T) {
 	}
 	rend.Render(frame.Draws)
 	savePreview("count-2opt.png", rend.Canvas)
+
+	// Memory soak check (300 frames)
+	_, _, memBefore := host.AllocStats()
+	for range 300 {
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatalf("soak step: %v", err)
+		}
+	}
+	_, _, memAfter := host.AllocStats()
+	if memAfter > memBefore+256*1024 {
+		t.Fatalf("Hear & Count WASM memory grew unexpectedly: %d -> %d bytes", memBefore, memAfter)
+	}
 }

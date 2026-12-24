@@ -7,6 +7,22 @@ Audio := [].{
         hihat_step : U32,
     }
 
+    SfxStep : {
+        wave : Str,
+        freq0 : F32,
+        freq1 : F32,
+        dur : F32,
+        vol : F32,
+        delay : F32,
+        notes : List(U32),
+        gap : F32,
+    }
+
+    Sfx : {
+        name : Str,
+        steps : List(SfxStep),
+    }
+
     Sample : {
         name : Str,
         path : Str,
@@ -30,34 +46,66 @@ Audio := [].{
 
     Bank : {
         songs : List(Song),
+        sfx : List(Sfx),
         samples : List(Sample),
         raw_json : Str,
     }
 
     none : Bank
-    none = { songs: [], samples: [], raw_json: "" }
+    none = { songs: [], sfx: [], samples: [], raw_json: "" }
 
     bank : List(Song) -> Bank
-    bank = |songs| { songs: songs, samples: [], raw_json: "" }
+    bank = |songs| { songs: songs, sfx: [], samples: [], raw_json: "" }
 
     samples : List(Sample) -> Bank
-    samples = |s| { songs: [], samples: s, raw_json: "" }
+    samples = |s| { songs: [], sfx: [], samples: s, raw_json: "" }
 
     bank_with : List(Song), List(Sample) -> Bank
-    bank_with = |songs, s| { songs: songs, samples: s, raw_json: "" }
+    bank_with = |songs, s| { songs: songs, sfx: [], samples: s, raw_json: "" }
+
+    full_bank : { songs : List(Song), sfx : List(Sfx), samples : List(Sample) } -> Bank
+    full_bank = |cfg| { songs: cfg.songs, sfx: cfg.sfx, samples: cfg.samples, raw_json: "" }
 
     raw : Str -> Bank
-    raw = |json| { songs: [], samples: [], raw_json: json }
+    raw = |json| { songs: [], sfx: [], samples: [], raw_json: json }
 
     synth_lab : SynthLab -> Bank
     synth_lab = |cfg| {
         songs: [],
+        sfx: [],
         samples: [],
         raw_json: "{\"synth_lab\":{\"enabled\":${bool_json(cfg.enabled)},\"wave1\":\"${cfg.wave1}\",\"freq1\":${cfg.freq1.to_str()},\"wave2\":\"${cfg.wave2}\",\"freq2\":${cfg.freq2.to_str()},\"phase2\":${cfg.phase2.to_str()},\"op\":\"${cfg.op}\",\"gain\":${cfg.gain.to_str()}}}",
     }
 
     song : Str, U32, List(U32), List(U32), U32 -> Song
     song = |name, bpm, bass, lead, hihat_step| { name, bpm, bass, lead, hihat_step }
+
+    sfx : Str, List(SfxStep) -> Sfx
+    sfx = |name, steps| { name, steps }
+
+    tone : { wave : Str, freq0 : F32, freq1 : F32, dur : F32, vol : F32, delay : F32 } -> SfxStep
+    tone = |t| {
+        wave: t.wave,
+        freq0: t.freq0,
+        freq1: t.freq1,
+        dur: t.dur,
+        vol: t.vol,
+        delay: t.delay,
+        notes: [],
+        gap: 0.0,
+    }
+
+    arp : { wave : Str, notes : List(U32), gap : F32, dur : F32, vol : F32, delay : F32 } -> SfxStep
+    arp = |a| {
+        wave: a.wave,
+        freq0: 0.0,
+        freq1: 0.0,
+        dur: a.dur,
+        vol: a.vol,
+        delay: a.delay,
+        notes: a.notes,
+        gap: a.gap,
+    }
 
     wav_loop : Str, Str, F32 -> Sample
     wav_loop = |name, path, gain| {
@@ -119,6 +167,35 @@ Audio := [].{
             Err(_) => acc
         }
 
+    encode_sfx_steps : List(SfxStep), U64, Str -> Str
+    encode_sfx_steps = |steps, idx, acc|
+        match List.get(steps, idx) {
+            Ok(st) => {
+                entry =
+                    if List.len(st.notes) > 0 {
+                        notes_json = encode_u32_list(st.notes, 0, "")
+                        "{\"wave\":\"${st.wave}\",\"notes\":[${notes_json}],\"gap\":${st.gap.to_str()},\"dur\":${st.dur.to_str()},\"vol\":${st.vol.to_str()},\"delay\":${st.delay.to_str()}}"
+                    } else {
+                        "{\"wave\":\"${st.wave}\",\"freq0\":${st.freq0.to_str()},\"freq1\":${st.freq1.to_str()},\"dur\":${st.dur.to_str()},\"vol\":${st.vol.to_str()},\"delay\":${st.delay.to_str()}}"
+                    }
+                next = if idx == 0 { entry } else { "${acc},${entry}" }
+                encode_sfx_steps(steps, idx + 1, next)
+            }
+            Err(_) => acc
+        }
+
+    encode_sfx : List(Sfx), U64, Str -> Str
+    encode_sfx = |items, idx, acc|
+        match List.get(items, idx) {
+            Ok(item) => {
+                steps_json = encode_sfx_steps(item.steps, 0, "")
+                entry = "\"${item.name}\":[${steps_json}]"
+                next = if idx == 0 { entry } else { "${acc},${entry}" }
+                encode_sfx(items, idx + 1, next)
+            }
+            Err(_) => acc
+        }
+
     encode_samples : List(Sample), U64, Str -> Str
     encode_samples = |items, idx, acc|
         match List.get(items, idx) {
@@ -130,25 +207,45 @@ Audio := [].{
             Err(_) => acc
         }
 
+    join_sections : List(Str), U64, Str -> Str
+    join_sections = |parts, idx, acc|
+        match List.get(parts, idx) {
+            Ok(p) => {
+                next = if idx == 0 { p } else { "${acc},${p}" }
+                join_sections(parts, idx + 1, next)
+            }
+            Err(_) => acc
+        }
+
     to_json : Bank -> Str
     to_json = |b|
         if !Str.is_empty(b.raw_json) {
             b.raw_json
         } else {
-            has_songs = List.len(b.songs) > 0
-            has_samples = List.len(b.samples) > 0
-            if !has_songs and !has_samples {
+            p0 : List(Str)
+            p0 = []
+            p1 =
+                if List.len(b.songs) > 0 {
+                    List.append(p0, "\"songs\":{${encode_songs(b.songs, 0, "")}}")
+                } else {
+                    p0
+                }
+            p2 =
+                if List.len(b.sfx) > 0 {
+                    List.append(p1, "\"sfx\":{${encode_sfx(b.sfx, 0, "")}}")
+                } else {
+                    p1
+                }
+            p3 =
+                if List.len(b.samples) > 0 {
+                    List.append(p2, "\"samples\":{${encode_samples(b.samples, 0, "")}}")
+                } else {
+                    p2
+                }
+            if List.len(p3) == 0 {
                 ""
-            } else if has_songs and has_samples {
-                songs_json = encode_songs(b.songs, 0, "")
-                samples_json = encode_samples(b.samples, 0, "")
-                "{\"songs\":{${songs_json}},\"samples\":{${samples_json}}}"
-            } else if has_songs {
-                songs_json = encode_songs(b.songs, 0, "")
-                "{\"songs\":{${songs_json}}}"
             } else {
-                samples_json = encode_samples(b.samples, 0, "")
-                "{\"samples\":{${samples_json}}}"
+                "{${join_sections(p3, 0, "")}}"
             }
         }
 }

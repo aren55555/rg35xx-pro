@@ -43,8 +43,8 @@ enabled = true
 id = "hear-and-count"
 title = "Hear & Count"
 path = "games/hear-and-count"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]
