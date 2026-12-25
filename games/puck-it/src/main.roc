@@ -140,13 +140,16 @@ Skater : {
     lunge_t : F32,
     lunge_dir : F32,
     flash_t : F32,
+    sub_pending : Bool,
 }
 
 Puck : {
     x : F32,
     y : F32,
+    z : F32, # height above ice (> 1.2 = airborne saucer pass flying over defenders' sticks!)
     vx : F32,
     vy : F32,
+    vz : F32,
     owner_id : I32, # -1 = loose
     last_touch_id : I32,
     last_team : I32,
@@ -1246,6 +1249,7 @@ build_skaters_for_faceoff = |home_team, away_team, home_line, home_stam, fx, fy|
             lunge_t: 0.0,
             lunge_dir: 0.0,
             flash_t: 0.0,
+            sub_pending: False,
         })
         $id = $id + 1
     }
@@ -1270,8 +1274,10 @@ empty_puck : F32, F32 -> Puck
 empty_puck = |x, y| {
     x: x,
     y: y,
+    z: 0.0,
     vx: 0.0,
     vy: 0.0,
+    vz: 0.0,
     owner_id: -1,
     last_touch_id: -1,
     last_team: -1,
@@ -1467,6 +1473,7 @@ get_skater = |skaters, idx|
             lunge_t: 0.0,
             lunge_dir: 0.0,
             flash_t: 0.0,
+            sub_pending: False,
         }
     }
 
@@ -1647,18 +1654,28 @@ add_hit_sparks = |particles, x, y, col, rng_in| {
     { list: $p, rng: $r }
 }
 
-apply_line_change_live : List(Skater), U32, U32, F32 -> List(Skater)
-apply_line_change_live = |skaters, home_team, new_line, new_stam| {
+queue_line_change : List(Skater), Bool -> List(Skater)
+queue_line_change = |skaters, pending| {
     var $out = []
     for s in skaters {
         if s.team == 0 and !is_goalie(s.role) {
-            pl = roster_player(home_team, new_line, s.role)
-            $out = List.append($out, { ..s, num: pl.num, name: pl.name, stamina: new_stam, flash_t: 0.0 })
+            $out = List.append($out, { ..s, sub_pending: pending })
         } else {
             $out = List.append($out, s)
         }
     }
     $out
+}
+
+any_sub_pending : List(Skater) -> Bool
+any_sub_pending = |skaters| {
+    var $any = False
+    for s in skaters {
+        if s.team == 0 and s.sub_pending {
+            $any = True
+        }
+    }
+    $any
 }
 
 record_replay_frame : Model -> List(ReplayFrame)
@@ -2139,22 +2156,19 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
     } else {
         $m = { ..$m, clock_sec: new_clock }
 
-        # Line change overlay controls (L / R / SELECT)
+        # Line change overlay controls (L / R / SELECT) — queues skaters to swap at the Home Bench!
         if l_edge or r_edge or select_edge {
             if !$m.line_menu_open {
-                $m = { ..$m, line_menu_open: True, line_menu_t: 3.2 }
+                $m = { ..$m, line_menu_open: True, line_menu_t: 3.4 }
                 $sfx = List.append($sfx, "ui_open")
             } else {
                 next_l = if l_edge { ($m.pending_line + 2) % 3 } else { ($m.pending_line + 1) % 3 }
-                # Swap on the fly immediately if puck is in neutral zone or player chose a new line!
-                new_stam = line_stamina($m, next_l)
-                new_sk = apply_line_change_live($m.skaters, $m.home_team, next_l, new_stam)
+                needs_sub = next_l != $m.active_line
                 $m = {
                     ..$m,
-                    active_line: next_l,
                     pending_line: next_l,
-                    line_menu_t: 2.4,
-                    skaters: new_sk,
+                    line_menu_t: 2.8,
+                    skaters: queue_line_change($m.skaters, needs_sub),
                 }
                 $sfx = List.append($sfx, "ui_tick")
             }
@@ -2269,9 +2283,13 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 }
                 $sfx = List.append($sfx, if is_slap { "slap_shot" } else { "wrist_shot" })
             } else if b_released {
-                # Charged Pass / Flip to teammate closest to held direction (soft touch -> blazing bullet!)
+                # Charged Pass / Saucer Pass ("SAUCE") to teammate closest to held direction!
+                # Charging B >= 55% lofts an airborne saucer pass that sails right over defenders' sticks!
                 tgt_i = find_pass_target($m.skaters, ctrl, move.x, move.y)
                 p_charge = clamp_f32(0.0, 1.0, prev_b_hold / 0.45)
+                is_sauce = p_charge >= 0.55
+                sauce_z = if is_sauce { 1.4 } else { 0.0 }
+                sauce_vz = if is_sauce { 34.0 + p_charge * 18.0 } else { 0.0 }
                 p = $m.puck
                 if tgt_i >= 0 {
                     tgt = get_skater($m.skaters, i32_to_u32(tgt_i))
@@ -2289,8 +2307,10 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                             ..p,
                             x: ctrl.x + (dx / d) * 10.0,
                             y: ctrl.y + (dy / d) * 10.0,
+                            z: sauce_z,
                             vx: (dx / d) * spd,
                             vy: (dy / d) * spd,
+                            vz: sauce_vz,
                             owner_id: -1,
                             last_touch_id: u32_to_i32(ctrl.id),
                             last_team: 0,
@@ -2307,13 +2327,13 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     }
                     $sfx = List.append($sfx, "pass")
                 } else {
-                    # Dump puck up the boards scaled by charge
+                    # Dump / saucer flip puck up the boards scaled by charge
                     ux = if move.x.abs() + move.y.abs() > 0.2 { move.x } else { 0.0 }
                     uy = if move.x.abs() + move.y.abs() > 0.2 { move.y } else { -1.0 }
                     spd = 195.0 + p_charge * 135.0
                     $m = {
                         ..$m,
-                        puck: { ..p, vx: ux * spd, vy: uy * spd, owner_id: -1, pickup_cd: 0.18, shot_power: 0.25 + p_charge * 0.50 },
+                        puck: { ..p, z: sauce_z, vx: ux * spd, vy: uy * spd, vz: sauce_vz, owner_id: -1, pickup_cd: 0.18, shot_power: 0.25 + p_charge * 0.50 },
                     }
                     $sfx = List.append($sfx, "pass")
                 }
@@ -2652,6 +2672,10 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                         # Receiver moves smoothly toward incoming pass
                         $tx = $puck.x
                         $ty = $puck.y
+                    } else if $sk.team == 0 and $sk.sub_pending and !is_owner {
+                        # Skater queued for line change skates straight to the Home Bench door to swap!
+                        $tx = rink_left + 10.0
+                        $ty = 274.0
                     } else {
                         tpos = ai_home_target($sk, $puck, team_owns)
                         $tx = tpos.x
@@ -2727,9 +2751,37 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     vy: nbot.vy,
                     stride_phase: $sk.stride_phase + spd_now * dt * 0.016,
                 }
+
+                # Execute on-the-fly BENCH SWAP when a sub_pending Home skater reaches the Home Bench gate!
+                if $sk.team == 0 and $sk.sub_pending and $puck.owner_id != u32_to_i32($sk.id) and $sk.x <= rink_left + 26.0 and $sk.y >= 232.0 and $sk.y <= 316.0 {
+                    pl = roster_player($m.home_team, $m.pending_line, $sk.role)
+                    fresh_stam = line_stamina($m, $m.pending_line)
+                    $sk = {
+                        ..$sk,
+                        num: pl.num,
+                        name: pl.name,
+                        stamina: fresh_stam,
+                        sub_pending: False,
+                        x: rink_left + 15.0,
+                        y: clamp_f32(246.0, 302.0, $sk.y),
+                        vx: 92.0,
+                        vy: 0.0,
+                        dir_x: 1.0,
+                        dir_y: 0.0,
+                    }
+                    spr = add_spray($parts, rink_left + 12.0, $sk.y + 4.0, 35.0, 0.0, 4, $rng)
+                    $parts = spr.list
+                    $rng = spr.rng
+                    $sfx = List.append($sfx, "skate_scrape")
+                }
             }
 
             $updated_skaters = List.append($updated_skaters, $sk)
+        }
+
+        # Once all 3 Home skaters have swapped at the bench, commit active_line = pending_line!
+        if $m.active_line != $m.pending_line and !any_sub_pending($updated_skaters) {
+            $m = { ..$m, active_line: $m.pending_line }
         }
 
         # Skater-skater separation + high-speed open-ice momentum (speed x mass) collisions!
@@ -2810,8 +2862,10 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     ..$puck,
                     x: carrier.x + carrier.dir_x * stick_off,
                     y: carrier.y + carrier.dir_y * stick_off,
+                    z: 0.0,
                     vx: carrier.vx,
                     vy: carrier.vy,
+                    vz: 0.0,
                     shot_power: 0.0,
                 }
             }
@@ -2823,6 +2877,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 old_y = $puck.y
                 nx_p = $puck.x + $puck.vx * sub_dt
                 ny_p = $puck.y + $puck.vy * sub_dt
+                nz_p = max_f32(0.0, $puck.z + $puck.vz * sub_dt)
+                nvz_p = if nz_p > 0.0 { $puck.vz - 125.0 * sub_dt } else { 0.0 }
 
                 # Check GOAL LINE crossing strictly inside goalposts from front!
                 in_mouth = nx_p > (rink_cx - goal_half_w + 2.5) and nx_p < (rink_cx + goal_half_w - 2.5)
@@ -2855,14 +2911,16 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     } else if nt.hit_net or nb.hit_net {
                         $sfx = List.append($sfx, "board_hit")
                     }
-                    # Ice friction
-                    drag = 0.991
+                    # Ice friction (slightly less drag while airborne on a saucer pass!)
+                    drag = if nz_p > 0.2 { 0.997 } else { 0.991 }
                     $puck = {
                         ..$puck,
                         x: nb.x,
                         y: nb.y,
+                        z: nz_p,
                         vx: nb.vx * drag,
                         vy: nb.vy * drag,
+                        vz: nvz_p,
                         shot_power: max_f32(0.0, $puck.shot_power - sub_dt * 1.1),
                     }
                 }
@@ -2932,11 +2990,13 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                 # Skater pickup or ONE-TIMER release!
                                 d = dist($puck.x, $puck.y, sk.x, sk.y)
                                 is_pass_tgt = $puck.pass_target_id == u32_to_i32(sk.id) and $puck.pass_timer > 0.0
-                                reach = if is_pass_tgt { 16.0 } else { 12.0 }
-                                can_grab = ($puck.pickup_cd <= 0.0 or is_pass_tgt) and (p_spd < 330.0 or is_pass_tgt)
+                                # Airborne saucer passes (z > 1.2) sail right over defenders' sticks!
+                                sauced_over = $puck.z > 1.2 and !is_pass_tgt and u32_to_i32(sk.team) != $puck.last_team
+                                reach = if is_pass_tgt { 17.0 } else { 12.0 }
+                                can_grab = !sauced_over and ($puck.pickup_cd <= 0.0 or is_pass_tgt) and (p_spd < 345.0 or is_pass_tgt)
                                 if d < reach and can_grab {
                                     if sk.one_timer_primed and sk.team == 0 {
-                                        # EXPLOSIVE ONE-TIMER SHOT!
+                                        # EXPLOSIVE ONE-TIMER SHOT (works off saucer passes too!)
                                         aim_x = rink_cx + move.x * (goal_half_w - 3.0)
                                         dx = aim_x - sk.x
                                         dy = (top_goal_y - 8.0) - sk.y
@@ -2946,8 +3006,10 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                             ..$puck,
                                             x: sk.x + (dx / dm) * 10.0,
                                             y: sk.y + (dy / dm) * 10.0,
+                                            z: 0.0,
                                             vx: (dx / dm) * spd,
                                             vy: (dy / dm) * spd,
+                                            vz: 0.0,
                                             owner_id: -1,
                                             last_touch_id: u32_to_i32(sk.id),
                                             last_team: 0,
@@ -2968,6 +3030,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                         # Clean possession pickup!
                                         $puck = {
                                             ..$puck,
+                                            z: 0.0,
+                                            vz: 0.0,
                                             owner_id: u32_to_i32(sk.id),
                                             last_touch_id: u32_to_i32(sk.id),
                                             last_team: u32_to_i32(sk.team),
@@ -3159,6 +3223,10 @@ draw_charge_bar = |acc, cx, cy, charge, is_shot, tick| {
             }
         # Small physical button cap ("A" red for shot, "B" yellow for pass) beside bar!
         $d = Canvas.btn_cap($d, bx - 12.0, by - 2.0, if is_shot { BtnA } else { BtnB })
+        # Show "SAUCE!" cue once pass charge enters airborne saucer zone (>= 55%)!
+        if !is_shot and c >= 0.55 {
+            $d = List.append($d, Canvas.text("SAUCE!", cx, by - 8.0, Color.rgb(168, 120, 12), Center, 1))
+        }
         # Outer dark border & track
         $d = List.append($d, Canvas.rect(bx - 1.0, by - 1.0, bw + 2.0, bh + 2.0, bdr_col))
         $d = List.append($d, Canvas.rect(bx, by, bw, bh, Color.rgb(28, 34, 50)))
@@ -3451,6 +3519,12 @@ render_arena_world = |m, is_replay| {
             $d = List.append($d, Canvas.rect(19.0 + bob, py - 4.0, 5.0, 2.0, home_sp.primary))
             $bi = $bi + 1
         }
+        # Open-gate glowing marker when Home skaters are queued to swap at the bench!
+        if !is_replay and any_sub_pending(m.skaters) {
+            gate_col = if (m.tick // 8) % 2 == 0 { Color.rgb(84, 234, 116) } else { Color.rgb(255, 224, 68) }
+            $d = List.append($d, Canvas.rect(rink_left - 2.0, hb_y + 12.0, 4.0, 52.0, gate_col))
+            $d = List.append($d, Canvas.text("SUB", rink_left + 12.0, hb_y + 34.0, Color.rgb(18, 118, 68), Center, 1))
+        }
     }
     # Away Bench (left lower-mid: y=344..420)
     ab_y = 344.0 - cam_y
@@ -3466,6 +3540,12 @@ render_arena_world = |m, is_replay| {
             $d = List.append($d, Canvas.rect(19.0 + bob, py - 3.0, 5.0, 4.0, Color.rgb(242, 200, 168)))
             $d = List.append($d, Canvas.rect(19.0 + bob, py - 4.0, 5.0, 2.0, away_sp.primary))
             $bi = $bi + 1
+        }
+        # Open-gate glowing marker when Home skaters are queued to swap at the bench!
+        if !is_replay and any_sub_pending(m.skaters) {
+            gate_col = if (m.tick // 8) % 2 == 0 { Color.rgb(84, 234, 116) } else { Color.rgb(255, 224, 68) }
+            $d = List.append($d, Canvas.rect(rink_left - 2.0, hb_y + 12.0, 4.0, 52.0, gate_col))
+            $d = List.append($d, Canvas.text("SUB", rink_left + 12.0, hb_y + 34.0, Color.rgb(18, 118, 68), Center, 1))
         }
     }
     # Right side Penalty Boxes & Official Scorekeeper Box
@@ -3763,6 +3843,9 @@ render_arena_world = |m, is_replay| {
                 skater_pose(sk)
             }
             $d = draw_skater_with_stick($d, tid, sk.team == 1, sk.x + sh_x, sk.y - cam_y, sk.dir_x, sk.dir_y, pose_to_code(pose), is_goalie(sk.role), sk.flash_t > 0.0, sk.windup_t, sk.poke_t)
+            if sk.sub_pending and sk.team == 0 and m.screen == Playing {
+                $d = List.append($d, Canvas.text("SUB", sk.x + sh_x, sk.y - cam_y - 16.0, Color.rgb(18, 118, 68), Center, 1))
+            }
         }
 
         # Live Shot (A) or Pass (B) Charge-Up Meter floating cleanly above puck carrier!
@@ -3806,14 +3889,18 @@ render_arena_world = |m, is_replay| {
         } else {
             m.puck.y
         }
+    puck_z = if is_replay { 0.0 } else { m.puck.z }
     psy = puck_y - cam_y
-    if psy >= -8.0 and psy <= screen_h + 8.0 {
-        # Crisp dark shadow + pitch-black puck for razor-sharp readability!
-        $d = List.append($d, Canvas.alpha(0.35))
-        $d = List.append($d, Canvas.circle(puck_x + 1.0 + sh_x, psy + 1.5, 2.8, Color.rgb(30, 50, 74), True))
+    if psy >= -14.0 and psy <= screen_h + 10.0 {
+        # Shadow stays flat on ice while airborne saucer pass arcs visibly above it!
+        shad_a = clamp_f32(0.18, 0.36, 0.35 - puck_z * 0.018)
+        $d = List.append($d, Canvas.alpha(shad_a))
+        $d = List.append($d, Canvas.circle(puck_x + 1.0 + sh_x, psy + 1.5 + puck_z * 0.15, 2.8, Color.rgb(30, 50, 74), True))
         $d = List.append($d, Canvas.alpha(1.0))
-        $d = List.append($d, Canvas.circle(puck_x + sh_x, psy, 2.6, Color.rgb(12, 14, 20), True))
-        $d = List.append($d, Canvas.rect(puck_x - 1.0 + sh_x, psy - 1.5, 1.5, 1.0, Color.rgb(92, 102, 122)))
+        p_rad = 2.6 + min_f32(1.0, puck_z * 0.10)
+        p_draw_y = psy - puck_z
+        $d = List.append($d, Canvas.circle(puck_x + sh_x, p_draw_y, p_rad, Color.rgb(12, 14, 20), True))
+        $d = List.append($d, Canvas.rect(puck_x - 1.0 + sh_x, p_draw_y - 1.5, 1.5, 1.0, if puck_z > 1.2 { Color.btn_b } else { Color.rgb(92, 102, 122) }))
     }
 
     # ------------------------------------------------------------------
@@ -3895,14 +3982,16 @@ render_hud = |acc, m| {
         lw = 168.0
         lh = 56.0
         $d = draw_bevel_box($d, lx, ly, lw, lh, Color.rgb(14, 18, 30), Color.rgb(72, 224, 255))
-        $d = List.append($d, Canvas.text("LINE CHANGE  [L/R]", rink_cx, ly + 5.0, Color.rgb(186, 212, 240), Center, 1))
+        hdr = if m.pending_line != m.active_line { "BENCH CHANGE -> L${U32.to_str(m.pending_line + 1)}" } else { "LINE CHANGE  [L/R]" }
+        $d = List.append($d, Canvas.text(hdr, rink_cx, ly + 5.0, Color.rgb(186, 212, 240), Center, 1))
         var $li = 0.U32
         while $li < 3 {
             ry = ly + 17.0 + $li.to_f32() * 12.0
             stam = line_stamina(m, $li)
             is_act = m.active_line == $li
-            lbl_col = if is_act { Color.rgb(255, 224, 72) } else { Color.rgb(182, 194, 214) }
-            prefix = if is_act { ">" } else { " " }
+            is_pend = m.pending_line == $li and m.pending_line != m.active_line
+            lbl_col = if is_pend { Color.rgb(84, 234, 116) } else if is_act { Color.rgb(255, 224, 72) } else { Color.rgb(182, 194, 214) }
+            prefix = if is_pend { "*" } else if is_act { ">" } else { " " }
             $d = List.append($d, Canvas.text("${prefix}L${U32.to_str($li + 1)}", lx + 8.0, ry, lbl_col, Left, 1))
             # Stamina bar background
             bx = lx + 34.0

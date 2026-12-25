@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -77,32 +76,8 @@ func init() {
 	runtime.LockOSThread()
 }
 
-var errOSUpdateRestart = errors.New("restarting into updated GAYMBOIII OS")
-
-const osUpdateRestartExitCode = 42
-
-func resolveAppDir(explicit string) string {
-	if explicit != "" {
-		return explicit
-	}
-	if wd, err := os.Getwd(); err == nil {
-		if _, err := os.Stat(filepath.Join(wd, "rg-runtime")); err == nil {
-			return wd
-		}
-	}
-	const defaultDeviceAppDir = "/mnt/mmc/MUOS/application/Mount Diablo"
-	if info, err := os.Stat(defaultDeviceAppDir); err == nil && info.IsDir() {
-		return defaultDeviceAppDir
-	}
-	return ""
-}
-
 func main() {
 	if err := run(); err != nil {
-		if errors.Is(err, errOSUpdateRestart) {
-			fmt.Fprintln(os.Stderr, "rg-runtime: OS update installed; exiting for clean restart")
-			os.Exit(osUpdateRestartExitCode)
-		}
 		fmt.Fprintf(os.Stderr, "rg-runtime error: %v\n", err)
 		os.Exit(1)
 	}
@@ -110,7 +85,6 @@ func main() {
 
 func run() error {
 	mode := flag.String("mode", "elm", "runtime mode: launcher | elm | smoke | audio-ab")
-	appDir := flag.String("app-dir", "", "GAYMBOIII OS application directory containing rg-runtime and mux_launch.sh (used for offline OTA OS updates)")
 	dataDir := flag.String("data-dir", "", "GAYMBOIII data directory containing cartridges/, saves/, config/ (default: /mnt/mmc/MUOS/gaymboiii on device or .build/gaymboiii locally)")
 	gamesDir := flag.String("games-dir", ".build/games", "legacy fallback directory containing unpacked game subfolders (for --mode=launcher)")
 	gamePath := flag.String("game", ".build/games/mount-diablo/game.wasm", "path to compiled wasm-canvas-v1 cartridge (.wasm)")
@@ -141,7 +115,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		return runLauncher(resolveAppDir(*appDir), *dataDir, *gamesDir, *gamePath, elmhost.Config{
+		return runLauncher(*dataDir, *gamesDir, *gamePath, elmhost.Config{
 			Debug:      *debugMode,
 			TitleBoss:  *titleBoss,
 			Seed:       *seed,
@@ -163,7 +137,7 @@ func run() error {
 	}
 }
 
-func runLauncher(appDir, dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames int, windowed, mute, kiosk bool, simAddr string) error {
+func runLauncher(dataDir, gamesDir, fallbackGame string, elmCfg elmhost.Config, maxFrames int, windowed, mute, kiosk bool, simAddr string) error {
 	rend := renderer.New()
 	host, isSim, err := openHost(simAddr, sdl.Config{
 		Title:         "GAYMBOIII — Game Library",
@@ -204,12 +178,8 @@ func runLauncher(appDir, dataDir, gamesDir, fallbackGame string, elmCfg elmhost.
 	menu.refreshHardwareStatus()
 
 	var libraryDirty atomic.Bool
-	var osRestartRequested atomic.Bool
 	menu.SetCartridgeStore(cartStore, func() {
 		libraryDirty.Store(true)
-	})
-	menu.SetOSUpdateHooks(appDir, func() {
-		osRestartRequested.Store(true)
 	})
 
 	reloadEntries := func() []libraryEntry {
@@ -236,13 +206,6 @@ func runLauncher(appDir, dataDir, gamesDir, fallbackGame string, elmCfg elmhost.
 
 	for {
 		frameStart := time.Now()
-		if osRestartRequested.Load() {
-			drawThemedLoadingSplash(rend.Canvas, "GAYMBOIII OS", "RESTARTING...", nil, themes.Palette())
-			_ = host.Present(rend.Canvas.Pix)
-			themes.flushPending()
-			time.Sleep(300 * time.Millisecond)
-			return errOSUpdateRestart
-		}
 		if libraryDirty.Swap(false) {
 			lib.SetEntries(reloadEntries())
 		}

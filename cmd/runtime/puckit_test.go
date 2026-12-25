@@ -211,14 +211,14 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 	// Toggle back to skater control
 	_ = stepTap(elmhost.PadState{X: true})
 
-	// 5. Line Change / Fatigue Overlay (R to open, R again to switch to Line 2)
+	// 5. Line Change / Fatigue Overlay (R to open, R again to queue bench swap to Line 2!)
 	fLine1 := stepTap(elmhost.PadState{R: true})
 	if !hasText(fLine1, "LINE CHANGE") || !hasText(fLine1, ">L1") {
 		t.Fatalf("expected LINE CHANGE overlay with >L1 active")
 	}
 	fLine2 := stepTap(elmhost.PadState{R: true})
-	if !hasText(fLine2, ">L2") {
-		t.Fatalf("expected LINE CHANGE to switch active line to >L2")
+	if !hasText(fLine2, "BENCH CHANGE -> L2") || !hasText(fLine2, "*L2") {
+		t.Fatalf("expected LINE CHANGE to queue bench swap (*L2 / BENCH CHANGE -> L2) instead of instant rename")
 	}
 	saveFrame("05_line_change.png", fLine2)
 
