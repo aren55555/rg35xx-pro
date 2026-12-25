@@ -3419,16 +3419,27 @@ function sh(e) {
 	let t = 0;
 	return e.left && (t |= 1), e.right && (t |= 2), e.up && (t |= 4), e.down && (t |= 8), e.start && (t |= 16), e.a && (t |= 32), e.b && (t |= 64), e.x && (t |= 128), e.y && (t |= 256), e.l && (t |= 512), e.r && (t |= 1024), e.select && (t |= 2048), t;
 }
-var ch = class e {
+var ch = 65536, lh = 1e3, uh = class e {
 	constructor() {
-		j(this, "memory", null), j(this, "fnStep", null), j(this, "stepArity", 4), j(this, "draws", []), j(this, "sfx", []), j(this, "disposed", !1);
+		j(this, "memory", null), j(this, "fnStep", null), j(this, "stepArity", 4), j(this, "draws", []), j(this, "sfx", []), j(this, "disposed", !1), j(this, "saveStorageKey", null), j(this, "savedBytes", /* @__PURE__ */ new Uint8Array()), j(this, "savedStr", ""), j(this, "saveDirty", !1), j(this, "lastFlushMs", 0);
 	}
 	static async create(t, n) {
-		let r = new e(), i = new TextDecoder("utf-8"), a = (e, t) => {
+		let r = new e(), i = new TextDecoder("utf-8"), a = new TextEncoder();
+		if (n.cartridgeId) {
+			r.saveStorageKey = `gaymboiii:save:${n.cartridgeId}`;
+			try {
+				let e = globalThis.localStorage?.getItem(r.saveStorageKey);
+				if (e) {
+					let t = a.encode(e);
+					t.byteLength > ch && (t = t.slice(0, ch)), r.savedBytes = t, r.savedStr = i.decode(t);
+				}
+			} catch {}
+		}
+		let o = (e, t) => {
 			if (!r.memory || t <= 0) return "";
 			let n = new Uint8Array(r.memory.buffer, e >>> 0, t >>> 0);
 			return i.decode(n);
-		}, o = { gb: {
+		}, s = { gb: {
 			draw_rect(e, t, n, i, a) {
 				r.draws.push([
 					"r",
@@ -3460,24 +3471,24 @@ var ch = class e {
 					oh(o)
 				]);
 			},
-			draw_text(e, t, n, i, o, s, c) {
+			draw_text(e, t, n, i, a, s, c) {
 				r.draws.push([
 					"t",
-					a(e, t),
+					o(e, t),
 					n,
 					i,
-					oh(o),
+					oh(a),
 					s,
 					c
 				]);
 			},
-			draw_sprite(e, t, n, i, o, s, c, l) {
+			draw_sprite(e, t, n, i, a, s, c, l) {
 				r.draws.push([
 					"s",
-					a(e, t),
+					o(e, t),
 					n,
 					i,
-					o,
+					a,
 					s !== 0,
 					c !== 0,
 					l
@@ -3487,20 +3498,20 @@ var ch = class e {
 				r.draws.push(["a", e]);
 			},
 			play_sfx(e, t) {
-				r.sfx.push(a(e, t));
+				r.sfx.push(o(e, t));
 			},
 			set_music(e, t) {
-				let r = a(e, t);
+				let r = o(e, t);
 				r && n.callbacks?.onMusic?.(r);
 			},
 			register_sprites_json(e, t) {
-				let r = a(e, t);
+				let r = o(e, t);
 				if (!r) return;
 				let i = JSON.parse(r);
 				n.callbacks?.onSprites?.(i);
 			},
 			register_audio_json(e, t) {
-				let r = a(e, t);
+				let r = o(e, t);
 				if (!r) return;
 				let i = JSON.parse(r);
 				n.callbacks?.onAudioBank?.(i);
@@ -3508,19 +3519,36 @@ var ch = class e {
 			epoch_ms() {
 				return BigInt(Math.trunc(n.epochMs ?? Date.now()));
 			},
+			load_state(e, t) {
+				let n = r.savedBytes.byteLength;
+				if (n === 0) return 0;
+				if (e === 0 && t === 0) return n;
+				if (!r.memory || t <= 0) return 0;
+				let i = Math.min(n, t >>> 0);
+				return new Uint8Array(r.memory.buffer, e >>> 0, i).set(r.savedBytes.subarray(0, i)), i;
+			},
+			save_state(e, t) {
+				let n = t >>> 0;
+				if (n === 0 || n > ch) return;
+				let i = o(e, n);
+				if (!i || i === r.savedStr) return;
+				r.savedStr = i, r.savedBytes = a.encode(i), r.saveDirty = !0;
+				let s = Date.now();
+				(r.lastFlushMs === 0 || s - r.lastFlushMs >= lh) && r.flushSave();
+			},
 			panic(e, t) {
-				throw Error(`WASM cartridge panic: ${a(e, t)}`);
+				throw Error(`WASM cartridge panic: ${o(e, t)}`);
 			},
 			dbg(e, t) {}
-		} }, s = new Uint8Array(t.byteLength);
-		s.set(t);
-		let { instance: c } = await WebAssembly.instantiate(s, o), l = c.exports;
-		if (!(l.memory instanceof WebAssembly.Memory)) throw Error("WASM cartridge does not export linear memory.");
-		let u = l.gb_init, d = l.gb_step;
-		if (typeof u != "function" || typeof d != "function") throw Error("WASM cartridge is missing required gb_init / gb_step exports.");
-		r.memory = l.memory, r.fnStep = d, r.stepArity = d.length;
-		let f = (n.seed ?? 1 + Math.floor(Math.random() * 0x7ffffffd)) >>> 0, p = ah(n.theme);
-		return u.length >= 2 ? u(f, p) : u(f), r;
+		} }, c = new Uint8Array(t.byteLength);
+		c.set(t);
+		let { instance: l } = await WebAssembly.instantiate(c, s), u = l.exports;
+		if (!(u.memory instanceof WebAssembly.Memory)) throw Error("WASM cartridge does not export linear memory.");
+		let d = u.gb_init, f = u.gb_step;
+		if (typeof d != "function" || typeof f != "function") throw Error("WASM cartridge is missing required gb_init / gb_step exports.");
+		r.memory = u.memory, r.fnStep = f, r.stepArity = f.length;
+		let p = (n.seed ?? 1 + Math.floor(Math.random() * 0x7ffffffd)) >>> 0, m = ah(n.theme);
+		return d.length >= 2 ? d(p, m) : d(p), r;
 	}
 	step(e, t) {
 		if (this.disposed || !this.fnStep) return {
@@ -3536,10 +3564,15 @@ var ch = class e {
 			muted: !1
 		};
 	}
-	dispose() {
-		this.disposed = !0, this.fnStep = null, this.memory = null;
+	flushSave() {
+		if (this.saveDirty && this.saveStorageKey) try {
+			globalThis.localStorage?.setItem(this.saveStorageKey, this.savedStr), this.saveDirty = !1, this.lastFlushMs = Date.now();
+		} catch {}
 	}
-}, lh = {
+	dispose() {
+		this.flushSave(), this.disposed = !0, this.fnStep = null, this.memory = null;
+	}
+}, dh = {
 	" ": [
 		0,
 		0,
@@ -4439,7 +4472,7 @@ function $(e, t) {
 	});
 	return t.set(e, i), i;
 }
-var uh = class {
+var fh = class {
 	constructor(e) {
 		j(this, "ctx", void 0), j(this, "width", 384), j(this, "height", 240), j(this, "imageData", void 0), j(this, "pix", void 0), j(this, "alpha", 255), j(this, "sprites", /* @__PURE__ */ new Map()), j(this, "colorCache", /* @__PURE__ */ new Map()), this.ctx = e, this.imageData = e.createImageData(384, 240), this.pix = this.imageData.data;
 	}
@@ -4588,7 +4621,7 @@ var uh = class {
 	drawText(e, t, n, r, i) {
 		let a = e;
 		for (let e = 0; e < n.length; e++) {
-			let o = lh[n[e]] ?? lh["?"];
+			let o = dh[n[e]] ?? dh["?"];
 			if (o) for (let e = 0; e < 7; e++) {
 				let n = o[e];
 				if (n !== 0) for (let o = 0; o < 5; o++) n & 1 << 4 - o && (i === 1 ? this.setPixel(a + o, t + e, r) : this.fillRect(a + o * i, t + e * i, i, i, r));
@@ -4657,7 +4690,7 @@ var uh = class {
 			i === 1 ? this.setPixel(u, d, a) : this.fillRect(u - s, d - s, i, i, a);
 		}
 	}
-}, dh = /* @__PURE__ */ nd("<div class=gb-sim-stage><div class=gb-sim-device role=application><div class=gb-sim-topbar><div class=\"gb-sim-led-group gb-pixel\"><span></span><span></span></div><div class=\"gb-sim-model gb-pixel\">RG35XX PRO</div><div class=gb-sim-hw-actions><button type=button></button><button type=button class=\"gb-sim-mini-btn gb-pixel\"title=\"Restart Cartridge (R)\"aria-label=\"Restart Cartridge\"></button></div></div><div class=gb-sim-bezel><div class=gb-sim-viewport><canvas class=gb-sim-canvas></canvas><div class=gb-sim-sheen></div><!><!></div><div class=\"gb-sim-bezel-foot gb-pixel\"><span>GAYMBOIII · 384×240</span><span></span></div></div><div class=gb-sim-shoulders><button>L1</button><button>R1</button></div><div class=gb-sim-deck><div class=gb-sim-dpad aria-label=D-Pad><button>▲</button><button>▼</button><button>◀</button><button>▶</button><div class=gb-sim-dpad-center aria-hidden=true></div></div><div class=gb-sim-center-col><button type=button class=\"gb-sim-menu-btn gb-pixel\">M</button><span class=\"gb-sim-caption gb-pixel\"></span></div><div class=gb-sim-abxy aria-label=\"Face Buttons\"><button>X</button><button>Y</button><button>A</button><button>B</button></div></div><div class=gb-sim-bottom-row><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">SELECT</span></div><div class=gb-sim-speaker aria-hidden=true><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">START</span></div></div></div><div class=gb-sim-legend><span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span><span><kbd>Z</kbd>/<kbd>Space</kbd> A</span><span><kbd>X</kbd> B</span><span><kbd>C</kbd>/<kbd>V</kbd> X/Y</span><span><kbd>Q</kbd>/<kbd>E</kbd> L1/R1</span><span><kbd>Enter</kbd> Start</span><span><kbd>R</kbd> Restart"), fh = /* @__PURE__ */ nd("<button type=button class=gb-sim-audio-pill><span>Tap or press any key for sound"), ph = /* @__PURE__ */ nd("<div class=gb-sim-overlay><div class=gb-pixel style=color:#ffb8c6;font-size:0.84rem>COULD NOT BOOT CARTRIDGE</div><div style=font-size:0.76rem;color:var(--text-sec)></div><button type=button class=\"gb-btn primary sm\">Try Again"), mh = /* @__PURE__ */ nd("<span class=\"gb-sim-gp-badge gb-pixel connected\">GAMEPAD OK"), hh = {
+}, ph = /* @__PURE__ */ nd("<div class=gb-sim-stage><div class=gb-sim-device role=application><div class=gb-sim-topbar><div class=\"gb-sim-led-group gb-pixel\"><span></span><span></span></div><div class=\"gb-sim-model gb-pixel\">RG35XX PRO</div><div class=gb-sim-hw-actions><button type=button></button><button type=button class=\"gb-sim-mini-btn gb-pixel\"title=\"Restart Cartridge (R)\"aria-label=\"Restart Cartridge\"></button></div></div><div class=gb-sim-bezel><div class=gb-sim-viewport><canvas class=gb-sim-canvas></canvas><div class=gb-sim-sheen></div><!><!></div><div class=\"gb-sim-bezel-foot gb-pixel\"><span>GAYMBOIII · 384×240</span><span></span></div></div><div class=gb-sim-shoulders><button>L1</button><button>R1</button></div><div class=gb-sim-deck><div class=gb-sim-dpad aria-label=D-Pad><button>▲</button><button>▼</button><button>◀</button><button>▶</button><div class=gb-sim-dpad-center aria-hidden=true></div></div><div class=gb-sim-center-col><button type=button class=\"gb-sim-menu-btn gb-pixel\">M</button><span class=\"gb-sim-caption gb-pixel\"></span></div><div class=gb-sim-abxy aria-label=\"Face Buttons\"><button>X</button><button>Y</button><button>A</button><button>B</button></div></div><div class=gb-sim-bottom-row><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">SELECT</span></div><div class=gb-sim-speaker aria-hidden=true><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">START</span></div></div></div><div class=gb-sim-legend><span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span><span><kbd>Z</kbd>/<kbd>Space</kbd> A</span><span><kbd>X</kbd> B</span><span><kbd>C</kbd>/<kbd>V</kbd> X/Y</span><span><kbd>Q</kbd>/<kbd>E</kbd> L1/R1</span><span><kbd>Enter</kbd> Start</span><span><kbd>R</kbd> Restart"), mh = /* @__PURE__ */ nd("<button type=button class=gb-sim-audio-pill><span>Tap or press any key for sound"), hh = /* @__PURE__ */ nd("<div class=gb-sim-overlay><div class=gb-pixel style=color:#ffb8c6;font-size:0.84rem>COULD NOT BOOT CARTRIDGE</div><div style=font-size:0.76rem;color:var(--text-sec)></div><button type=button class=\"gb-btn primary sm\">Try Again"), gh = /* @__PURE__ */ nd("<span class=\"gb-sim-gp-badge gb-pixel connected\">GAMEPAD OK"), _h = {
 	ArrowLeft: "left",
 	KeyA: "left",
 	ArrowRight: "right",
@@ -4680,8 +4713,8 @@ var uh = class {
 	Enter: "start",
 	Tab: "select",
 	ShiftRight: "select"
-}, gh = new Set(Object.keys(hh));
-function _h(e) {
+}, eg = new Set(Object.keys(_h));
+function tg(e) {
 	let t, n = null, r = null, i = null, a = 0, o = null, s, c = 0, l = /* @__PURE__ */ new Set(), u = /* @__PURE__ */ new Map(), [d, f] = fl("loading"), [p, m] = fl(""), [h, g] = fl(!1), [_, v] = fl(!0), [y, b] = fl(""), [ee, x] = fl({}), [S, te] = fl(60);
 	function ne() {
 		let e = rh();
@@ -4722,15 +4755,16 @@ function _h(e) {
 			onMusic: (e) => i?.setTrack(e)
 		};
 		if (t.kind === "wasm" && t.wasmBytes) {
-			let e = await ch.create(t.wasmBytes, {
+			let n = await uh.create(t.wasmBytes, {
+				cartridgeId: e.cartridgeId,
 				theme: s.id,
 				callbacks: l
 			});
 			if (o !== void 0 && o !== c) {
-				e.dispose();
+				n.dispose();
 				return;
 			}
-			r = e;
+			r = n;
 		} else if (t.elmCode) r = new ih(t.elmCode, {
 			cartridgeId: e.cartridgeId,
 			title: e.title,
@@ -4799,7 +4833,7 @@ function _h(e) {
 	hl(() => void 0, () => {
 		if (t) {
 			let e = t.getContext("2d", { alpha: !1 });
-			e && (e.imageSmoothingEnabled = !1, n = new uh(e));
+			e && (e.imageSmoothingEnabled = !1, n = new fh(e));
 		}
 		i = new hm(), v(!i.isUnlocked());
 		let r = (t) => {
@@ -4814,10 +4848,10 @@ function _h(e) {
 				t.preventDefault(), D();
 				return;
 			}
-			let r = hh[t.code];
-			r && (gh.has(t.code) && t.preventDefault(), w(), l.add(r), C());
+			let r = _h[t.code];
+			r && (eg.has(t.code) && t.preventDefault(), w(), l.add(r), C());
 		}, a = (e) => {
-			let t = hh[e.code];
+			let t = _h[e.code];
 			t && (l.delete(t), C());
 		}, o = () => {
 			l.clear(), u.clear(), C();
@@ -4829,7 +4863,7 @@ function _h(e) {
 		n && e.urls.length > 0 && E();
 	});
 	let k = (e) => !!ee()[e];
-	var ie = dh(), A = ie.firstChild, ae = A.firstChild, j = ae.firstChild, oe = j.firstChild, se = oe.nextSibling, ce = j.nextSibling.nextSibling.firstChild, le = ce.nextSibling, ue = ae.nextSibling, de = ue.firstChild, fe = de.firstChild, pe = fe.nextSibling.nextSibling, me = pe.nextSibling, he = de.nextSibling.firstChild.nextSibling, ge = ue.nextSibling, _e = ge.firstChild, et = _e.nextSibling, tt = ge.nextSibling, nt = tt.firstChild, rt = nt.firstChild, it = rt.nextSibling, at = it.nextSibling, ot = at.nextSibling, st = nt.nextSibling, ct = st.firstChild, M = ct.nextSibling, lt = st.nextSibling.firstChild, N = lt.nextSibling, P = N.nextSibling, F = P.nextSibling, ut = tt.nextSibling.firstChild, I = ut.firstChild, dt = ut.nextSibling.nextSibling.firstChild, L = A.nextSibling;
+	var ie = ph(), A = ie.firstChild, ae = A.firstChild, j = ae.firstChild, oe = j.firstChild, se = oe.nextSibling, ce = j.nextSibling.nextSibling.firstChild, le = ce.nextSibling, ue = ae.nextSibling, de = ue.firstChild, fe = de.firstChild, pe = fe.nextSibling.nextSibling, me = pe.nextSibling, he = de.nextSibling.firstChild.nextSibling, ge = ue.nextSibling, _e = ge.firstChild, et = _e.nextSibling, tt = ge.nextSibling, nt = tt.firstChild, rt = nt.firstChild, it = rt.nextSibling, at = it.nextSibling, ot = at.nextSibling, st = nt.nextSibling, ct = st.firstChild, M = ct.nextSibling, lt = st.nextSibling.firstChild, N = lt.nextSibling, P = N.nextSibling, F = P.nextSibling, ut = tt.nextSibling.firstChild, I = ut.firstChild, dt = ut.nextSibling.nextSibling.firstChild, L = A.nextSibling;
 	Q(se, (() => {
 		var e = lu(() => d() === "running");
 		return () => e() ? "LIVE" : d() === "loading" ? "BOOT" : "ERR";
@@ -4846,7 +4880,7 @@ function _h(e) {
 	return typeof R == "function" || Array.isArray(R) ? ff(() => R, fe) : t = fe, Q(de, (() => {
 		var e = lu(() => !(d() !== "running" || !_() || h()));
 		return () => e() ? (() => {
-			var e = fh(), t = e.firstChild;
+			var e = mh(), t = e.firstChild;
 			return e._$$click = (e) => {
 				e.stopPropagation(), w();
 			}, Q(e, gl(cm, { size: 14 }), t), e;
@@ -4854,7 +4888,7 @@ function _h(e) {
 	})(), pe), Q(de, (() => {
 		var e = lu(() => d() === "error");
 		return () => e() ? (() => {
-			var e = ph(), t = e.firstChild.nextSibling, n = t.nextSibling;
+			var e = hh(), t = e.firstChild.nextSibling, n = t.nextSibling;
 			return Q(t, p), n._$$click = () => void E(), e;
 		})() : void 0;
 	})(), me), Q(he, (() => {
@@ -4928,7 +4962,7 @@ function _h(e) {
 		"aria-label": "Start"
 	}, () => O("start")], !1), Q(L, (() => {
 		var e = lu(() => !!y());
-		return () => e() ? mh() : void 0;
+		return () => e() ? gh() : void 0;
 	})(), null), cu(() => ({
 		e: `RG35XX Pro Simulator — ${e.title}`,
 		t: `gb-sim-led ${d()}`,
@@ -4942,18 +4976,18 @@ function _h(e) {
 }
 rd(["click"]);
 // src/sim/standalone.tsx
-var eg = !1;
-function tg() {
-	if (eg || typeof document > "u") return;
-	eg = !0;
+var ng = !1;
+function rg() {
+	if (ng || typeof document > "u") return;
+	ng = !0;
 	let e = document.createElement("style");
 	e.setAttribute("data-rg35xx-pro-sim", "1"), e.textContent = `${hp}
 ${gp}`, document.head.appendChild(e);
 }
-function ng(e, t) {
-	return tg(), t.theme && nm(t.theme), ed(() => gl(_h, t), e);
+function ig(e, t) {
+	return rg(), t.theme && nm(t.theme), ed(() => gl(tg, t), e);
 }
-var rg = class extends HTMLElement {
+var ag = class extends HTMLElement {
 	constructor(...e) {
 		super(...e), j(this, "dispose", null);
 	}
@@ -4980,7 +5014,7 @@ var rg = class extends HTMLElement {
 		let e = (this.getAttribute("src") || "").trim();
 		if (!e) return;
 		let t = e.split(",").map((e) => e.trim()).filter(Boolean);
-		this.dispose = ng(this, {
+		this.dispose = ig(this, {
 			cartridgeId: this.getAttribute("cartridge-id") || void 0,
 			title: this.getAttribute("title") || "GAYMBOIII Cartridge",
 			coverUrl: this.getAttribute("cover") || void 0,
@@ -4989,5 +5023,5 @@ var rg = class extends HTMLElement {
 		});
 	}
 };
-typeof customElements < "u" && !customElements.get("rg35xx-pro-sim") && customElements.define("rg35xx-pro-sim", rg);
-export { ih as BrowserElmHost, uh as PixelRenderer, _h as RG35XXProSim, hm as WebChiptuneSynth, nh as loadCartridgeFromUrls, ng as mountRG35XXProSim, th as unpackCartridgeArchive };
+typeof customElements < "u" && !customElements.get("rg35xx-pro-sim") && customElements.define("rg35xx-pro-sim", ag);
+export { ih as BrowserElmHost, fh as PixelRenderer, tg as RG35XXProSim, hm as WebChiptuneSynth, nh as loadCartridgeFromUrls, ig as mountRG35XXProSim, th as unpackCartridgeArchive };

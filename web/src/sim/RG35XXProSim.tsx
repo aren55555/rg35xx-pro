@@ -163,6 +163,7 @@ export function RG35XXProSim(props: RG35XXProSimProps) {
 
     if (cart.kind === "wasm" && cart.wasmBytes) {
       const wasmHost = await BrowserWasmHost.create(cart.wasmBytes, {
+        cartridgeId: props.cartridgeId,
         theme: themeTok.id,
         callbacks,
       });

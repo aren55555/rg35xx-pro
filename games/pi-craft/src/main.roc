@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # GAYMBOIII PI-CRAFT (Roc wasm-canvas-v1)
@@ -458,6 +459,17 @@ game = {
     update: update,
     render: render,
     live_audio: |_| Audio.none,
+    save: |m|
+        if m.progress.ch1_done or m.progress.ch2_done or m.progress.ch3_done or m.progress.badge_earned {
+            Save.encode([
+                Save.bool("ch1", m.progress.ch1_done),
+                Save.bool("ch2", m.progress.ch2_done),
+                Save.bool("ch3", m.progress.ch3_done),
+                Save.bool("badge", m.progress.badge_earned),
+            ])
+        } else {
+            Save.none
+        },
 }
 
 # Numeric & Formatting Helpers
@@ -1651,14 +1663,20 @@ step_confetti = |items, idx, acc|
         }
     }
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     s = if flags.seed == 0 { 314159.U64 } else { flags.seed.to_u64() }
+    sd = Save.parse(flags.saved)
     {
         mode: ModeTitle,
         tick: 0,
         music_track: "workshop",
-        progress: { ch1_done: False, ch2_done: False, ch3_done: False, badge_earned: False },
+        progress: {
+            ch1_done: Save.get_bool(sd, "ch1", False),
+            ch2_done: Save.get_bool(sd, "ch2", False),
+            ch3_done: Save.get_bool(sd, "ch3", False),
+            badge_earned: Save.get_bool(sd, "badge", False),
+        },
         hub_cursor: 0,
         hub_lock_wiggle: 0,
         roll: init_roll,

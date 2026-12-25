@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # STAR CATCHER — Flagship Roc -> wasm-canvas-v1 arcade showcase!
@@ -57,6 +58,7 @@ game = {
     update,
     render,
     live_audio: |_| Audio.none,
+    save: |m| if m.best > 0 { Save.encode([Save.u32("best", m.best)]) } else { Save.none },
 }
 
 star_sprites : Sprite.Sheet
@@ -202,11 +204,13 @@ make_rocks = |rem, seed, acc|
         make_rocks(rem - 1, r4, List.append(acc, rock))
     }
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     s0 = if flags.seed == 0 { 314159 } else { flags.seed }
     r1 = next_rng(s0)
     r2 = next_rng(r1)
+    saved_data = Save.parse(flags.saved)
+    saved_best = Save.get_u32(saved_data, "best", 0)
     {
         theme: flags.theme,
         px: 192.0,
@@ -229,7 +233,7 @@ init = |flags| {
         sparks: [],
         bg_stars: make_bg_stars(26, r2, []),
         score: 0,
-        best: 0,
+        best: saved_best,
         combo: 1,
         combo_timer: 0,
         tick: 0,
@@ -328,7 +332,7 @@ update = |m, pad, dt_ms| {
     next_fps = m.fps_smooth * 0.9 + inst_fps * 0.1
 
     if b_pressed {
-        fresh = init({ seed: next_rng(m.rng), theme: m.theme, epoch_ms: 0 })
+        fresh = init({ seed: next_rng(m.rng), theme: m.theme, epoch_ms: 0, saved: "" })
         {
             model: { ..fresh, best: m.best, prev_a: pad.a, prev_b: pad.b, fps_smooth: next_fps },
             sfx: ["ui_back"],

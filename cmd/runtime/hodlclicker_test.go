@@ -255,6 +255,58 @@ func TestHodlClickerWasmGameBootsAndPlays(t *testing.T) {
 		t.Fatalf("HODL Clicker WASM memory grew unexpectedly: %d -> %d bytes", memBefore, memAfter)
 	}
 
+	// Verify full HODL Clicker save-state persistence across a fresh host reboot.
+	saveDir := t.TempDir()
+	hSave, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:    21000000,
+		Theme:   "purple",
+		SaveDir: saveDir,
+	})
+	if err != nil {
+		t.Fatalf("NewFromFile(hodl-clicker save): %v", err)
+	}
+	// Start game + mash A 20 times + buy first GPU miner with B.
+	for i := range 21 {
+		_ = hSave.SendGamepads([4]elmhost.PadState{{A: true}})
+		_, _ = hSave.Step(16.666)
+		_ = hSave.SendGamepads([4]elmhost.PadState{})
+		_, _ = hSave.Step(16.666)
+		_ = i
+	}
+	_ = hSave.SendGamepads([4]elmhost.PadState{{B: true}})
+	_, _ = hSave.Step(16.666)
+	_ = hSave.SendGamepads([4]elmhost.PadState{})
+	_, _ = hSave.Step(16.666)
+	savedPayload := hSave.SavedState()
+	if !strings.Contains(savedPayload, "owned=1,") || !strings.Contains(savedPayload, "total_clicks=20") {
+		t.Fatalf("expected HODL Clicker save state to contain owned=1 and total_clicks=20, got %q", savedPayload)
+	}
+	hSave.Close()
+
+	// Reboot fresh host from the same SaveDir -> owned=1 and total_clicks=20 persist!
+	hReload, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:    21000000,
+		Theme:   "purple",
+		SaveDir: saveDir,
+	})
+	if err != nil {
+		t.Fatalf("NewFromFile(hodl-clicker reload): %v", err)
+	}
+	defer hReload.Close()
+	_ = hReload.SendGamepads([4]elmhost.PadState{{A: true}})
+	_, _ = hReload.Step(16.666)
+	_ = hReload.SendGamepads([4]elmhost.PadState{})
+	reloadFrame, err := hReload.Step(16.666)
+	if err != nil {
+		t.Fatalf("reload step: %v", err)
+	}
+	if !strings.Contains(hReload.SavedState(), "owned=1,") {
+		t.Fatalf("expected reloaded HODL Clicker to retain owned=1, got %q", hReload.SavedState())
+	}
+	if !hasText(reloadFrame, "BTC/S") {
+		t.Fatalf("expected reloaded HODL Clicker to render live BTC/S from persisted miner")
+	}
+
 	if previewDir != "" {
 		gamesDir := filepath.Join("..", "..", ".build", "games")
 		entries := discoverLibraryEntries(gamesDir)

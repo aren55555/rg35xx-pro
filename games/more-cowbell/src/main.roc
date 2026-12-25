@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # GAYMBOIII More Cowbell (Roc wasm-canvas-v1)
@@ -169,6 +170,15 @@ game = {
     update: update,
     render: render,
     live_audio: |_| Audio.none,
+    save: |m|
+        if m.hits > 0 {
+            Save.encode([
+                Save.u32("hits", m.hits),
+                Save.u32("on_beat_hits", m.on_beat_hits),
+            ])
+        } else {
+            Save.none
+        },
 }
 
 # Utilities
@@ -254,17 +264,18 @@ take_sparks = |items, limit, idx, acc|
 
 # Init
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     s = if flags.seed == 0 { 1976.U64 } else { flags.seed.to_u64() }
+    sd = Save.parse(flags.saved)
     {
         theme: flags.theme,
         rng: s,
         time: 0.0,
         track_started: False,
         vinyl_angle: 0.0,
-        hits: 0,
-        on_beat_hits: 0,
+        hits: Save.get_u32(sd, "hits", 0),
+        on_beat_hits: Save.get_u32(sd, "on_beat_hits", 0),
         fever: 0.08,
         bell_tilt: 0.0,
         bell_flash: 0.0,

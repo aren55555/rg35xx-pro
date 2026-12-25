@@ -32,6 +32,7 @@ type canvasHost interface {
 	MusicTrack() string
 	SendGamepads([4]elmhost.PadState) error
 	Step(float64) (elmhost.Frame, error)
+	FlushSave() error
 	Close()
 }
 
@@ -439,9 +440,14 @@ func runElmSession(
 		if t, ok := elmCfg.ExtraFlags["theme"].(string); ok && t != "" {
 			themeStr = t
 		}
+		saveDir := ""
+		if d, ok := elmCfg.ExtraFlags["saveDir"].(string); ok && d != "" {
+			saveDir = d
+		}
 		gh, err := wasmhost.NewFromFile(gamePath, wasmhost.Config{
-			Seed:  uint32(max(elmCfg.Seed, 0)),
-			Theme: themeStr,
+			Seed:    uint32(max(elmCfg.Seed, 0)),
+			Theme:   themeStr,
+			SaveDir: saveDir,
 		})
 		if err != nil {
 			return nil, nil, err
@@ -537,10 +543,16 @@ func runElmSession(
 		case sysActionLibrary:
 			returnToLibrary = true
 		case sysActionSleep:
+			if elm != nil {
+				_ = elm.FlushSave()
+			}
 			menu.ExecuteSleep()
 			prevTick = time.Now()
 			continue
 		case sysActionPowerOff:
+			if elm != nil {
+				_ = elm.FlushSave()
+			}
 			menu.DrawPoweringOff(rend.Canvas)
 			_ = host.Present(rend.Canvas.Pix)
 			_ = host.PollInput()

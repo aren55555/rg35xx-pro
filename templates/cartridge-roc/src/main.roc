@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 Model : {
@@ -22,6 +23,7 @@ game = {
     update,
     render,
     live_audio: |_| Audio.none,
+    save: |m| if m.score > 0 { Save.encode([Save.u32("score", m.score)]) } else { Save.none },
 }
 
 my_sprites : Sprite.Sheet
@@ -49,14 +51,17 @@ my_sprites =
         ],
     )
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
-    theme: flags.theme,
-    x: 192.0,
-    y: 120.0,
-    score: 0,
-    prev_a: False,
-    prev_b: False,
+    sd = Save.parse(flags.saved)
+    {
+        theme: flags.theme,
+        x: 192.0,
+        y: 120.0,
+        score: Save.get_u32(sd, "score", 0),
+        prev_a: False,
+        prev_b: False,
+    }
 }
 
 update : Model, Input.Pad, F32 -> { model : Model, sfx : List(Str), music : Str }

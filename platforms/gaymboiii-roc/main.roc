@@ -3,13 +3,14 @@ platform ""
         [Model : model] for game : {
             sprites : Sprite.Sheet,
             audio : Audio.Bank,
-            init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> model,
+            init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> model,
             update : model, Input.Pad, F32 -> { model : model, sfx : List(Str), music : Str },
             render : model -> List(Canvas.Draw),
             live_audio : model -> Audio.Bank,
+            save : model -> Str,
         }
     }
-    exposes [Canvas, Input, Color, Sprite, Audio]
+    exposes [Canvas, Input, Color, Sprite, Audio, Save]
     packages {}
     provides {
         "roc_init": init_for_host!,
@@ -26,6 +27,7 @@ platform ""
         "roc_gb_set_music": Host.set_music!,
         "roc_gb_register_sprites": Host.register_sprites!,
         "roc_gb_register_audio": Host.register_audio!,
+        "roc_gb_save_state": Host.save_state!,
     }
     targets: {
         inputs_dir: "targets/",
@@ -40,6 +42,7 @@ import Canvas
 import Color
 import Host
 import Input
+import Save
 import Sprite
 
 align_code : Canvas.Align -> U32
@@ -83,14 +86,14 @@ emit_sfx! = |cues| {
     }
 }
 
-init_for_host! : U32, U32, I64 => Box(Model)
-init_for_host! = |seed, theme_id, epoch_ms| {
+init_for_host! : U32, U32, I64, Str => Box(Model)
+init_for_host! = |seed, theme_id, epoch_ms, saved| {
     Host.register_sprites!(Sprite.to_json(game.sprites))
     audio_json = Audio.to_json(game.audio)
     if !Str.is_empty(audio_json) {
         Host.register_audio!(audio_json)
     }
-    initial = (game.init)({ seed, theme: Color.theme_from_id(theme_id), epoch_ms })
+    initial = (game.init)({ seed, theme: Color.theme_from_id(theme_id), epoch_ms, saved })
     emit_draws!((game.render)(initial))
     Box.box(initial)
 }
@@ -103,6 +106,10 @@ step_for_host! = |boxed, dt_ms, pad_mask, lx, ly, rx, ry| {
     live_json = Audio.to_json((game.live_audio)(res.model))
     if !Str.is_empty(live_json) {
         Host.register_audio!(live_json)
+    }
+    saved = (game.save)(res.model)
+    if !Str.is_empty(saved) {
+        Host.save_state!(saved)
     }
     Host.set_music!(res.music)
     emit_sfx!(res.sfx)

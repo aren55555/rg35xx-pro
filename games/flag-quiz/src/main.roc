@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 import Outlines
 
@@ -627,10 +628,15 @@ init_title = |seed, theme, mode, music_on, prev_pad| {
     { ..started, phase: Title }
 }
 
-init_game : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init_game : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init_game = |flags| {
     s = if flags.seed == 0 { 2026.U64 } else { flags.seed.to_u64() }
-    init_title(s, flags.theme, FlagMode, False, empty_prev_pad)
+    sd = Save.parse(flags.saved)
+    saved_mode = if Save.get_str(sd, "mode", "flags") == "outline" { OutlineMode } else { FlagMode }
+    saved_music = Save.get_bool(sd, "music", False)
+    saved_best = Save.get_i32(sd, "best_streak", 0)
+    m = init_title(s, flags.theme, saved_mode, saved_music, empty_prev_pad)
+    { ..m, best_streak: saved_best }
 }
 
 music_track_for : Phase, Bool -> Str
@@ -1772,4 +1778,18 @@ game = {
     update: update_game,
     render: render_game,
     live_audio: |_| Audio.none,
+    save: |m|
+        if m.best_streak > 0 or m.music_on {
+            mode_s = match m.mode {
+                FlagMode => "flags"
+                OutlineMode => "outline"
+            }
+            Save.encode([
+                Save.i32("best_streak", m.best_streak),
+                Save.str("mode", mode_s),
+                Save.bool("music", m.music_on),
+            ])
+        } else {
+            Save.none
+        },
 }

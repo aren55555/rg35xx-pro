@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # GAYMBOIII HODL Clicker (Roc wasm-canvas-v1)
@@ -408,7 +409,28 @@ game = {
     update: update,
     render: render,
     live_audio: |_| Audio.none,
+    save: save_state,
 }
+
+save_state : Model -> Str
+save_state = |m|
+    if m.total_clicks == 0 and m.lifetime_btc <= 0.0 and m.fork_count == 0 {
+        Save.none
+    } else {
+        Save.encode([
+            Save.f64("btc", m.btc),
+            Save.f64("run_btc", m.run_btc),
+            Save.f64("lifetime_btc", m.lifetime_btc),
+            Save.i32("total_clicks", m.total_clicks),
+            Save.i32("memes_caught", m.memes_caught),
+            Save.i32_list("owned", m.owned),
+            Save.u32("bought_upgrades", m.bought_upgrades),
+            Save.u32("unlocked_trophies", m.unlocked_trophies),
+            Save.i32("fork_count", m.fork_count),
+            Save.i32("fork_chips", m.fork_chips),
+            Save.bool("music_on", m.music_on),
+        ])
+    }
 
 # Content Catalog (10 Generators, 18 Upgrades, 12 Trophies, News Headlines, Chains)
 
@@ -972,24 +994,25 @@ buy_quantity_for = |gen, m| {
 
 # Init
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     s = if flags.seed == 0 { 21000000.U64 } else { flags.seed.to_u64() }
+    sd = Save.parse(flags.saved)
     {
         phase: Title,
         theme: flags.theme,
         rng: warm_rng(s),
         time: 0.0,
-        btc: 0.0,
-        run_btc: 0.0,
-        lifetime_btc: 0.0,
-        total_clicks: 0,
-        memes_caught: 0,
-        owned: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        bought_upgrades: 0,
-        unlocked_trophies: 0,
-        fork_count: 0,
-        fork_chips: 0,
+        btc: Save.get_f64(sd, "btc", 0.0),
+        run_btc: Save.get_f64(sd, "run_btc", 0.0),
+        lifetime_btc: Save.get_f64(sd, "lifetime_btc", 0.0),
+        total_clicks: Save.get_i32(sd, "total_clicks", 0),
+        memes_caught: Save.get_i32(sd, "memes_caught", 0),
+        owned: Save.get_i32_list(sd, "owned", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        bought_upgrades: Save.get_u32(sd, "bought_upgrades", 0),
+        unlocked_trophies: Save.get_u32(sd, "unlocked_trophies", 0),
+        fork_count: Save.get_i32(sd, "fork_count", 0),
+        fork_chips: Save.get_i32(sd, "fork_chips", 0),
         fork_confirm_timer: 0.0,
         tab: TabMiners,
         miner_cursor: 0,
@@ -1010,7 +1033,7 @@ init = |flags| {
         ticker_scroll: 260.0,
         candles: [0.25, 0.32, 0.28, 0.4, 0.36, 0.48, 0.44, 0.55, 0.5, 0.62, 0.58, 0.72, 0.68, 0.78],
         candle_timer: 0.0,
-        music_on: True,
+        music_on: Save.get_bool(sd, "music_on", True),
         pad: empty_pad,
         prev_pad: empty_pad,
         repeat_dir: 0,

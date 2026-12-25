@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # GAYMBOIII Wave Lab (Roc wasm-canvas-v1)
@@ -134,6 +135,7 @@ game = {
     update: update,
     render: render,
     live_audio: live_audio,
+    save: |_| Save.none,
 }
 
 # Presets
@@ -375,7 +377,7 @@ palette_for = |theme|
 
 # Init & Live Audio
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     first = get_preset(0)
     {

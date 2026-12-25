@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # GAYMBOIII Times Table — 10x10 multiplication grid game ported to pure Roc (wasm-canvas-v1).
@@ -79,6 +80,15 @@ game = {
     update,
     render,
     live_audio: |_| Audio.none,
+    save: |m|
+        if m.best_streak > 0 or m.music_on {
+            Save.encode([
+                Save.u32("best_streak", m.best_streak),
+                Save.bool("music", m.music_on),
+            ])
+        } else {
+            Save.none
+        },
 }
 
 empty_pad : Input.Pad
@@ -197,10 +207,14 @@ start_new_table = |seed, theme, music_on| {
     }
 }
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     s = if flags.seed == 0 { 1337 } else { flags.seed.to_u64() }
-    start_new_table(s, flags.theme, False)
+    sd = Save.parse(flags.saved)
+    music_on = Save.get_bool(sd, "music", False)
+    best_streak = Save.get_u32(sd, "best_streak", 0)
+    m = start_new_table(s, flags.theme, music_on)
+    { ..m, best_streak }
 }
 
 # ---- UPDATE ----

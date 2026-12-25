@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # GAYMBOIII Solar System (Roc wasm-canvas-v1)
@@ -170,6 +171,7 @@ game = {
     update: update,
     render: render,
     live_audio: |_| Audio.none,
+    save: |_| Save.none,
 }
 
 # Numeric Helpers (F64 precision for epoch & Keplerian math)
@@ -653,7 +655,7 @@ gen_stars = |rem, s, acc|
 
 # Init
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     start_epoch_sec =
         if flags.epoch_ms > 100000000000 {

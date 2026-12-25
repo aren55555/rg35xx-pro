@@ -9,4 +9,5 @@ Host := [].{
     set_music! : Str => {}
     register_sprites! : Str => {}
     register_audio! : Str => {}
+    save_state! : Str => {}
 }

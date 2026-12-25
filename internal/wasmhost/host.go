@@ -3,12 +3,14 @@
 package wasmhost
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"math"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -23,6 +25,10 @@ const (
 	DefaultMaxMemoryPages uint32 = 512
 	// DefaultStepTimeout bounds any single frame step so an infinite loop cannot hang the console.
 	DefaultStepTimeout = 250 * time.Millisecond
+	// MaxSaveStateBytes caps per-cartridge persistent save payloads at 64 KiB.
+	MaxSaveStateBytes = 64 * 1024
+	// DefaultSaveFlushInterval throttles SD card writes during continuous gameplay.
+	DefaultSaveFlushInterval = 2 * time.Second
 )
 
 // Config controls wasm-canvas-v1 sandbox limits and initial flags.
@@ -30,6 +36,8 @@ type Config struct {
 	Seed           uint32
 	Theme          string // "purple" | "ruby" | "teal" | "stealth" | "forest"
 	EpochMs        int64  // Unix epoch milliseconds passed to gb.epoch_ms() (0 = time.Now())
+	SaveDir        string // Optional persistent save directory (<SaveDir>/state.txt)
+	InitialState   string // Optional initial save payload (overrides SaveDir load when non-empty)
 	MaxMemoryPages uint32
 	StepTimeout    time.Duration
 }
@@ -69,6 +77,11 @@ type Host struct {
 	frame      elmhost.Frame
 	lastPads   [4]elmhost.PadState
 	lastErr    error
+
+	savePath   string
+	savedState []byte
+	saveDirty  bool
+	lastFlush  time.Time
 }
 
 // NewFromFile loads and boots a compiled .wasm cartridge inside a strict wazero sandbox.
@@ -103,11 +116,33 @@ func New(wasmBytes []byte, cfg Config) (*Host, error) {
 		epochMs = time.Now().UnixMilli()
 	}
 
+	var savePath string
+	var initialSave []byte
+	if dir := strings.TrimSpace(cfg.SaveDir); dir != "" {
+		savePath = filepath.Join(dir, "state.txt")
+	}
+	if cfg.InitialState != "" {
+		raw := []byte(cfg.InitialState)
+		if len(raw) > MaxSaveStateBytes {
+			raw = raw[:MaxSaveStateBytes]
+		}
+		initialSave = append([]byte(nil), raw...)
+	} else if savePath != "" {
+		if raw, err := os.ReadFile(savePath); err == nil && len(raw) > 0 {
+			if len(raw) > MaxSaveStateBytes {
+				raw = raw[:MaxSaveStateBytes]
+			}
+			initialSave = raw
+		}
+	}
+
 	h := &Host{
 		rt:          rt,
 		stepTimeout: timeout,
 		epochMs:     epochMs,
 		music:       "none",
+		savePath:    savePath,
+		savedState:  initialSave,
 		frame: elmhost.Frame{
 			Draws: make([]elmhost.DrawCmd, 0, 256),
 			SFX:   make([]string, 0, 16),
@@ -282,6 +317,43 @@ func (h *Host) registerHostModule(ctx context.Context) error {
 		}).
 		Export("epoch_ms").
 		NewFunctionBuilder().
+		WithFunc(func(_ context.Context, m api.Module, dstPtr, maxLen uint32) uint32 {
+			n := len(h.savedState)
+			if n == 0 {
+				return 0
+			}
+			if dstPtr == 0 && maxLen == 0 {
+				return uint32(n)
+			}
+			if m == nil || m.Memory() == nil || maxLen == 0 {
+				return 0
+			}
+			if n > int(maxLen) {
+				n = int(maxLen)
+			}
+			if !m.Memory().Write(dstPtr, h.savedState[:n]) {
+				return 0
+			}
+			return uint32(n)
+		}).
+		Export("load_state").
+		NewFunctionBuilder().
+		WithFunc(func(_ context.Context, m api.Module, ptr, length uint32) {
+			if length == 0 || length > MaxSaveStateBytes {
+				return
+			}
+			raw := readGuestBytes(m, ptr, length)
+			if len(raw) == 0 || bytes.Equal(raw, h.savedState) {
+				return
+			}
+			h.savedState = append(h.savedState[:0], raw...)
+			h.saveDirty = true
+			if h.savePath != "" && (h.lastFlush.IsZero() || time.Since(h.lastFlush) >= DefaultSaveFlushInterval) {
+				_ = h.FlushSave()
+			}
+		}).
+		Export("save_state").
+		NewFunctionBuilder().
 		WithFunc(func(_ context.Context, m api.Module, ptr, length uint32) {
 			h.lastErr = fmt.Errorf("cartridge panic: %s", readGuestString(m, ptr, length))
 		}).
@@ -370,8 +442,50 @@ func (h *Host) decodeSpriteSheetJSON(raw []byte) {
 	h.hasSheet = true
 }
 
-// Close tears down the wazero sandbox and frees all guest memory.
+// SavedState returns the latest persisted save payload held by the host.
+func (h *Host) SavedState() string {
+	return string(h.savedState)
+}
+
+// FlushSave atomically writes any pending save state to <SaveDir>/state.txt.
+func (h *Host) FlushSave() error {
+	if !h.saveDirty || h.savePath == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(h.savePath), 0o755); err != nil {
+		return fmt.Errorf("create save dir: %w", err)
+	}
+	tmpPath := h.savePath + ".tmp"
+	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return fmt.Errorf("open temp save file: %w", err)
+	}
+	if _, err := f.Write(h.savedState); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("write temp save file: %w", err)
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("sync temp save file: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("close temp save file: %w", err)
+	}
+	if err := os.Rename(tmpPath, h.savePath); err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("rename save file: %w", err)
+	}
+	h.saveDirty = false
+	h.lastFlush = time.Now()
+	return nil
+}
+
+// Close flushes any pending save state, tears down the wazero sandbox, and frees guest memory.
 func (h *Host) Close() {
+	_ = h.FlushSave()
 	if h.rt != nil {
 		_ = h.rt.Close(context.Background())
 		h.rt = nil

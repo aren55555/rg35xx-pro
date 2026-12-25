@@ -4,6 +4,7 @@ import gb.Audio
 import gb.Canvas
 import gb.Color
 import gb.Input
+import gb.Save
 import gb.Sprite
 
 # GAYMBOIII Hear & Count (Roc wasm-canvas-v1)
@@ -336,7 +337,60 @@ game = {
     update: update,
     render: render,
     live_audio: |_| Audio.none,
+    save: save_state,
 }
+
+range_to_str : RangePreset -> Str
+range_to_str = |r|
+    match r {
+        Range10 => "10"
+        Range20 => "20"
+        Range50 => "50"
+        Range100 => "100"
+    }
+
+range_from_str : Str -> RangePreset
+range_from_str = |s|
+    if s == "10" {
+        Range10
+    } else if s == "20" {
+        Range20
+    } else if s == "50" {
+        Range50
+    } else {
+        Range100
+    }
+
+round_to_str : RoundPreset -> Str
+round_to_str = |r|
+    match r {
+        Round10 => "10"
+        Round20 => "20"
+        RoundEndless => "endless"
+    }
+
+round_from_str : Str -> RoundPreset
+round_from_str = |s|
+    if s == "20" {
+        Round20
+    } else if s == "endless" {
+        RoundEndless
+    } else {
+        Round10
+    }
+
+save_state : Model -> Str
+save_state = |m|
+    if m.best_streak == 0 and m.choice_count == 3 and range_to_str(m.range_preset) == "100" and round_to_str(m.round_preset) == "10" {
+        Save.none
+    } else {
+        Save.encode([
+            Save.i32("best_streak", m.best_streak),
+            Save.i32("choices", m.choice_count),
+            Save.str("range", range_to_str(m.range_preset)),
+            Save.str("round", round_to_str(m.round_preset)),
+        ])
+    }
 
 # Number words & cues
 
@@ -746,17 +800,20 @@ generate_question = |choice_count, preset, prev_target, rng0| {
 
 # Init
 
-init : { seed : U32, theme : Color.Theme, epoch_ms : I64 } -> Model
+init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     s = if flags.seed == 0 { 4500.U64 } else { flags.seed.to_u64() }
+    sd = Save.parse(flags.saved)
+    raw_choices = Save.get_i32(sd, "choices", 3)
+    choices = if raw_choices < 2 { 2 } else if raw_choices > 4 { 4 } else { raw_choices }
     {
         phase: Setup,
         theme: flags.theme,
         rng: warm_rng(s),
         time: 0.0,
-        choice_count: 3,
-        range_preset: Range100,
-        round_preset: Round10,
+        choice_count: choices,
+        range_preset: range_from_str(Save.get_str(sd, "range", "100")),
+        round_preset: round_from_str(Save.get_str(sd, "round", "10")),
         setup_cursor: 3,
         target: 45,
         prev_target: -1,
@@ -772,7 +829,7 @@ init = |flags| {
         correct_first_try: 0,
         total_solved: 0,
         streak: 0,
-        best_streak: 0,
+        best_streak: Save.get_i32(sd, "best_streak", 0),
         missed_numbers: [],
         sparks: [],
         prev_pad: empty_pad,

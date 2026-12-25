@@ -47,9 +47,12 @@ function padMask(p: PadState): number {
   return m;
 }
 
+const MAX_SAVE_STATE_BYTES = 64 * 1024;
+const SAVE_FLUSH_INTERVAL_MS = 1000;
+
 /**
  * Pure-browser sandboxed wasm-canvas-v1 runtime host (mirrors internal/wasmhost/host.go).
- * Exposes ONLY the minimal "gb" canvas & audio imports to the WebAssembly guest.
+ * Exposes ONLY the minimal "gb" canvas, audio & sandboxed save-slot imports to the WebAssembly guest.
  */
 export class BrowserWasmHost implements CanvasGameHost {
   private memory: WebAssembly.Memory | null = null;
@@ -58,12 +61,18 @@ export class BrowserWasmHost implements CanvasGameHost {
   private draws: RawDrawCmd[] = [];
   private sfx: string[] = [];
   private disposed = false;
+  private saveStorageKey: string | null = null;
+  private savedBytes: Uint8Array = new Uint8Array(0);
+  private savedStr = "";
+  private saveDirty = false;
+  private lastFlushMs = 0;
 
   private constructor() {}
 
   static async create(
     wasmBytes: Uint8Array,
     opts: {
+      cartridgeId?: string;
       theme?: string;
       seed?: number;
       epochMs?: number;
@@ -72,6 +81,24 @@ export class BrowserWasmHost implements CanvasGameHost {
   ): Promise<BrowserWasmHost> {
     const host = new BrowserWasmHost();
     const decoder = new TextDecoder("utf-8");
+    const encoder = new TextEncoder();
+
+    if (opts.cartridgeId) {
+      host.saveStorageKey = `gaymboiii:save:${opts.cartridgeId}`;
+      try {
+        const stored = globalThis.localStorage?.getItem(host.saveStorageKey);
+        if (stored) {
+          let bytes = encoder.encode(stored);
+          if (bytes.byteLength > MAX_SAVE_STATE_BYTES) {
+            bytes = bytes.slice(0, MAX_SAVE_STATE_BYTES);
+          }
+          host.savedBytes = bytes;
+          host.savedStr = decoder.decode(bytes);
+        }
+      } catch {
+        // Ignore storage restrictions (e.g. private browsing / iframe sandbox)
+      }
+    }
 
     const readStr = (ptr: number, len: number): string => {
       if (!host.memory || len <= 0) return "";
@@ -130,6 +157,29 @@ export class BrowserWasmHost implements CanvasGameHost {
         epoch_ms(): bigint {
           return BigInt(Math.trunc(opts.epochMs ?? Date.now()));
         },
+        load_state(dstPtr: number, maxLen: number): number {
+          const n = host.savedBytes.byteLength;
+          if (n === 0) return 0;
+          if (dstPtr === 0 && maxLen === 0) return n;
+          if (!host.memory || maxLen <= 0) return 0;
+          const count = Math.min(n, maxLen >>> 0);
+          const dst = new Uint8Array(host.memory.buffer, dstPtr >>> 0, count);
+          dst.set(host.savedBytes.subarray(0, count));
+          return count;
+        },
+        save_state(ptr: number, len: number) {
+          const n = len >>> 0;
+          if (n === 0 || n > MAX_SAVE_STATE_BYTES) return;
+          const next = readStr(ptr, n);
+          if (!next || next === host.savedStr) return;
+          host.savedStr = next;
+          host.savedBytes = encoder.encode(next);
+          host.saveDirty = true;
+          const now = Date.now();
+          if (host.lastFlushMs === 0 || now - host.lastFlushMs >= SAVE_FLUSH_INTERVAL_MS) {
+            host.flushSave();
+          }
+        },
         panic(ptr: number, len: number) {
           throw new Error(`WASM cartridge panic: ${readStr(ptr, len)}`);
         },
@@ -183,7 +233,19 @@ export class BrowserWasmHost implements CanvasGameHost {
     return { draws: this.draws, sfx: this.sfx, muted: false };
   }
 
+  flushSave() {
+    if (!this.saveDirty || !this.saveStorageKey) return;
+    try {
+      globalThis.localStorage?.setItem(this.saveStorageKey, this.savedStr);
+      this.saveDirty = false;
+      this.lastFlushMs = Date.now();
+    } catch {
+      // Ignore quota / storage errors
+    }
+  }
+
   dispose() {
+    this.flushSave();
     this.disposed = true;
     this.fnStep = null;
     this.memory = null;
