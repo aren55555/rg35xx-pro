@@ -1,0 +1,16 @@
+id = "engine-lab"
+title = "Engine Lab"
+version = "1.1.0"
+version_code = 2
+summary = "Real-time 5-engine sound synthesizer with animated mechanical cutaways (I4, Boxer Turbo, V6, V8, 2026 F1 V6T)."
+author = "GAYMBOIII"
+category = "creative"
+esrb_rating = "E"
+tags = ["audio", "engines", "cars", "mechanics"]
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = true
+earn_bonus_ratio_pct = 25

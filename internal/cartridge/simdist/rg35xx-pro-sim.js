@@ -27,7 +27,7 @@ function S(e) {
 	try {
 		e();
 	} catch (e) {
-		x || (x = [e]), V();
+		x || (x = [e]), B();
 	}
 }
 function te(e) {
@@ -41,9 +41,9 @@ function ne(e) {
 function C(e, t = !1, n) {
 	let r = e.R;
 	if (r & 64) return;
-	t && (n || e.T === null || e.T.me === null && e.T.Le === null || C(e, !1, !0), e.R = r | 64, e.X && (hi(e), e.m & 1 && e.T?.Re != null || r & 2048 || H.length) && V());
+	t && (n || e.T === null || e.T.me === null && e.T.Le === null || C(e, !1, !0), e.R = r | 64, e.X && (gi(e), e.m & 1 && e.T?.Re != null || r & 2048 || V.length) && B());
 	let i = n ? e.T.me : e.pe;
-	for (n ? e.T.me = null : e.pe = null; i;) i.l &= -33, hr(i, z), oi(i), i.Me = i, C(i, !0), i = i.Ge;
+	for (n ? e.T.me = null : e.pe = null; i;) i.l &= -33, gr(i, R), si(i), i.Me = i, C(i, !0), i = i.Ge;
 	if (n || (e.be = 0), t && !n && !(r & 32) && e._parent !== null && !(e._parent.R & 64) && ne(e), T(e, n), t && e.ze) {
 		let t = e.ze;
 		e.ze = void 0, S(t);
@@ -68,30 +68,30 @@ function re(e, t) {
 	}(e.id, t ? e.be++ : e.be);
 	throw Error();
 }
-function E(e, t, n) {
+function ie(e, t, n) {
 	return e?.id ?? (t ? n?.id : n?.id == null ? void 0 : function(e) {
 		return re(e, !0);
 	}(n));
 }
-function D() {
-	return K;
+function E() {
+	return W;
 }
-function O(e, t = K) {
+function D(e, t = W) {
 	return t && (t.ke ? Array.isArray(t.ke) ? t.ke.push(e) : t.ke = [t.ke, e] : t.ke = e), e;
 }
-function k(e = !0) {
+function O(e = !0) {
 	e && function(e) {
-		let t = e.Ke, n = t?.R & 4 && !(e.R & 64) && J(t);
+		let t = e.Ke, n = t?.R & 4 && !(e.R & 64) && G(t);
 		if (n) return ne(e), e.R |= 32, e._parent = t, ee(e), e.Ge = n.me, n.me = e;
-	}(this) || (C(this, e), x && !U.Y && te());
+	}(this) || (C(this, e), x && !H.Y && te());
 }
-function ie(e) {
-	let t = K, n = e?.transparent ?? !1, r = {
-		id: E(e, n, t),
+function ae(e) {
+	let t = W, n = e?.transparent ?? !1, r = {
+		id: ie(e, n, t),
 		l: n ? 4 : 0,
 		R: 0,
 		Qe: !0,
-		Ke: to(t),
+		Ke: io(t),
 		pe: null,
 		Ge: null,
 		Me: null,
@@ -100,35 +100,35 @@ function ie(e) {
 		be: 0,
 		T: null,
 		_parent: t,
-		dispose: k
+		dispose: O
 	};
 	return t && w(t, r), r;
 }
 // \0@oxc-project+runtime@0.163.0/helpers/esm/typeof.js
-function A(e) {
+function k(e) {
 	"@babel/helpers - typeof";
-	return A = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+	return k = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
 		return typeof e;
 	} : function(e) {
 		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
-	}, A(e);
+	}, k(e);
 }
 // \0@oxc-project+runtime@0.163.0/helpers/esm/toPrimitive.js
-function ae(e, t) {
-	if (A(e) != "object" || !e) return e;
+function oe(e, t) {
+	if (k(e) != "object" || !e) return e;
 	var n;
 	if (typeof Symbol < "u" && (n = e[Symbol.toPrimitive]) !== void 0) {
 		var r = n.call(e, t || "default");
-		if (A(r) != "object") return r;
+		if (k(r) != "object") return r;
 		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
 	return (t === "string" ? String : Number)(e);
 }
 // \0@oxc-project+runtime@0.163.0/helpers/esm/defineProperty.js
-function j(e, t, n) {
+function A(e, t, n) {
 	return (t = function(e) {
-		var t = ae(e, "string");
-		return A(t) == "symbol" ? t : t + "";
+		var t = oe(e, "string");
+		return k(t) == "symbol" ? t : t + "";
 	}(t)) in e ? Object.defineProperty(e, t, {
 		value: n,
 		enumerable: !0,
@@ -136,8 +136,8 @@ function j(e, t, n) {
 		writable: !0
 	}) : e[t] = n, e;
 }
-var oe = null, se = null, ce = null, le = null, ue = null, de = null, fe = null, pe = null, me = null, he = null, ge = null, _e = null, et = null, tt = null, nt = null, rt = null, it = null, at = null, ot = null, st = null, ct = void 0, M = [];
-function lt(e, t = null) {
+var se = null, ce = null, le = null, ue = null, de = null, fe = null, pe = null, me = null, he = null, ge = null, _e = null, et = null, tt = null, nt = null, rt = null, it = null, at = null, ot = null, st = null, ct = null, lt = void 0, j = [];
+function ut(e, t = null) {
 	let n = {
 		ln: [],
 		rn: [[], []],
@@ -153,251 +153,251 @@ function lt(e, t = null) {
 		un: !1,
 		I: null
 	};
-	return e || M.push(n), n;
+	return e || j.push(n), n;
 }
-var N = null, P = null, F = null;
-function ut(e, t) {
-	if (U.Y && !t || P !== null) return R(e);
-	F === null ? F = L(e) : ft(L(e), F), V();
+var M = null, N = null, P = null;
+function dt(e, t) {
+	if (H.Y && !t || N !== null) return L(e);
+	P === null ? P = I(e) : pt(I(e), P), B();
+}
+function F(e) {
+	return e.T.Re = I(e.T.Re);
+}
+function ft(e) {
+	return e = I(e), j.indexOf(e) === -1 ? null : e;
 }
 function I(e) {
-	return e.T.Re = L(e.T.Re);
-}
-function dt(e) {
-	return e = L(e), M.indexOf(e) === -1 ? null : e;
-}
-function L(e) {
 	for (; e.eo !== null;) e = e.eo;
 	return e;
 }
-function R(e) {
-	let t = e && dt(e), n = P;
-	n === null ? (e === null || t) && (P = t || lt(!1)) : t && ft(t, n), U.Y || V();
+function L(e) {
+	let t = e && ft(e), n = N;
+	n === null ? (e === null || t) && (N = t || ut(!1)) : t && pt(t, n), H.Y || B();
 }
-function ft(e, t) {
+function pt(e, t) {
 	var n, r, i;
-	e = L(e), t = L(t), e === t || e.P || t.P || (e.eo = t, t.tt += e.tt, (n = t).nt || (n.nt = e.nt), (r = t).ns || (r.ns = e.ns), _n(t.ln, e.ln), _n(t.rn[0], e.rn[0]), _n(t.rn[1], e.rn[1]), _n(t.fn, e.fn), e.I !== null && _n((i = t).I ?? (i.I = []), e.I), M.splice(M.indexOf(e), 1));
+	e = I(e), t = I(t), e === t || e.P || t.P || (e.eo = t, t.tt += e.tt, (n = t).nt || (n.nt = e.nt), (r = t).ns || (r.ns = e.ns), er(t.ln, e.ln), er(t.rn[0], e.rn[0]), er(t.rn[1], e.rn[1]), er(t.fn, e.fn), e.I !== null && er((i = t).I ?? (i.I = []), e.I), j.splice(j.indexOf(e), 1));
 }
-function pt(e) {
-	return e.tt !== 0 || ht(e.ln, e) || !!ue?.(e);
+function mt(e) {
+	return e.tt !== 0 || gt(e.ln, e) || !!de?.(e);
 }
-var mt = null;
-function ht(e, t, n) {
+var ht = null;
+function gt(e, t, n) {
 	for (let r = 0; r < e.length; r++) {
 		let i = e[r];
-		if (!(!(i.m & 1) || i.R & 64 || i.l & 8192 || i.T.Re !== null && I(i) !== t || n && !n(i, t))) {
+		if (!(!(i.m & 1) || i.R & 64 || i.l & 8192 || i.T.Re !== null && F(i) !== t || n && !n(i, t))) {
 			if (i.i === 1) {
-				if (gt(i, mt ?? t)) return !0;
+				if (_t(i, ht ?? t)) return !0;
 			} else for (let e = i.o; e !== null; e = e.t) {
 				let n = e.u;
-				if ((n.i === 1 && n.m & 1 || n.R & 2048 || n.l & 16384 && n.m === 1) && (e.Ne === n.de || n.T?.U != null) && !(n.R & 64) && gt(n, mt ?? t)) return !0;
+				if ((n.i === 1 && n.m & 1 || n.R & 2048 || n.l & 16384 && n.m === 1) && (e.Ne === n.de || n.T?.U != null) && !(n.R & 64) && _t(n, ht ?? t)) return !0;
 			}
 		}
 	}
 	return !1;
 }
-function gt(e, t) {
-	return !he?.(e) && !(e.R & 32 && function(e, t) {
+function _t(e, t) {
+	return !ge?.(e) && !(e.R & 32 && function(e, t) {
 		for (; e?.R & 32;) e = e._parent;
-		return e?.l & 256 && e.T?.Re != null && I(e) === L(t);
+		return e?.l & 256 && e.T?.Re != null && F(e) === I(t);
 	}(e, t));
 }
-var _t = [], en = [];
-function tn(e, t) {
+var en = [], tn = [];
+function nn(e, t) {
 	e.l |= 256, function(e, t) {
-		let n = J(e);
+		let n = G(e);
 		n.Re !== t && (n.Re = t, t.ln.push(e));
 	}(e, t);
 }
-function nn(e, t) {
-	for (let n = e.pe; n !== null; n = n.Ge) n.T?.Re?.P || (n.X !== void 0 && (n.l & 256 || tn(n, t), n.l |= p), nn(n, t));
+function rn(e, t) {
+	for (let n = e.pe; n !== null; n = n.Ge) n.T?.Re?.P || (n.X !== void 0 && (n.l & 256 || nn(n, t), n.l |= p), rn(n, t));
 }
-var z = {
+var R = {
 	et: Array(2e3).fill(void 0),
 	p: !1,
 	Fe: 0,
 	Et: 0
-}, B = 0, rn = !1, an = !1, on = !1, sn = 0, cn = 0, ln = 0;
-function V() {
-	an ? on || (on = !0, console.error(dn)) : rn || (rn = !0, !sn && !U.Y && queueMicrotask(cr));
+}, z = 0, an = !1, on = !1, sn = !1, cn = 0, ln = 0, un = 0;
+function B() {
+	on ? sn || (sn = !0, console.error(fn)) : an || (an = !0, !cn && !H.Y && queueMicrotask(lr));
 }
-var un = Symbol.for("solid-js/root-error-hook"), dn = "[REACTIVITY_HALTED]";
-function fn(e) {
-	if (an) return;
-	an = !0, te(!0);
-	let t = dn, n = e !== void 0 && globalThis.reportError;
+var dn = Symbol.for("solid-js/root-error-hook"), fn = "[REACTIVITY_HALTED]";
+function pn(e) {
+	if (on) return;
+	on = !0, te(!0);
+	let t = fn, n = e !== void 0 && globalThis.reportError;
 	n || e === void 0 ? console.error(t) : console.error(t, e), n && n(e);
 }
-var pn = class e {
+var mn = class e {
 	constructor() {
-		j(this, "rn", [[], []]), j(this, "Y", !1);
+		A(this, "rn", [[], []]), A(this, "Y", !1);
 	}
 	flush() {
 		if (!this.Y) {
-			this.Y = !0, go(), F = N = null;
+			this.Y = !0, ts(), P = M = null;
 			try {
-				di(), ei(z, e._e), this.settle(), B++, rn = z.Et >= z.Fe || H.length !== 0, this.run(1), this.run(2);
+				fi(), ti(R, e._e), this.settle(), z++, an = R.Et >= R.Fe || V.length !== 0, this.run(1), this.run(2);
 			} finally {
-				this.Y = !1, F = null;
+				this.Y = !1, P = null;
 			}
 		}
 	}
 	settle() {
-		ce?.() && ei(z, e._e);
-		let t = P;
-		P = null, se?.(t);
-		let n = t !== null && !t.P ? L(t) : null;
+		le?.() && ti(R, e._e);
+		let t = N;
+		N = null, ce?.(t);
+		let n = t !== null && !t.P ? I(t) : null;
 		if (n !== null) {
-			let e = H.length;
+			let e = V.length;
 			for (let t = 0; t < e; t++) {
-				let e = H[t];
+				let e = V[t];
 				if (!(e.l & 2304) && (e.T === null || e.T.Re === null || !e.T.Re.P)) {
 					if (e.ue === _ && e.m & 4 && e.i !== 1) continue;
-					if (e.ue !== _ && !(e.m & 5) && e.T?.me == null && e.T?.Le == null && !e.T?.Te && rs(e, e.le, e.ue)) {
+					if (e.ue !== _ && !(e.m & 5) && e.T?.me == null && e.T?.Le == null && !e.T?.Te && os(e, e.le, e.ue)) {
 						e.T && (e.T.Ve = !1), e.ue = _, e.l &= -129;
 						continue;
 					}
-					tn(e, n);
+					nn(e, n);
 				}
-				e.l & 128 && nn(e, n);
+				e.l & 128 && rn(e, n);
 			}
-			H.length = 0, et?.(n), en.splice(0);
+			V.length = 0, tt?.(n), tn.splice(0);
 		} else {
-			sr();
-			for (let e = 0; e < _t.length; e++) {
-				let t = _t[e];
-				t.T?.U == null && !t.Ae && ai(t);
+			cr();
+			for (let e = 0; e < en.length; e++) {
+				let t = en[e];
+				t.T?.U == null && !t.Ae && oi(t);
 			}
 		}
-		_t.length && (_t.length = 0);
+		en.length && (en.length = 0);
 		let r = this.rn;
 		this.rn = [[], []];
-		for (let e = M.length - 1; e >= 0; e--) {
-			let t = M[e];
-			pt(t) || (P && L(P) === t && (P = null), M.splice(e, 1), le?.(t), hn(t), e = M.length);
+		for (let e = j.length - 1; e >= 0; e--) {
+			let t = j[e];
+			mt(t) || (N && I(N) === t && (N = null), j.splice(e, 1), ue?.(t), gn(t), e = j.length);
 		}
-		tt?.();
-		let i = n && dt(n);
-		nt?.(i);
+		nt?.();
+		let i = n && ft(n);
+		rt?.(i);
 		let a = i !== null;
-		for (let e = 0; e < 2; e++) a && _n(i.rn[e], r[e]), this.rn[e] = a || this.rn[e].length ? [].concat(a ? [] : r[e], this.rn[e]) : r[e];
-		if (en.length !== 0) {
-			let e = en.splice(0).sort((e, t) => e.he - t.he);
-			for (let t = 0; t < e.length; t++) e[t].R & 64 || q(e[t]);
+		for (let e = 0; e < 2; e++) a && er(i.rn[e], r[e]), this.rn[e] = a || this.rn[e].length ? [].concat(a ? [] : r[e], this.rn[e]) : r[e];
+		if (tn.length !== 0) {
+			let e = tn.splice(0).sort((e, t) => e.he - t.he);
+			for (let t = 0; t < e.length; t++) e[t].R & 64 || ga(e[t]);
 		}
-		ge?.();
+		_e?.();
 	}
 	run(e) {
 		let t = this.rn[e - 1];
-		t.length && (this.rn[e - 1] = [], lr(t, e));
+		t.length && (this.rn[e - 1] = [], ur(t, e));
 	}
-	enqueue(e, t, n = N) {
-		e && (n?.P ? n : this).rn[e - 1].push(t), V();
+	enqueue(e, t, n = M) {
+		e && (n?.P ? n : this).rn[e - 1].push(t), B();
 	}
 	notify(e, t, n, r) {
-		return pe?.(e, n & t, r) ? !0 : t & 1 ? (n & 1 && N === null && R(null), !0) : !1;
+		return me?.(e, n & t, r) ? !0 : t & 1 ? (n & 1 && M === null && L(null), !0) : !1;
 	}
 };
-function mn(e) {
+function hn(e) {
 	let t;
 	for (let n = 0; n < e.fn.length; n++) {
 		let r = e.fn[n], a = r.T?.U?.source;
 		if (!(r.R & 64 || r.m & 2 && (r.i || !(r.l & 8388608)) && a !== r && (a?.m ?? 2) & 2) && r.R & 2048) {
 			t = 1, e.P || (r.R &= ~i), r.Ae = !1;
 			for (let e = r.pe; e !== null; e = e.Ge) e.i && (e.Ae = !1);
-			de?.(r), dr(r);
+			fe?.(r), fr(r);
 		}
 	}
 	return e.fn.length = 0, t;
 }
-function hn(e) {
-	let t = mn(e);
+function gn(e) {
+	let t = hn(e);
 	for (let t = 0; t < e.ln.length; t++) {
 		let n = e.ln[t];
-		n.T.Re !== null && I(n) === e && (n.T.Re = null, or(n));
+		n.T.Re !== null && F(n) === e && (n.T.Re = null, sr(n));
 	}
-	t ? U.rn[1].push(() => gn(e)) : gn(e);
+	t ? H.rn[1].push(() => _n(e)) : _n(e);
 }
-function gn(e) {
-	for (let t = 0; t < 2; t++) _n(U.rn[t], e.rn[t]), e.rn[t] = [];
+function _n(e) {
+	for (let t = 0; t < 2; t++) er(H.rn[t], e.rn[t]), e.rn[t] = [];
 }
-function _n(e, t) {
+function er(e, t) {
 	for (let n = 0; n < t.length; n++) e.push(t[n]);
 }
-var H = [];
-function er(e) {
-	H.push(e), U.Y || (mo = !0);
+var V = [];
+function tr(e) {
+	V.push(e), H.Y || (_o = !0);
 }
-var tr = 0;
-function nr() {
-	tr++;
+var nr = 0;
+function rr() {
+	nr++;
 }
-function rr(e) {
-	e.we = tr;
+function ir(e) {
+	e.we = nr;
 	let t = !!(e.l & 512) && e.T?.De !== void 0;
 	for (let n = e.o; n !== null; n = n.t) {
 		let r = n.u;
-		r.R & 4 && n.Ne === r.de && (n !== r._ || !e.X) && (r.R |= a), t && r.l & 8 ? r.R |= 256 : (dr(r), r.R & 8388608 && _r(r._parent, 1));
+		r.R & 4 && n.Ne === r.de && (n !== r._ || !e.X) && (r.R |= a), t && r.l & 8 ? r.R |= 256 : (fr(r), r.R & 8388608 && ei(r._parent, 1));
 	}
 }
-function ir(e) {
-	e.Ae = !0, U.enqueue(e.i, e);
-}
 function ar(e) {
-	return e.ue !== _ && (e.le = e.ue, e.ue = _);
+	e.Ae = !0, H.enqueue(e.i, e);
 }
 function or(e) {
+	return e.ue !== _ && (e.le = e.ue, e.ue = _);
+}
+function sr(e) {
 	var t;
 	if (!e.X) {
-		e.l &= -385, ar(e);
+		e.l &= -385, or(e);
 		return;
 	}
 	let n = !!(e.m & 1) && (e.ue === _ || !((t = e).m & 4) && !!t.T?.Ee && !t.T.Ve && (t.ue = _, !0)), i = e.l & h;
 	if (!n && e.T && (e.T.Te = null), e.l = n ? e.l & -1048833 | m : e.l & -3147137, i) {
 		let t = e.ue;
-		e.ue = _, e.ie = B + 1, da(e, 2, t);
-	} else ar(e) && (e.m &= -5, e.T != null && (e.T.je = _), e.i && e.i !== 3 && ir(e));
-	e.Ie = !1, !n && e.T && (e.T.Ve = !1), e.R &= ~r, e.T?.U ?? ai(e), e.m & 1 || (e.m &= -5), !n && e.T && (e.T.me !== null || e.T.Le !== null) && os(e, () => C(e, !1, !0));
+		e.ue = _, e.ie = z + 1, pa(e, 2, t);
+	} else or(e) && (e.m &= -5, e.T != null && (e.T.je = _), e.i && e.i !== 3 && ar(e));
+	e.Ie = !1, !n && e.T && (e.T.Ve = !1), e.R &= ~r, e.T?.U ?? oi(e), e.m & 1 || (e.m &= -5), !n && e.T && (e.T.me !== null || e.T.Le !== null) && ls(e, () => C(e, !1, !0));
 }
-function sr() {
-	for (let e = 0; e < H.length; e++) {
-		let t = H[e];
-		t.l & 2304 || or(t);
+function cr() {
+	for (let e = 0; e < V.length; e++) {
+		let t = V[e];
+		t.l & 2304 || sr(t);
 	}
-	H.length = 0;
+	V.length = 0;
 }
-var U = new pn();
-function cr(e) {
-	if (cn > 0) return e ? e() : void 0;
+var H = new mn();
+function lr(e) {
+	if (ln > 0) return e ? e() : void 0;
 	if (e) {
-		sn++;
+		cn++;
 		try {
 			return e();
 		} finally {
 			try {
-				cr();
+				lr();
 			} finally {
-				sn--;
+				cn--;
 			}
 		}
 	}
-	if (!U.Y && !an) {
-		for (; rn;) U.flush();
+	if (!H.Y && !on) {
+		for (; an;) H.flush();
 		te();
 	}
 }
-function lr(e, t) {
-	for (let n of e) ur(n, t);
-}
 function ur(e, t) {
-	typeof e == "function" ? e(t) : pn.q(e, t);
+	for (let n of e) dr(n, t);
+}
+function dr(e, t) {
+	typeof e == "function" ? e(t) : mn.q(e, t);
 }
 // node_modules/@solidjs/signals/dist/prod/core/heap.js
-function dr(e) {
-	z.Fe > e.he && (z.Fe = e.he), pr(e, z);
+function fr(e) {
+	R.Fe > e.he && (R.Fe = e.he), mr(e, R);
 }
-function fr(e, t) {
-	let n = to(e._parent)?.he ?? -1;
+function pr(e, t) {
+	let n = io(e._parent)?.he ?? -1;
 	n >= e.he && (e.he = n + 1);
 	let r = e.he, i = t.et[r];
 	if (i === void 0) t.et[r] = e;
@@ -407,15 +407,15 @@ function fr(e, t) {
 	}
 	r > t.Et && (t.Et = r);
 }
-function pr(e, t) {
-	let n = e.R;
-	n & 12 || (n & 1 ? e.R = n & -4 | 10 : (e.R = n | 8, t.p && _r(e)), n & 16 || fr(e, t));
-}
 function mr(e, t) {
 	let n = e.R;
-	n & 28 || (e.R = n | 16, fr(e, t));
+	n & 12 || (n & 1 ? e.R = n & -4 | 10 : (e.R = n | 8, t.p && ei(e)), n & 16 || pr(e, t));
 }
 function hr(e, t) {
+	let n = e.R;
+	n & 28 || (e.R = n | 16, pr(e, t));
+}
+function gr(e, t) {
 	let n = e.R;
 	if (!(n & 24)) return;
 	e.R = n & -25;
@@ -427,75 +427,75 @@ function hr(e, t) {
 	}
 	e.We = e, e.ve = void 0;
 }
-function gr(e) {
+function _r(e) {
 	if (!e.p) {
 		e.p = !0;
-		for (let t = 0; t <= e.Et; t++) for (let n = e.et[t]; n !== void 0; n = n.ve) n.R & 8 && _r(n);
+		for (let t = 0; t <= e.Et; t++) for (let n = e.et[t]; n !== void 0; n = n.ve) n.R & 8 && ei(n);
 	}
 }
-function _r(e, t = 2) {
+function ei(e, t = 2) {
 	let n = e.R;
 	if (!((n & 3) >= t)) {
 		e.R = n & -4 | t;
-		for (let t = e.o; t !== null; t = t.t) _r(t.u, 1);
+		for (let t = e.o; t !== null; t = t.t) ei(t.u, 1);
 	}
 }
-function ei(e, t) {
+function ti(e, t) {
 	for (e.p = !1, e.Fe = 0; e.Fe <= e.Et; e.Fe++) {
 		let n = e.et[e.Fe];
-		for (; n !== void 0;) n.R & 8 ? t(n) : ti(n, e), n = e.et[e.Fe];
+		for (; n !== void 0;) n.R & 8 ? t(n) : ni(n, e), n = e.et[e.Fe];
 	}
 	e.Et = 0;
 }
-function ti(e, t) {
-	hr(e, t);
+function ni(e, t) {
+	gr(e, t);
 	let n = e.he;
 	for (let t = e.C; t; t = t.G) {
 		let r = t.S;
 		r.X && t.Ne === e.de && r.he >= n && (n = r.he + 1);
 	}
 	if (e.he !== n) {
-		e.he = n, ni(e, n);
-		for (let n = e.o; n !== null; n = n.t) n.u !== e._parent && mr(n.u, t);
+		e.he = n, ri(e, n);
+		for (let n = e.o; n !== null; n = n.t) n.u !== e._parent && hr(n.u, t);
 	}
 }
-function ni(e, t) {
-	for (let n = e.pe; n; n = n.Ge) if (n.Qe) ni(n, t);
+function ri(e, t) {
+	for (let n = e.pe; n; n = n.Ge) if (n.Qe) ri(n, t);
 	else if (n.he <= t) {
 		let e = n.R & 24;
-		hr(n, z), n.he = t + 1, e && (e & 8 ? pr : mr)(n, z), ni(n, t + 1);
+		gr(n, R), n.he = t + 1, e && (e & 8 ? mr : hr)(n, R), ri(n, t + 1);
 	}
 }
 // node_modules/@solidjs/signals/dist/prod/core/graph.js
-var ri;
-function ii(e) {
-	let t = e.S, n = e.G, r = e.t, i = e.en;
-	return r === null ? t.Ze = i : r.en = i, i === null ? (t.o = r, r === null && (t.l & 4096 ? ri(t) : t.T?.Ye && S(t.T.Ye), t.X && t.l & 32 && !(t.R & 32) && !(t.m & 1) && (si ? si.push(t) : li(t)))) : i.t = r, n;
-}
+var ii;
 function ai(e) {
+	let t = e.S, n = e.G, r = e.t, i = e.en;
+	return r === null ? t.Ze = i : r.en = i, i === null ? (t.o = r, r === null && (t.l & 4096 ? ii(t) : t.T?.Ye && S(t.T.Ye), t.X && t.l & 32 && !(t.R & 32) && !(t.m & 1) && (ci ? ci.push(t) : ui(t)))) : i.t = r, n;
+}
+function oi(e) {
 	let t = e._, n = t === null ? e.C : t.G;
 	if (n !== null) {
 		do
-			n = ii(n);
+			n = ai(n);
 		while (n !== null);
 		t === null ? e.C = null : t.G = null;
 	}
 }
-function oi(e) {
-	e.C && (e._ = null, ai(e));
+function si(e) {
+	e.C && (e._ = null, oi(e));
 }
-var si = null, ci = (e) => si = e;
-function li(e) {
-	hr(e, z), oi(e), C(e, !0);
+var ci = null, li = (e) => ci = e;
+function ui(e) {
+	gr(e, R), si(e), C(e, !0);
 }
-var ui = new b();
-function di() {
-	if (ui.size !== 0) {
-		for (let e of ui) !e.o && e.l & 32 && !(e.m & 1) && !(e.R & 96) && li(e);
-		ui.clear();
+var di = new b();
+function fi() {
+	if (di.size !== 0) {
+		for (let e of di) !e.o && e.l & 32 && !(e.m & 1) && !(e.R & 96) && ui(e);
+		di.clear();
 	}
 }
-function fi(e, t) {
+function pi(e, t) {
 	let n = t._;
 	if (n !== null && n.S === e) return;
 	let r = null, i = t.R & 4;
@@ -510,105 +510,105 @@ function fi(e, t) {
 		t: null,
 		Ne: t.de
 	};
-	n === null ? t.C = o : n.G = o, a === null ? e.o = o : a.t = o, nr();
+	n === null ? t.C = o : n.G = o, a === null ? e.o = o : a.t = o, rr();
 }
 // node_modules/@solidjs/signals/dist/prod/core/async.js
-function pi(e, t) {
-	var n;
-	return !e.T?.se?.has(t) && (((n = J(e)).se ?? (n.se = new b())).add(t), !0);
-}
 function mi(e, t) {
+	var n;
+	return !e.T?.se?.has(t) && (((n = G(e)).se ?? (n.se = new b())).add(t), !0);
+}
+function hi(e, t) {
 	let n = e.T?.se;
 	return n?.delete(t) ? (n.size || (e.T.se = void 0), !0) : !1;
 }
-function hi(e) {
+function gi(e) {
 	e.T !== null && (e.T.Ee = null);
 }
-function gi(e) {
+function _i(e) {
 	e.T !== null && (e.T.se = void 0);
 }
-function _i(e, t) {
+function ea(e, t) {
 	for (let n = e.C; n; n = n.G) {
 		let e = n.S;
 		if (!(e.R & 64) && (e === t ? e.m & 1 : e.T?.se?.has(t))) return !0;
 	}
 	return !1;
 }
-function ea(e, t) {
-	J(e).fe = !0, t.source && pi(e, t.source), e.m & 2 || ta(e, t.source, t);
+function ta(e, t) {
+	G(e).fe = !0, t.source && mi(e, t.source), e.m & 2 || na(e, t.source, t);
 }
-function ta(t, n, r) {
+function na(t, n, r) {
 	if (!n) {
 		t.T !== null && (t.T.U = null);
 		return;
 	}
 	let i = r instanceof e && r.source === n ? r : t.T?.U;
-	J(t).U = i instanceof e && i.source === n ? i : new e(n);
-}
-function na(e, t) {
-	for (let n = e.o; n !== null; n = n.t) t(n.u, n);
+	G(t).U = i instanceof e && i.source === n ? i : new e(n);
 }
 function ra(e, t) {
+	for (let n = e.o; n !== null; n = n.t) t(n.u, n);
+}
+function ia(e, t) {
 	let n = new b(), r = (e) => {
 		let i = n.has(e);
-		t(e, i) !== !1 && !i && (n.add(e), na(e, r));
+		t(e, i) !== !1 && !i && (n.add(e), ra(e, r));
 	};
-	na(e, r);
-}
-function ia(e) {
-	e.X && e.l & 32 && !e.o && !(e.R & 32) && !(e.m & 1) && (e.R & 8 ? e.R |= d : li(e));
+	ra(e, r);
 }
 function aa(e) {
+	e.X && e.l & 32 && !e.o && !(e.R & 32) && !(e.m & 1) && (e.R & 8 ? e.R |= d : ui(e));
+}
+function oa(e) {
 	let t;
-	if (ra(e, (e, n) => {
+	if (ia(e, (e, n) => {
 		!n && !e.o && e.l & 32 && (t ?? (t = [])).push(e);
-	}), t) for (let e of t) ia(e);
+	}), t) for (let e of t) aa(e);
 }
-function oa(e, n, r) {
-	return !(e.l & 256 || r && e.R & 16384 && U.Y && !e.rr) || N ? !1 : (gi(e), e.T && (e.T.fe = !1), (e.m &= 6) & 2 || ta(e), e.ue = n instanceof t ? n : new t(e, n), e.l |= 128 | h, W(e), V(), !0);
+function sa(e, n, r) {
+	return !(e.l & 256 || r && e.R & 16384 && H.Y && !e.rr) || M ? !1 : (_i(e), e.T && (e.T.fe = !1), (e.m &= 6) & 2 || na(e), e.ue = n instanceof t ? n : new t(e, n), e.l |= 128 | h, ca(e), B(), !0);
 }
-function W(e, t = e) {
-	mi(e, t);
+function ca(e, t = e) {
+	hi(e, t);
 	let n = !1, r;
-	if (ra(e, (i, a) => {
-		if (a || t !== e && _i(i, t) || !mi(i, t)) return !1;
-		i.ie = B;
+	if (ia(e, (i, a) => {
+		if (a || t !== e && ea(i, t) || !hi(i, t)) return !1;
+		i.ie = z;
 		let o = i.T?.se?.values().next().value, s = i.m & 2;
-		o ? s || ta(i, o) : (i.m &= -2, s || ta(i), i.l & 256 && !(t.m & 1) && R(I(i)), i.T?.fe && (dr(i), n = !0), i.T !== null && (i.T.fe = !1), !i.o && i.l & 32 && (r ?? (r = [])).push(i), at?.(i, e));
-	}), r) for (let e of r) ia(e);
-	n && V();
+		o ? s || na(i, o) : (i.m &= -2, s || na(i), i.l & 256 && !(t.m & 1) && L(F(i)), i.T?.fe && (fr(i), n = !0), i.T !== null && (i.T.fe = !1), !i.o && i.l & 32 && (r ?? (r = [])).push(i), ot?.(i, e));
+	}), r) for (let e of r) aa(e);
+	n && B();
 }
-function sa(e) {
+function la(e) {
 	return typeof e == "object" && !!e && typeof e.then == "function";
 }
-function ca(t, n, r, i) {
+function ua(t, n, r, i) {
 	let a = !1, o = !1;
-	if (typeof n == "object" && n && lo(() => {
-		a = n[Symbol.asyncIterator], o = !a && sa(n);
+	if (typeof n == "object" && n && po(() => {
+		a = n[Symbol.asyncIterator], o = !a && la(n);
 	}), !o && !a) return t.T !== null && (t.T.Ee = null), t.Ie = !1, n;
-	J(t).Ee = n, t.T.ce = ln || 0x7fffffff, t.T.se = void 0;
+	G(t).Ee = n, t.T.ce = un || 0x7fffffff, t.T.se = void 0;
 	let s, c = (r) => {
 		if (t.T?.Ee !== n) return;
 		let a = r instanceof e;
-		a && t.Ie ? (hi(t), ea(t, r), t.ie = B) : ((a || !oa(t, r)) && (da(t, a ? 1 : 2, r), a || C(t, !1, !0)), a && W(t), t.ie = B, a || aa(t), i?.(r, a));
+		a && t.Ie ? (gi(t), ta(t, r), t.ie = z) : ((a || !sa(t, r)) && (pa(t, a ? 1 : 2, r), a || C(t, !1, !0)), a && ca(t), t.ie = z, a || oa(t), i?.(r, a));
 	}, l = (e, i) => {
 		if (t.T?.Ee !== n || t.R & 2) return;
-		let a = it && H.some((e) => e.ue !== _), o = t.m & 4;
-		if (ua(t), r) {
+		let a = at && V.some((e) => e.ue !== _), o = t.m & 4;
+		if (fa(t), r) {
 			if (!r(e, o, c)) return;
-		} else is(t, () => e);
-		t.ue === _ && (t.Ie = !1, ai(t)), W(t), V(), (i || !a) && cr(), i?.();
-	}, u = () => t.l & 32 && !t.o && !(t.m & 1) ? (li(t), !0) : !1, d = (e, r) => {
+		} else ss(t, () => e);
+		t.ue === _ && (t.Ie = !1, oi(t)), ca(t), B(), (i || !a) && lr(), i?.();
+	}, u = () => t.l & 32 && !t.o && !(t.m & 1) ? (ui(t), !0) : !1, d = (e, r) => {
 		let i = e[Symbol.asyncIterator](), a = !1, o = !1, d = !r, f = () => {
 			if (!o) {
 				o = !0;
 				try {
 					let e = i.return?.();
-					sa(e) && e.then(void 0, () => {});
+					la(e) && e.then(void 0, () => {});
 				} catch {}
 			}
 		};
-		O(f, r), J(t).Se = f;
+		D(f, r), G(t).Se = f;
 		let p = () => {
 			try {
 				u() || m();
@@ -617,8 +617,8 @@ function ca(t, n, r, i) {
 			}
 		}, m = () => {
 			let e, r, f = !1, h = !1, g = !0, _ = i.next();
-			if ((sa(_) ? _ : { then: (e) => void e(_) }).then((r) => {
-				g && d ? (e = r, f = !0, r.done && (o = !0)) : t.T?.Ee !== n || (r.done ? (o = !0, a ? (V(), cr()) : l(void 0), u()) : (a = !0, l(r.value, p)));
+			if ((la(_) ? _ : { then: (e) => void e(_) }).then((r) => {
+				g && d ? (e = r, f = !0, r.done && (o = !0)) : t.T?.Ee !== n || (r.done ? (o = !0, a ? (B(), lr()) : l(void 0), u()) : (a = !0, l(r.value, p)));
 			}, (e) => {
 				g && d ? (r = e, h = !0) : t.T?.Ee === n && (o = !0, c(e), u());
 			}), g = !1, h) {
@@ -630,7 +630,7 @@ function ca(t, n, r, i) {
 		return d = !1, a || h;
 	}, f = null, p = (e, t) => {
 		let n = !1;
-		if (typeof e == "object" && e && lo(() => {
+		if (typeof e == "object" && e && po(() => {
 			n = e[Symbol.asyncIterator];
 		}), !n) return !1;
 		s = void 0;
@@ -658,126 +658,126 @@ function ca(t, n, r, i) {
 	if (a && p(n), f !== null) {
 		if (!f) {
 			if (t.Ie) return t.le;
-			throw new e(K);
+			throw new e(W);
 		}
 		t.Ie = !1;
 	}
 	return s;
 }
-function la(e, t = !1) {
-	e.T?.se && gi(e), e.T?.fe && (e.T.fe = !1), e.m = t ? 0 : e.m & 4, e.T?.U && ta(e);
-	let n = io(e);
+function da(e, t = !1) {
+	e.T?.se && _i(e), e.T?.fe && (e.T.fe = !1), e.m = t ? 0 : e.m & 4, e.T?.U && na(e);
+	let n = so(e);
 	n && n.call(e);
 }
-function ua(e, t = !1) {
+function fa(e, t = !1) {
 	let n = e.T?.se;
-	n && (n.delete(e), n.size) ? (e.T.fe = !1, t && (e.m = 1), ta(e, n.values().next().value)) : la(e, t);
+	n && (n.delete(e), n.size) ? (e.T.fe = !1, t && (e.m = 1), na(e, n.values().next().value)) : da(e, t);
 }
-function da(n, r, i) {
+function pa(n, r, i) {
 	r === 2 && !(i instanceof t) && !(i instanceof e) && (i = new t(n, i));
 	let a = r === 1 && i instanceof e && i.source;
-	a ? (n.m & 2 && (n.T.Te = n.T.U), pi(n, a)) : gi(n), n.m = r | (r === 2 ? n.m & 12 ? 8 : 0 : r === 1 && n.m & 8 ? 4 : n.m & 4), a ? ta(n, a, i) : J(n).U = i;
-	let o = io(n);
-	o ? o.call(n) : fa(n, r, i);
+	a ? (n.m & 2 && (n.T.Te = n.T.U), mi(n, a)) : _i(n), n.m = r | (r === 2 ? n.m & 12 ? 8 : 0 : r === 1 && n.m & 8 ? 4 : n.m & 4), a ? na(n, a, i) : G(n).U = i;
+	let o = so(n);
+	o ? o.call(n) : ma(n, r, i);
 }
-function fa(t, n, r) {
+function ma(t, n, r) {
 	let i = n === 1 && r instanceof e && r.source;
-	na(t, (e, a) => {
-		e.ie = B, e.l & 16384 || n === 1 && a.Ne !== e.de ? (n !== 1 && mi(e, t) && W(e, t), dr(e), V()) : i && e.T?.se?.has(i) ? N === null && (e.l & 2304) == 256 && U.Y && !me?.(e, i.ie === B) && R(I(e)) : (i || n !== 1 && (e.T?.U !== r || e.T?.se)) && (er(e), n === 1 && (e.l & 2304) == 256 && !e.i && R(I(e)), da(e, n, r), e.rr?.st(n, r));
+	ra(t, (e, a) => {
+		e.ie = z, e.l & 16384 || n === 1 && a.Ne !== e.de ? (n !== 1 && hi(e, t) && ca(e, t), fr(e), B()) : i && e.T?.se?.has(i) ? M === null && (e.l & 2304) == 256 && H.Y && !he?.(e, i.ie === z) && L(F(e)) : (i || n !== 1 && (e.T?.U !== r || e.T?.se)) && (tr(e), n === 1 && (e.l & 2304) == 256 && !e.i && L(F(e)), pa(e, n, r), e.rr?.st(n, r));
 	});
 }
 // node_modules/@solidjs/signals/dist/prod/core/core.js
-pn._e = (e) => {
-	e.i === 3 ? (hr(e, z), e.Ae = !0, U.enqueue(2, e.Z)) : e.R & 32 && !(e.R & 65536) ? function(e) {
-		hr(e, z), e.R &= -4, en.push(e);
-	}(e) : q(e);
+mn._e = (e) => {
+	e.i === 3 ? (gr(e, R), e.Ae = !0, H.enqueue(2, e.Z)) : e.R & 32 && !(e.R & 65536) ? function(e) {
+		gr(e, R), e.R &= -4, tn.push(e);
+	}(e) : ga(e);
 };
-var G = !1, K = null, pa;
-function q(t, n = !1) {
-	nr();
-	let r = t.i, f, p = N, m = oe && (pa = n && (p || pa)), g = t.l & h;
+var U = !1, W = null, ha;
+function ga(t, n = !1) {
+	rr();
+	let r = t.i, f, p = M, m = se && (ha = n && (p || ha)), g = t.l & h;
 	if (!n) {
-		if (hr(t, z), t.T !== null && (t.T.Ee = null, function(e) {
+		if (gr(t, R), t.T !== null && (t.T.Ee = null, function(e) {
 			let t = e.T?.Se;
 			t != null && (e.T.Se = null, t());
 		}(t)), t.l & 256) {
-			let e = I(t);
-			e.P || t.l & 524288 || (t.l & 8421376 ? e !== P && !(t.m & 4 || t.l & 1048576) && (t.ue !== _ && rr(t), t.ue = _, t.l &= -257) : ut(e, me?.(t, t.m & 4)));
+			let e = F(t);
+			e.P || t.l & 524288 || (t.l & 8421376 ? e !== N && !(t.m & 4 || t.l & 1048576) && (t.ue !== _ && ir(t), t.ue = _, t.l &= -257) : dt(e, he?.(t, t.m & 4)));
 		}
 		if (r === 3 || t.l & 128) {
-			let e = si;
-			ci(f = []), C(t), ci(e);
+			let e = ci;
+			li(f = []), C(t), li(e);
 		} else (t.pe !== null || t.ke !== null) && function(e) {
 			ee(e);
-			let t = J(e);
+			let t = G(e);
 			t.Le = e.ke, t.me = e.pe, e.ke = null, e.pe = null, e.be = 0;
 		}(t);
 		t.l & 2097152 && (t.ue = _, t.l ^= h);
 	}
-	let v = t.m & 12, y = t.m & 2 && t.T?.U, b = !!(t.m & 1) && t.T?.se, x = t.T?.se?.has(t), S = !1, te = !!(t.R & 8192) && !(t.T !== null && !t.T.Ve && (t.m & 1 || t.ue !== _ && !t.T.Ht && !(t.R & 1024))), ne = K;
-	K = t, t._ = null, t.de++;
+	let v = t.m & 12, y = t.m & 2 && t.T?.U, b = !!(t.m & 1) && t.T?.se, x = t.T?.se?.has(t), S = !1, te = !!(t.R & 8192) && !(t.T !== null && !t.T.Ve && (t.m & 1 || t.ue !== _ && !t.T.Ht && !(t.R & 1024))), ne = W;
+	W = t, t._ = null, t.de++;
 	let w = t.R & d;
-	t.R & o, t.R = 4 | t.R & (32 | o), t.ie = B;
-	let T = t.ue === _ ? t.le : t.ue, re = t.he, E = !1, D = !1, O = G;
-	G = !0;
+	t.R & o, t.R = 4 | t.R & (32 | o), t.ie = z;
+	let T = t.ue === _ ? t.le : t.ue, re = t.he, ie = !1, E = !1, D = U;
+	U = !0;
 	try {
 		if (t.l & 64) T = t.X(T), t.T !== null && (t.T.Ee = null), t.Ie = !1;
 		else {
 			let e = t.T?.Ee, n = t.X(T), r = typeof n == "object" && !!n, i = t.T?.Ee !== e;
-			T = i || !r ? n : ca(t, n), !i && !r && (t.T !== null && (t.T.Ee = null), t.Ie = !1);
+			T = i || !r ? n : ua(t, n), !i && !r && (t.T !== null && (t.T.Ee = null), t.Ie = !1);
 		}
-		t.m === 0 && t.T === null || la(t, n);
+		t.m === 0 && t.T === null || da(t, n);
 	} catch (n) {
 		let r = n instanceof e;
-		if (r && t.Ie) ea(t, n);
-		else if ((r || !(S = oa(t, n, !0))) && (r && (J(t).fe = !0), da(t, r ? 1 : 2, n), r && x && !t.T?.Ee && W(t)), (r || S) && b) for (let e of b) e !== t && (e.R & 64 || !(t.T?.se?.has(e) && (e.m & 1 || _i(t, e)))) && W(t, e);
+		if (r && t.Ie) ta(t, n);
+		else if ((r || !(S = sa(t, n, !0))) && (r && (G(t).fe = !0), pa(t, r ? 1 : 2, n), r && x && !t.T?.Ee && ca(t)), (r || S) && b) for (let e of b) e !== t && (e.R & 64 || !(t.T?.se?.has(e) && (e.m & 1 || ea(t, e)))) && ca(t, e);
 	} finally {
-		if (G = O, E = (t.R & a) !== 0, D = !!(t.R & (m ? p || r || !(t.m & 1) ? 128 | s : 0 : 128)), t.R = t.R & (96 | i | s | c | l | u) | (n ? t.R & 256 : 0), K = ne, f) for (let e of f) ia(e);
+		if (U = D, ie = (t.R & a) !== 0, E = !!(t.R & (m ? p || r || !(t.m & 1) ? 128 | s : 0 : 128)), t.R = t.R & (96 | i | s | c | l | u) | (n ? t.R & 256 : 0), W = ne, f) for (let e of f) aa(e);
 		t.T !== null && (t.T.Ve = te && (!!(t.m & 1) || t.ue !== _));
 	}
 	if (t.R & 64) {
-		oi(t), hi(t);
+		si(t), gi(t);
 		return;
 	}
-	let k = !!t.T?.U || S;
-	if (!k) {
-		let e = t.ue === _, i = e ? t.le : t.ue, a = P ?? F, o = e && v && !r || !!t.T?.Te || !!(y && a) || !!g || !rs(t, i, T);
-		if (r && o && !(t.R & 262144 && !t.Ae && Object.is(t.ge, T)) && e && (t.Ae = !t.T?.U, n || U.enqueue(r, t, null)), !k) {
-			if (o) (n ? !(a !== null && (D || to(ne)?.R & 128)) : r && t.ue === _) ? t.le = T : (t.ue = T, te && (J(t).Ve = !0), y && (t.T.Te = y), n && (tn(t, a), t.m |= 4, me?.(t, !m && P))), t.o !== null && rr(t);
-			else if (t.he != re) for (let e = t.o; e !== null; e = e.t) mr(e.u, z);
+	let O = !!t.T?.U || S;
+	if (!O) {
+		let e = t.ue === _, i = e ? t.le : t.ue, a = N ?? P, o = e && v && !r || !!t.T?.Te || !!(y && a) || !!g || !os(t, i, T);
+		if (r && o && !(t.R & 262144 && !t.Ae && Object.is(t.ge, T)) && e && (t.Ae = !t.T?.U, n || H.enqueue(r, t, null)), !O) {
+			if (o) (n ? !(a !== null && (E || io(ne)?.R & 128)) : r && t.ue === _) ? t.le = T : (t.ue = T, te && (G(t).Ve = !0), y && (t.T.Te = y), n && (nn(t, a), t.m |= 4, he?.(t, !m && N))), t.o !== null && ir(t);
+			else if (t.he != re) for (let e = t.o; e !== null; e = e.t) hr(e.u, R);
 		}
 		if (!o && !t.T?.U && (y && function(e, t) {
 			let n = !1;
-			ra(e, (e, r) => {
-				!r && e.T?.U === t && (dr(e), n = !0);
-			}), n && V();
-		}(t, y), b)) for (let e of b) e !== t && W(t, e);
-		x && !(t.m & 5) && W(t);
+			ia(e, (e, r) => {
+				!r && e.T?.U === t && (fr(e), n = !0);
+			}), n && B();
+		}(t, y), b)) for (let e of b) e !== t && ca(t, e);
+		x && !(t.m & 5) && ca(t);
 	}
-	if (n && D && t.m & 1) {
-		let e = P ?? F;
-		e && !e.P && (r && me?.(t) === 2 || tn(t, e));
+	if (n && E && t.m & 1) {
+		let e = N ?? P;
+		e && !e.P && (r && he?.(t) === 2 || nn(t, e));
 	}
-	t.T?.U || t.ue !== _ || r && t.Ae || (n || r === 3 ? ai(t) : function(e) {
-		_t.push(e);
-	}(t)), (t.ue !== _ || t.T !== null && (t.T.me !== null || t.T.Le !== null) || t.m & 5 && (!n || t.m & 1)) && (t.l |= 128, er(t)), E && (dr(t), V()), w && ia(t);
+	t.T?.U || t.ue !== _ || r && t.Ae || (n || r === 3 ? oi(t) : function(e) {
+		en.push(e);
+	}(t)), (t.ue !== _ || t.T !== null && (t.T.me !== null || t.T.Le !== null) || t.m & 5 && (!n || t.m & 1)) && (t.l |= 128, tr(t)), ie && (fr(t), B()), w && aa(t);
 }
-function ma(e) {
+function _a(e) {
 	if (!(e.R & 68)) {
 		if (e.R & 1) for (let t = e.C; t; t = t.G) {
 			let n = t.S;
-			if (n.X && ma(n), e.R & 2) break;
+			if (n.X && _a(n), e.R & 2) break;
 		}
-		(e.R & 2 || e.m & 1 && e.T?.U && e.ie < B && !e.T?.Ee) && q(e), e.R &= 376 | r | i | s | c | l | u;
+		(e.R & 2 || e.m & 1 && e.T?.U && e.ie < z && !e.T?.Ee) && ga(e), e.R &= 376 | r | i | s | c | l | u;
 	}
 }
-function ha(e, t) {
+function eo(e, t) {
 	let n = t?.transparent ?? !1, r = typeof t == "object" && !!t && "loadingValue" in t, i = {
-		id: E(t, n, K),
-		l: (n ? 4 : 0) | !!t?.ownedWrite | (!K || t?.lazy ? 32 : 0) | (t?.sync ? 64 : 0) | (t?.ae ? 2 : 0) | (t?.xe ?? 0),
-		ye: t?.equals ?? so,
+		id: ie(t, n, W),
+		l: (n ? 4 : 0) | !!t?.ownedWrite | (!W || t?.lazy ? 32 : 0) | (t?.sync ? 64 : 0) | (t?.ae ? 2 : 0) | (t?.xe ?? 0),
+		ye: t?.equals ?? uo,
 		ke: null,
-		A: K?.A ?? v,
+		A: W?.A ?? v,
 		be: 0,
 		X: e,
 		le: r ? t.loadingValue : void 0,
@@ -789,21 +789,21 @@ function ha(e, t) {
 		de: 0,
 		o: null,
 		Ze: null,
-		_parent: K,
+		_parent: W,
 		Ge: null,
 		Me: null,
 		pe: null,
 		R: t?.lazy ? 512 : 0,
 		m: r ? 0 : 4,
-		ie: B,
+		ie: z,
 		ue: _,
 		we: -1,
 		Ie: r,
 		T: null
 	};
-	return t?.unobserved && (J(i).Ye = t.unobserved), oo(i, t), i;
+	return t?.unobserved && (G(i).Ye = t.unobserved), lo(i, t), i;
 }
-function J(e) {
+function G(e) {
 	return e.T ?? (e.T = {
 		Ee: null,
 		Se: null,
@@ -824,33 +824,33 @@ function J(e) {
 		Te: null
 	});
 }
-function ga(e, t) {
-	e.R |= 128, (t.m & 4 || e.i !== 1) && ut(I(t), !e.i && e.m & 4 || me?.(e));
+function to(e, t) {
+	e.R |= 128, (t.m & 4 || e.i !== 1) && dt(F(t), !e.i && e.m & 4 || he?.(e));
 }
-function _a(e, t) {
-	let n = rt && e.l & 32768, r = oe && N !== null;
-	if (!(n && st(e, t)) && !((!r || e.m & 4 && t.m & 1) && !n && (!(e.l & 1 << 23) || t.l & 1024))) {
-		let a = I(t);
-		if (r && N.over && L(N.over) === a && !n) return !1;
-		if (!(!r && a === P && !n || eo(e, a))) return function(e, t) {
+function no(e, t) {
+	let n = it && e.l & 32768, r = se && M !== null;
+	if (!(n && ct(e, t)) && !((!r || e.m & 4 && t.m & 1) && !n && (!(e.l & 1 << 23) || t.l & 1024))) {
+		let a = F(t);
+		if (r && M.over && I(M.over) === a && !n) return !1;
+		if (!(!r && a === N && !n || ro(e, a))) return function(e, t) {
 			t.fn.push(e), e.R |= i;
-		}(e, a), (r || n) && fe(e, t), !0;
+		}(e, a), (r || n) && pe(e, t), !0;
 	}
-	return ga(e, t), !1;
+	return to(e, t), !1;
 }
-function eo(e, t) {
-	return (e.m & 4 || e.l & 1048576) && e.l & 256 && I(e) === t;
+function ro(e, t) {
+	return (e.m & 4 || e.l & 1048576) && e.l & 256 && F(e) === t;
 }
-function to(e) {
+function io(e) {
 	return e !== null && e.Qe ? e.Ke : e;
 }
-function no(e, t, n, r, i) {
+function ao(e, t, n, r, i) {
 	let a = i?.transparent ?? !1, o = {
-		id: E(i, a, K),
+		id: ie(i, a, W),
 		l: r << 23 | (a ? 4 : 0) | !!i?.ownedWrite | (i?.sync ? 64 : 0) | (i?.xe ?? 0),
 		ye: !1,
 		ke: null,
-		A: K?.A ?? v,
+		A: W?.A ?? v,
 		be: 0,
 		X: e,
 		le: void 0,
@@ -862,13 +862,13 @@ function no(e, t, n, r, i) {
 		de: 0,
 		o: null,
 		Ze: null,
-		_parent: K,
+		_parent: W,
 		Ge: null,
 		Me: null,
 		pe: null,
 		R: 512,
 		m: 4,
-		ie: B,
+		ie: z,
 		ue: _,
 		we: -1,
 		Ie: !1,
@@ -880,43 +880,43 @@ function no(e, t, n, r, i) {
 		i: r,
 		T: null
 	};
-	return i?.unobserved && (J(o).Ye = i.unobserved), oo(o, ao), o;
+	return i?.unobserved && (G(o).Ye = i.unobserved), lo(o, co), o;
 }
-var ro = null;
-function io(e) {
-	return e.i ? ro : null;
+var oo = null;
+function so(e) {
+	return e.i ? oo : null;
 }
-var ao = { lazy: !0 };
-function oo(e, t) {
+var co = { lazy: !0 };
+function lo(e, t) {
 	e.We = e;
-	let n = to(K);
-	K && w(K, e), n && (e.he = n.he + 1), ct?.(e), !t?.lazy && q(e, !0);
+	let n = io(W);
+	W && w(W, e), n && (e.he = n.he + 1), lt?.(e), !t?.lazy && ga(e, !0);
 }
-function so(e, t) {
+function uo(e, t) {
 	return e === t;
 }
-var co = null;
-function lo(e, t) {
-	let n = G;
-	G = !1;
+var fo = null;
+function po(e, t) {
+	let n = U;
+	U = !1;
 	try {
 		return e();
 	} finally {
-		G = n;
+		U = n;
 	}
 }
-var uo = 0;
-function fo(e) {
-	let t = uo;
-	uo = K;
+var mo = 0;
+function ho(e) {
+	let t = mo;
+	mo = W;
 	try {
-		lo(e);
+		po(e);
 	} finally {
-		uo = t;
+		mo = t;
 	}
 }
-function po(e, t) {
-	if (e.R & 512) e.R &= -513, q(e, !0);
+function go(e, t) {
+	if (e.R & 512) e.R &= -513, ga(e, !0);
 	else if (e.R & 64 && e.l & 32) {
 		let t = e._parent;
 		if (t !== null) {
@@ -926,111 +926,111 @@ function po(e, t) {
 			}
 			e.R & 32 || w(t, e);
 		}
-		q(e, !0);
+		ga(e, !0);
 	}
 }
-var mo = !1, ho = [];
-function go() {
-	if (mo = !1, ho.length !== 0) {
-		for (let e of ho) e.l &= ~g;
-		ho.length = 0;
+var _o = !1, es = [];
+function ts() {
+	if (_o = !1, es.length !== 0) {
+		for (let e of es) e.l &= ~g;
+		es.length = 0;
 	}
 }
-function _o(e) {
-	let t = to(K);
-	if (co !== null) return co(e, t);
-	if (typeof e.X == "function" && po(e), !e.X && e.T?.De === void 0 && (!mo || e.ue === _) && !(e.l & 2048)) return t && (G && fi(e, t), e.l & 256 && !(t.l & 16) && _a(t, e)) || !t || e.ue === _ || t.l & 16 || e.ue === e.le && Object.is(e.ue, e.le) ? e.le : (ts(t), e.ue);
+function ns(e) {
+	let t = io(W);
+	if (fo !== null) return fo(e, t);
+	if (typeof e.X == "function" && go(e), !e.X && e.T?.De === void 0 && (!_o || e.ue === _) && !(e.l & 2048)) return t && (U && pi(e, t), e.l & 256 && !(t.l & 16) && no(t, e)) || !t || e.ue === _ || t.l & 16 || e.ue === e.le && Object.is(e.ue, e.le) ? e.le : (is(t), e.ue);
 	let n = !1, r;
-	if (t && (G && (r = fi(e, t), e.X && function(e, t) {
-		e.he >= z.Fe || e.R & 1 ? (_r(t), gr(z), ma(e)) : t.l & 65536 && ma(e);
+	if (t && (U && (r = pi(e, t), e.X && function(e, t) {
+		e.he >= R.Fe || e.R & 1 ? (ei(t), _r(R), _a(e)) : t.l & 65536 && _a(e);
 		let n = e.he;
-		e._parent === t ? e.R |= f : n >= t.he && ni(t, t.he = n + 1);
-	}(e, t)), e.l & 256 && !(e.l & 2048) && !(t.l & 16) && (e.m & 4 ? ga(t, e) : n = _a(t, e))), e.m & 1 && !n) {
+		e._parent === t ? e.R |= f : n >= t.he && ri(t, t.he = n + 1);
+	}(e, t)), e.l & 256 && !(e.l & 2048) && !(t.l & 16) && (e.m & 4 ? to(t, e) : n = no(t, e))), e.m & 1 && !n) {
 		if (t) {
-			if (!(t.l & 16 || uo !== 0 && !G) || e.m & 4) throw !G && e !== t && fi(e, t), e.T?.U;
+			if (!(t.l & 16 || mo !== 0 && !U) || e.m & 4) throw !U && e !== t && pi(e, t), e.T?.U;
 		} else if (e.m & 4) throw e.T?.U;
 	}
 	if (e.X && e.m & 2) {
-		if (r && e.ie < B && !(e.R & 32)) return q(e), _o(e);
-		throw !n && e.l & 2097152 && es(e, t), e.T?.U;
+		if (r && e.ie < z && !(e.R & 32)) return ga(e), ns(e);
+		throw !n && e.l & 2097152 && rs(e, t), e.T?.U;
 	}
 	(n || !t) && function(e) {
 		if (e.T?.Te) throw e.T.Te;
 	}(e);
-	let i = es(e, n ? null : t);
-	return !t && typeof e.X == "function" && e.l & 32 && !(e.m & 1) && !e.o && (ui.add(e), V()), i;
+	let i = rs(e, n ? null : t);
+	return !t && typeof e.X == "function" && e.l & 32 && !(e.m & 1) && !e.o && (di.add(e), B()), i;
 }
-function es(t, n) {
+function rs(t, n) {
 	if (t.ue !== _ && t.m & 4 && (!n || n.l & 16)) {
-		if (uo !== 0) {
-			let e = to(K);
-			if (e && t.l & 256 && eo(e, I(t))) return t.ue;
+		if (mo !== 0) {
+			let e = io(W);
+			if (e && t.l & 256 && ro(e, F(t))) return t.ue;
 		}
 		throw new e(null);
 	}
-	let r = n && mo ? U.Y || t.ue === _ || t.l & 4194304 ? _ : t.l & 256 ? t.T.Be === B ? t.T.je : _ : t.le : _;
+	let r = n && _o ? H.Y || t.ue === _ || t.l & 4194304 ? _ : t.l & 256 ? t.T.Be === z ? t.T.je : _ : t.le : _;
 	if (r !== _) return function(e) {
 		return e.R |= a, !0;
 	}(n), r;
 	if (function(e, t) {
 		return !t || e.ue === _ || t.l & 16;
 	}(t, n)) return t.le;
-	if (ts(n, t), t.l & 2097152) throw t.ue;
+	if (is(n, t), t.l & 2097152) throw t.ue;
 	return t.ue;
 }
-function ts(e, t) {
+function is(e, t) {
 	t?.m & 4 || (e.R |= s);
 }
-var ns = null;
-function rs(t, n, r) {
-	if (t.ye === so) return n === r;
+var as = null;
+function os(t, n, r) {
+	if (t.ye === uo) return n === r;
 	try {
 		return t.ye && t.ye(n, r);
 	} catch (n) {
-		if (!(n instanceof e)) return da(t, 2, n), !0;
+		if (!(n instanceof e)) return pa(t, 2, n), !0;
 	}
 }
-function is(e, t) {
-	ns !== null && ns(e);
+function ss(e, t) {
+	as !== null && as(e);
 	let n = e.ue === _ ? e.le : e.ue;
-	if (typeof t == "function" && (t = t(n)), e.l & 256 && R(I(e)), !(e.m & 4 || e.T?.Te || !rs(e, n, t))) return t;
+	if (typeof t == "function" && (t = t(n)), e.l & 256 && L(F(e)), !(e.m & 4 || e.T?.Te || !os(e, n, t))) return t;
 	let r = e.ue !== _;
-	return r ? e.l & 256 && !U.Y && function(e) {
+	return r ? e.l & 256 && !H.Y && function(e) {
 		let t = e.T;
-		t.Be !== B && (t.je = e.ue, t.Be = B, mo = !0);
-	}(e) : er(e), e.ue = t, K !== null && function(e) {
-		U.Y || e.l & 4194304 || (e.l |= g, ho.push(e));
-	}(e), e.X !== void 0 && (e.ie = B), r && e.we === tr || (rr(e), V()), t;
+		t.Be !== z && (t.je = e.ue, t.Be = z, _o = !0);
+	}(e) : tr(e), e.ue = t, W !== null && function(e) {
+		H.Y || e.l & 4194304 || (e.l |= g, es.push(e));
+	}(e), e.X !== void 0 && (e.ie = z), r && e.we === nr || (ir(e), B()), t;
 }
-function as(e, t) {
-	let n = e.l & 256 && !(e.R & 1024) && I(e) !== P;
+function cs(e, t) {
+	let n = e.l & 256 && !(e.R & 1024) && F(e) !== N;
 	if (n && typeof t == "function") {
 		let n = t(e.le);
 		t = () => n;
 	}
-	return e.m & 2 && (e.T.Te = e.T.U, da(e, 0)), t = is(e, t), e.l &= ~h, n ? (e.R = e.R & -2 | 2, pr(e, z), V()) : e.ue !== _ && (e.R |= r), t;
+	return e.m & 2 && (e.T.Te = e.T.U, pa(e, 0)), t = ss(e, t), e.l &= ~h, n ? (e.R = e.R & -2 | 2, mr(e, R), B()) : e.ue !== _ && (e.R |= r), t;
 }
-function os(e, t, n) {
-	let r = K, i = G;
-	K = e, G = !1;
+function ls(e, t, n) {
+	let r = W, i = U;
+	W = e, U = !1;
 	try {
 		return n === void 0 ? t() : t(n);
 	} finally {
-		K = r, G = i;
+		W = r, U = i;
 	}
 }
 // node_modules/@solidjs/signals/dist/prod/core/identities.js
-var ss = null;
+var us = null;
 // node_modules/@solidjs/signals/dist/prod/core/effect.js
-function cs(e, t, n, r) {
-	let i = no(e, t, n, r?.user ? 2 : 1, r);
-	q(i, !0), r?.defer ? ar(i) : i.ue === _ && (i.T?.Re?.P || i.i === 2 || r?.schedule ? U.enqueue(i.i, i, i.T?.Re) : us(i, 0));
+function ds(e, t, n, r) {
+	let i = ao(e, t, n, r?.user ? 2 : 1, r);
+	ga(i, !0), r?.defer ? or(i) : i.ue === _ && (i.T?.Re?.P || i.i === 2 || r?.schedule ? H.enqueue(i.i, i, i.T?.Re) : ps(i, 0));
 }
-function ls(e, t, n) {
-	if (!U.notify(e, 2, 2)) throw fn(t), t;
+function fs(e, t, n) {
+	if (!H.notify(e, 2, 2)) throw pn(t), t;
 }
-function us(e, r) {
-	if (!e.Ae || e.R & 64 || r && _e?.(e) || r && ot?.(e)) return;
+function ps(e, r) {
+	if (!e.Ae || e.R & 64 || r && et?.(e) || r && st?.(e)) return;
 	if (e.m & 2 && e.i === 2) {
 		let t = n(e.T?.U);
 		e.ge = e.le, e.Ae = !1;
@@ -1040,7 +1040,7 @@ function us(e, r) {
 				e.ze = void 0, t?.();
 			}) : console.error(t);
 		} catch (t) {
-			ls(e, t);
+			fs(e, t);
 		}
 		return;
 	}
@@ -1051,35 +1051,35 @@ function us(e, r) {
 		let t = e.qe(e.le, e.ge);
 		e.ze = typeof t == "function" ? t : void 0;
 	} catch (n) {
-		J(e).U = new t(e, n), e.m |= 2, ls(e, n);
+		G(e).U = new t(e, n), e.m |= 2, fs(e, n);
 	} finally {
-		e.ge = e.le, e.Ae = !1, i && ai(e);
+		e.ge = e.le, e.Ae = !1, i && oi(e);
 	}
 }
-pn.q = us, function(e) {
-	ro = e;
+mn.q = ps, function(e) {
+	oo = e;
 }(function() {
 	let e = this.m, t = this.T?.U;
 	if (e & 2) {
-		if (U.notify(this, 1, 0), this.i === 2) {
-			this.m & 2 && ir(this);
+		if (H.notify(this, 1, 0), this.i === 2) {
+			this.m & 2 && ar(this);
 			return;
 		}
-		ls(this, n(t));
-	} else this.i === 2 ? e & 1 && this.Ae && !t?.source?.T?.Ve && (J(this).fe = !(this.Ae = !1)) : this.i === 1 && U.notify(this, 3, e, t);
+		fs(this, n(t));
+	} else this.i === 2 ? e & 1 && this.Ae && !t?.source?.T?.Ve && (G(this).fe = !(this.Ae = !1)) : this.i === 1 && H.notify(this, 3, e, t);
 });
 // node_modules/@solidjs/signals/dist/prod/store/types.js
-var ds = Symbol(0), fs = Symbol(0), ps = Symbol(0), ms = null;
-function hs(e) {
+var ms = Symbol(0), hs = Symbol(0), gs = Symbol(0), _s = null;
+function ec(e) {
 	return Reflect.ownKeys(e).filter((t) => Object.prototype.propertyIsEnumerable.call(e, t));
 }
 // node_modules/@solidjs/signals/dist/prod/signals.js
-function gs(e) {
-	let t = _o.bind(null, e);
+function tc(e) {
+	let t = ns.bind(null, e);
 	return t[y] = e, t;
 }
 // node_modules/@solidjs/signals/dist/prod/flatten.js
-function _s(e, t) {
+function nc(e, t) {
 	if (typeof e == "function" && !e.length) {
 		if (t?.doNotUnwrap) return e;
 		do
@@ -1089,9 +1089,9 @@ function _s(e, t) {
 	if (!t?.skipNonRendered || e != null && e !== !0 && e !== !1 && e !== "") {
 		if (Array.isArray(e)) {
 			let n = [];
-			return ec(e, n, t) ? () => {
+			return rc(e, n, t) ? () => {
 				let e = [];
-				return ec(n, e, {
+				return rc(n, e, {
 					...t,
 					doNotUnwrap: !1
 				}), e;
@@ -1100,7 +1100,7 @@ function _s(e, t) {
 		return e;
 	}
 }
-function ec(t, n = [], r) {
+function rc(t, n = [], r) {
 	let i = null, a = !1;
 	for (let o = 0; o < t.length; o++) try {
 		let e = t[o];
@@ -1113,7 +1113,7 @@ function ec(t, n = [], r) {
 				e = e();
 			while (typeof e == "function" && !e.length);
 		}
-		Array.isArray(e) ? a = ec(e, n, r) || a : r?.skipNonRendered && (e == null || e === !0 || e === !1 || e === "") || n.push(e);
+		Array.isArray(e) ? a = rc(e, n, r) || a : r?.skipNonRendered && (e == null || e === !0 || e === !1 || e === "") || n.push(e);
 	} catch (t) {
 		if (!(t instanceof e)) throw t;
 		i = t;
@@ -1121,140 +1121,140 @@ function ec(t, n = [], r) {
 	if (i) throw i;
 	return a;
 }
-var tc = Object.freeze({});
-function nc(e, t) {
-	return t === 3 ? (e = e()) || tc : e;
+var ic = Object.freeze({});
+function ac(e, t) {
+	return t === 3 ? (e = e()) || ic : e;
 }
-var rc = class {
+var oc = class {
 	constructor(e, t, n) {
-		j(this, "source", void 0), j(this, "kind", void 0), j(this, "hidden", void 0), j(this, "table", 0), j(this, "keys", void 0), j(this, "descs", void 0), this.source = e, this.kind = t, this.hidden = n;
+		A(this, "source", void 0), A(this, "kind", void 0), A(this, "hidden", void 0), A(this, "table", 0), A(this, "keys", void 0), A(this, "descs", void 0), this.source = e, this.kind = t, this.hidden = n;
 	}
 };
-function ic(e, t) {
+function sc(e, t) {
 	let n = e.hidden;
 	return typeof n == "function" ? n(t) : n.includes(t);
 }
-function ac(e) {
-	return nc(e.source, e.kind);
+function cc(e) {
+	return ac(e.source, e.kind);
 }
-function oc(e) {
-	return e[fs];
+function lc(e) {
+	return e[hs];
 }
-function sc(e, t) {
+function uc(e, t) {
 	if (t === 0) return Object.keys(e);
-	if (t === 2 || e[ds] === e) {
-		let t = e[ps];
-		return t?.p === e ? ms(t) : Reflect.ownKeys(e);
+	if (t === 2 || e[ms] === e) {
+		let t = e[gs];
+		return t?.p === e ? _s(t) : Reflect.ownKeys(e);
 	}
 	return Object.keys(e);
 }
-function cc(e, t) {
+function dc(e, t) {
 	if (t === 1) {
 		if (e.kind === 4) return function(e, t, n) {
 			let r = [];
-			return cl(e, n === void 0 ? void 0 : [n], t, r, null), r;
+			return dl(e, n === void 0 ? void 0 : [n], t, r, null), r;
 		}(e.source, !1, e);
-		let t = sc(ac(e), e.kind), n = [];
-		for (let r = 0; r < t.length; r++) ic(e, t[r]) || n.push(t[r]);
+		let t = uc(cc(e), e.kind), n = [];
+		for (let r = 0; r < t.length; r++) sc(e, t[r]) || n.push(t[r]);
 		return n;
 	}
-	return sc(nc(e, t), t);
+	return uc(ac(e, t), t);
 }
-function lc(e, t, n) {
-	return t === 1 ? ic(e, n) ? !1 : e.kind === 4 ? sl(e.source, n) : n in ac(e) : n in nc(e, t);
+function fc(e, t, n) {
+	return t === 1 ? sc(e, n) ? !1 : e.kind === 4 ? ul(e.source, n) : n in cc(e) : n in ac(e, t);
 }
-function uc(e, t, n) {
-	return t === 1 ? ic(e, n) ? void 0 : e.kind === 4 ? function(e, t) {
-		let n = ol(e, t);
-		return n === al ? void 0 : n;
-	}(e.source, n) : ac(e)[n] : nc(e, t)[n];
+function pc(e, t, n) {
+	return t === 1 ? sc(e, n) ? void 0 : e.kind === 4 ? function(e, t) {
+		let n = ll(e, t);
+		return n === cl ? void 0 : n;
+	}(e.source, n) : cc(e)[n] : ac(e, t)[n];
 }
-function dc(e, t) {
-	return t === 0 ? !0 : t === 1 ? e.kind === 0 || e.kind === 4 && fc(e.source) : !1;
+function mc(e, t) {
+	return t === 0 ? !0 : t === 1 ? e.kind === 0 || e.kind === 4 && hc(e.source) : !1;
 }
-function fc(e) {
+function hc(e) {
 	let t = e.sources, n = e.kinds;
-	for (let e = 0; e < t.length; e++) if (!dc(t[e], n[e])) return !1;
+	for (let e = 0; e < t.length; e++) if (!mc(t[e], n[e])) return !1;
 	return !0;
 }
-function pc(e) {
-	if (!(ds in e)) return !0;
-	let t = oc(e);
-	return t instanceof mc ? fc(t) : t !== void 0 && dc(t, 1);
+function gc(e) {
+	if (!(ms in e)) return !0;
+	let t = lc(e);
+	return t instanceof _c ? hc(t) : t !== void 0 && mc(t, 1);
 }
-var mc = class {
+var _c = class {
 	constructor(e, t) {
-		j(this, "sources", void 0), j(this, "kinds", void 0), j(this, "table", 0), j(this, "keys", void 0), j(this, "descs", void 0), this.sources = e, this.kinds = t;
+		A(this, "sources", void 0), A(this, "kinds", void 0), A(this, "table", 0), A(this, "keys", void 0), A(this, "descs", void 0), this.sources = e, this.kinds = t;
 	}
 };
-function hc(e) {
-	return e && ds in e ? e[fs] : void 0;
+function el(e) {
+	return e && ms in e ? e[hs] : void 0;
 }
-function gc(e) {
-	if (!e || !(ds in e)) return;
-	let t = oc(e);
-	return t instanceof rc ? rl(t) : t === void 0 ? void 0 : _c(t);
+function tl(e) {
+	if (!e || !(ms in e)) return;
+	let t = lc(e);
+	return t instanceof oc ? ol(t) : t === void 0 ? void 0 : nl(t);
 }
-function _c(e) {
+function nl(e) {
 	let t = e.table;
 	if (typeof t != "object") {
 		let n = e.sources, r = e.kinds;
-		for (let t = 0; t < n.length; t++) if (!dc(n[t], r[t])) {
+		for (let t = 0; t < n.length; t++) if (!mc(n[t], r[t])) {
 			e.table = null;
 			return;
 		}
-		t = /* @__PURE__ */ new Map(), el(t, e, void 0), e.table = t;
+		t = /* @__PURE__ */ new Map(), rl(t, e, void 0), e.table = t;
 	}
 	return t === null ? void 0 : t;
 }
-function el(e, t, n) {
+function rl(e, t, n) {
 	let r = t.sources, i = t.kinds;
 	for (let t = 0; t < r.length; t++) {
 		let a = r[t];
 		if (i[t] === 1) {
 			if (a.kind === 4) {
-				n === void 0 ? n = [a] : n.push(a), el(e, a.source, n), n.pop();
+				n === void 0 ? n = [a] : n.push(a), rl(e, a.source, n), n.pop();
 				continue;
 			}
 			let t = a.source, r = Reflect.ownKeys(t);
 			for (let i = 0; i < r.length; i++) {
 				let o = r[i];
-				!ic(a, o) && !tl(n, o) && nl(e, o, t);
+				!sc(a, o) && !il(n, o) && al(e, o, t);
 			}
 		} else {
 			let t = Reflect.ownKeys(a);
 			for (let r = 0; r < t.length; r++) {
 				let i = t[r];
-				tl(n, i) || nl(e, i, a);
+				il(n, i) || al(e, i, a);
 			}
 		}
 	}
 }
-function tl(e, t) {
+function il(e, t) {
 	if (e !== void 0) {
-		for (let n = e.length - 1; n >= 0; n--) if (ic(e[n], t)) return !0;
+		for (let n = e.length - 1; n >= 0; n--) if (sc(e[n], t)) return !0;
 	}
 	return !1;
 }
-function nl(e, t, n) {
+function al(e, t, n) {
 	e.has(t) && e.delete(t), e.set(t, n);
 }
-function rl(e) {
+function ol(e) {
 	let t = e.table;
 	if (typeof t != "object") {
 		let n = e.source;
 		if (e.kind === 4) {
-			if (!fc(n)) {
+			if (!hc(n)) {
 				e.table = null;
 				return;
 			}
-			t = /* @__PURE__ */ new Map(), el(t, n, [e]);
+			t = /* @__PURE__ */ new Map(), rl(t, n, [e]);
 		} else if (e.kind === 0) {
 			t = /* @__PURE__ */ new Map();
 			let r = Reflect.ownKeys(n);
 			for (let i = 0; i < r.length; i++) {
 				let a = r[i];
-				ic(e, a) || t.set(a, n);
+				sc(e, a) || t.set(a, n);
 			}
 		} else {
 			e.table = null;
@@ -1264,16 +1264,16 @@ function rl(e) {
 	}
 	return t === null ? void 0 : t;
 }
-function il(e) {
+function sl(e) {
 	let t = e.table;
 	return typeof t == "object" && t ? t : void 0;
 }
-var al = Symbol();
-function ol(e, t) {
-	let n = il(e);
+var cl = Symbol();
+function ll(e, t) {
+	let n = sl(e);
 	if (n !== void 0) {
 		let e = n.get(t);
-		return e === void 0 ? al : e[t];
+		return e === void 0 ? cl : e[t];
 	}
 	let r = e.sources, i = e.kinds;
 	for (let e = r.length - 1; e >= 0; e--) {
@@ -1283,96 +1283,96 @@ function ol(e, t) {
 			if (t in n) return n[t];
 		} else if (n === 1) {
 			let n = r[e];
-			if (ic(n, t)) continue;
+			if (sc(n, t)) continue;
 			if (n.kind === 4) {
-				let e = ol(n.source, t);
-				if (e !== al) return e;
+				let e = ll(n.source, t);
+				if (e !== cl) return e;
 				continue;
 			}
-			let i = ac(n);
+			let i = cc(n);
 			if (t in i) return i[t];
 		} else {
-			let i = nc(r[e], n);
+			let i = ac(r[e], n);
 			if (t in i) return i[t];
 		}
 	}
-	return al;
+	return cl;
 }
-function sl(e, t) {
-	let n = il(e);
+function ul(e, t) {
+	let n = sl(e);
 	if (n !== void 0) return n.has(t);
 	let r = e.sources, i = e.kinds;
-	for (let e = r.length - 1; e >= 0; e--) if (lc(r[e], i[e], t)) return !0;
+	for (let e = r.length - 1; e >= 0; e--) if (fc(r[e], i[e], t)) return !0;
 	return !1;
 }
-function cl(e, t, n, r, i) {
+function dl(e, t, n, r, i) {
 	let a = e.sources, o = e.kinds;
 	for (let e = 0; e < a.length; e++) {
 		let s = a[e], c = o[e], l;
 		if (c === 1) {
 			if (s.kind === 4) {
-				t === void 0 ? t = [s] : t.push(s), cl(s.source, t, n, r, i), t.pop();
+				t === void 0 ? t = [s] : t.push(s), dl(s.source, t, n, r, i), t.pop();
 				continue;
 			}
 			l = s, c = s.kind, s = s.source;
 		}
-		s = nc(s, c);
-		let u = n ? hs(s) : sc(s, c);
+		s = ac(s, c);
+		let u = n ? ec(s) : uc(s, c);
 		for (let e = 0; e < u.length; e++) {
 			let n = u[e];
-			l !== void 0 && ic(l, n) || tl(t, n) || ll(r, i, n, s);
+			l !== void 0 && sc(l, n) || il(t, n) || fl(r, i, n, s);
 		}
 	}
 }
-function ll(e, t, n, r) {
+function fl(e, t, n, r) {
 	let i = e.indexOf(n);
 	i !== -1 && (e.splice(i, 1), t !== null && t.splice(i, 1)), e.push(n), t !== null && t.push(r);
 }
 // node_modules/solid-js/dist/solid.js
-var ul = {
+var pl = {
 	hydrating: !1,
 	registry: void 0,
 	done: !1
-}, dl = (...e) => function(e, t) {
-	return gs(ha(e, t));
-}(...e), fl = function(e, t) {
+}, ml = (...e) => function(e, t) {
+	return tc(eo(e, t));
+}(...e), hl = function(e, t) {
 	if (typeof e == "function") {
-		let n = ha(e, t);
-		return n.l &= -33, [gs(n), as.bind(null, n)];
+		let n = eo(e, t);
+		return n.l &= -33, [tc(n), cs.bind(null, n)];
 	}
 	let n = function(e, t) {
 		let n = {
-			ye: t?.equals ?? so,
+			ye: t?.equals ?? uo,
 			l: +!!t?.ownedWrite | (t?.ae ? 2 : 0),
 			le: e,
 			o: null,
 			Ze: null,
-			ie: B,
+			ie: z,
 			ue: _,
 			we: -1,
 			T: null
 		};
-		return t?.unobserved && (J(n).Ye = t.unobserved), n;
+		return t?.unobserved && (G(n).Ye = t.unobserved), n;
 	}(e, t);
-	return ss !== null && ss(n), [gs(n), is.bind(null, n)];
-}, pl = function(e, t) {
-	let n = ie(t);
-	return os(n, e, k.bind(n, !0));
-}, ml = function(e, t, n) {
-	cs(e, t, void 0, n);
-}, hl = (...e) => function(e, t, n) {
-	cs(e, t.effect || t, t.error, {
+	return us !== null && us(n), [tc(n), ss.bind(null, n)];
+}, gl = function(e, t) {
+	let n = ae(t);
+	return ls(n, e, O.bind(n, !0));
+}, _l = function(e, t, n) {
+	ds(e, t, void 0, n);
+}, eu = (...e) => function(e, t, n) {
+	ds(e, t.effect || t, t.error, {
 		user: !0,
 		...n
 	});
 }(...e);
-function gl(e, t, n, r) {
-	return lo(() => e(t || {}));
+function tu(e, t, n, r) {
+	return po(() => e(t || {}));
 }
 // node_modules/solid-js/dist/internal.js
-var _l = function() {
-	return K.R & i;
-}, eu = ul, tu = {
+var nu = function() {
+	return W.R & i;
+}, ru = pl, iu = {
 	INPUT: {
 		value: 1,
 		defaultValue: 2,
@@ -1397,12 +1397,12 @@ var _l = function() {
 		muted: 1,
 		defaultMuted: 2
 	}
-}, nu = /*#__PURE__*/ new Set([
+}, au = /*#__PURE__*/ new Set([
 	"innerHTML",
 	"textContent",
 	"innerText",
 	"children"
-]), Y = /*#__PURE__*/ Symbol("slot"), ru = /*#__PURE__*/ Symbol("index"), iu = /*#__PURE__*/ new Set([
+]), K = /*#__PURE__*/ Symbol("slot"), ou = /*#__PURE__*/ Symbol("index"), su = /*#__PURE__*/ new Set([
 	"beforeinput",
 	"click",
 	"dblclick",
@@ -1425,37 +1425,37 @@ var _l = function() {
 	"touchend",
 	"touchmove",
 	"touchstart"
-]), au = {
+]), cu = {
 	svg: "http://www.w3.org/2000/svg",
 	mathml: "http://www.w3.org/1998/Math/MathML",
 	xlink: "http://www.w3.org/1999/xlink",
 	xml: "http://www.w3.org/XML/1998/namespace"
-}, ou = {
+}, lu = {
 	transparent: !0,
 	sync: !0
-}, su = { sync: !0 };
-function cu(e, t, n) {
-	ml(e, t, n ? {
+}, uu = { sync: !0 };
+function du(e, t, n) {
+	_l(e, t, n ? {
 		sync: !0,
 		...n,
 		transparent: !n.scope
-	} : ou);
+	} : lu);
 }
-function lu(e) {
-	return D() ? dl(() => e(), su) : e;
+function fu(e) {
+	return E() ? ml(() => e(), uu) : e;
 }
-function uu(e, t, n, r) {
+function pu(e, t, n, r) {
 	let i = n.length, a = t.length, o = i, s = 0, c = 0, l, u, d, f;
 	for (; s < a && t[s] === n[c];) s++, c++;
 	if (s === a && c === o) return;
 	let p = e.moveBefore && e.isConnected, m = r || e, h = (t, n) => {
-		p && t.isConnected ? e.moveBefore(t, n) : e.insertBefore(t, n), (r || t[Y]) && (t[Y] = m);
+		p && t.isConnected ? e.moveBefore(t, n) : e.insertBefore(t, n), (r || t[K]) && (t[K] = m);
 	};
 	if (!a) {
 		for (let e of n) h(e, r);
 		return;
 	}
-	let g = (t) => t && t.parentNode === e && (!(t = t[Y]) || t === m), _ = (t) => {
+	let g = (t) => t && t.parentNode === e && (!(t = t[K]) || t === m), _ = (t) => {
 		for (; t < i && !g(n[t]);) t++;
 		return n[t] || (u && u.parentNode !== e ? r || null : u);
 	};
@@ -1469,118 +1469,118 @@ function uu(e, t, n, r) {
 		while (s < a - 1 && c < o && f === n[o - 1] && n[c] === t[a - 1]);
 		else if (c < o && f === n[o - 1] && t[s + 1] !== n[o - 2] && g(n[c]) && g(t[a - 1])) h(f, _(o)), s++, o--;
 		else {
-			if (!l) for (l = 1, d = c; d < o;) n[d][ru] = d++;
-			if ((d = f[ru]) >= 0 && n[d] === f) {
+			if (!l) for (l = 1, d = c; d < o;) n[d][ou] = d++;
+			if ((d = f[ou]) >= 0 && n[d] === f) {
 				if (c < d && d < o) {
 					let i = s, l = 1;
 					for (; ++i < a && i < o && t[i] === n[d + l];) l++;
 					if (l > d - c) for (; c < d;) h(n[c++], f);
 					else {
 						let t = n[c++];
-						s++, p ? h(t, f) : e.replaceChild(t, f), (r || t[Y]) && (t[Y] = m);
+						s++, p ? h(t, f) : e.replaceChild(t, f), (r || t[K]) && (t[K] = m);
 					}
 				} else s++;
 			} else f.remove(), s++;
 		}
 	}
 }
-var du = "_$$", fu = "_$SOLID_EVENT_OWNER", pu = Symbol(), mu = Object.prototype.hasOwnProperty, hu = {}, gu = /* @__PURE__ */ new Set(), _u = /* @__PURE__ */ new Map();
-function ed(e, t, n, r = {}) {
+var mu = "_$$", hu = "_$SOLID_EVENT_OWNER", gu = Symbol(), _u = Object.prototype.hasOwnProperty, ed = {}, td = /* @__PURE__ */ new Set(), nd = /* @__PURE__ */ new Map();
+function rd(e, t, n, r = {}) {
 	let i;
 	{
 		let e = t;
-		ad(e, e);
+		cd(e, e);
 	}
 	try {
-		pl((a) => {
-			i = a, r.onError && (D()[un] = r.onError);
+		gl((a) => {
+			i = a, r.onError && (E()[dn] = r.onError);
 			let o = e();
-			t === document ? cu(() => _s(o), () => {}) : Q(t, () => o, t.firstChild ? null : void 0, n, {
+			t === document ? du(() => nc(o), () => {}) : Y(t, () => o, t.firstChild ? null : void 0, n, {
 				...r.insertOptions,
 				schedule: !0
 			});
-		}, { id: r.renderId }), cr();
+		}, { id: r.renderId }), lr();
 	} catch (e) {
-		throw i && i(), id(t), e;
+		throw i && i(), sd(t), e;
 	}
 	return () => {
-		i(), id(t), t.textContent = "";
+		i(), sd(t), t.textContent = "";
 	};
 }
-function td(e, t, n) {
+function id(e, t, n) {
 	let r = document.createElement("template");
 	r.innerHTML = e;
 	let i = r.content.firstChild;
 	return n === 2 ? i.firstChild : i;
 }
-function nd(e, t) {
+function ad(e, t) {
 	let n;
-	return (r) => (n || (n = td(e, r, t)), t === 1 ? document.importNode(n, !0) : n.cloneNode(!0));
+	return (r) => (n || (n = id(e, r, t)), t === 1 ? document.importNode(n, !0) : n.cloneNode(!0));
 }
-function rd(e) {
-	for (let t of e) gu.has(t) || (gu.add(t), _u.forEach((e, n) => cd(t, n, e)));
+function od(e) {
+	for (let t of e) td.has(t) || (td.add(t), nd.forEach((e, n) => dd(t, n, e)));
 }
-function id(e) {
-	od(e, e);
+function sd(e) {
+	ld(e, e);
 }
-function ad(e, t = e) {
+function cd(e, t = e) {
 	if (!e || !t) return;
-	let n = _u.get(e);
-	n || _u.set(e, n = {
+	let n = nd.get(e);
+	n || nd.set(e, n = {
 		owners: /* @__PURE__ */ new Map(),
 		handlers: /* @__PURE__ */ new Map()
-	}), n.owners.set(t, (n.owners.get(t) || 0) + 1), gu.forEach((t) => cd(t, e, n));
+	}), n.owners.set(t, (n.owners.get(t) || 0) + 1), td.forEach((t) => dd(t, e, n));
 }
-function od(e, t = e) {
-	let n = _u.get(e);
+function ld(e, t = e) {
+	let n = nd.get(e);
 	if (!n) return;
 	let r = n.owners.get(t);
 	r > 1 ? n.owners.set(t, r - 1) : n.owners.delete(t), n.owners.size || (n.handlers.forEach((t, n) => {
-		e.removeEventListener(n, sd, !0), e.removeEventListener(n, t);
-	}), _u.delete(e));
+		e.removeEventListener(n, ud, !0), e.removeEventListener(n, t);
+	}), nd.delete(e));
 }
-function sd(e) {
-	delete e[fu];
+function ud(e) {
+	delete e[hu];
 }
-function cd(e, t, n) {
+function dd(e, t, n) {
 	if (n.handlers.has(e)) return;
-	let r = (e) => ap(e, t, n);
-	n.handlers.set(e, r), t.addEventListener(e, sd, !0), t.addEventListener(e, r);
+	let r = (e) => cp(e, t, n);
+	n.handlers.set(e, r), t.addEventListener(e, ud, !0), t.addEventListener(e, r);
 }
-var ld = (e) => e.nodeType === 11 ? e.host : void 0, ud = (e) => e._$host || e.parentNode || ld(e);
-function dd(e, t) {
+var fd = (e) => e.nodeType === 11 ? e.host : void 0, pd = (e) => e._$host || e.parentNode || fd(e);
+function md(e, t) {
 	let n = 0;
 	for (; e;) {
 		if (t.owners.has(e)) return {
 			owner: e,
 			distance: n
 		};
-		n++, e = ud(e);
+		n++, e = pd(e);
 	}
 }
-var fd = null, pd = [];
-function md(e, t) {
+var hd = null, gd = [];
+function _d(e, t) {
 	for (let n = 0; n < e.length; n++) e[n](t);
 }
-function hd(e, t) {
-	fd !== null && e._$claimed && pd.some((e) => e.includes(t.slice(t.indexOf(":") + 1))) && md(fd, e);
+function ef(e, t) {
+	hd !== null && e._$claimed && gd.some((e) => e.includes(t.slice(t.indexOf(":") + 1))) && _d(hd, e);
 }
-function gd(e, t, n) {
-	if (_f(e)) return;
+function tf(e, t, n) {
+	if (np(e)) return;
 	let r = t === "multiple" && e.localName === "select";
 	if (n == null || n === !1) e.removeAttribute(t);
 	else if (e.setAttribute(t, n === !0 ? "" : n), r && !e._$multiple) {
 		let t = e.options;
 		for (let e = 0; e < t.length; e++) t[e].defaultSelected && (t[e].selected = !0);
 	}
-	r && (e._$multiple = !0), hd(e, t);
+	r && (e._$multiple = !0), ef(e, t);
 }
-function _d(e, t, n, r) {
-	_f(e) || (r == null || r === !1 ? e.removeAttributeNS(t, n.indexOf(":") > -1 ? n.split(":").pop() : n) : e.setAttributeNS(t, n, r === !0 ? "" : r), hd(e, n));
+function nf(e, t, n, r) {
+	np(e) || (r == null || r === !1 ? e.removeAttributeNS(t, n.indexOf(":") > -1 ? n.split(":").pop() : n) : e.setAttributeNS(t, n, r === !0 ? "" : r), ef(e, n));
 }
-function ef(e, t, n) {
-	if (typeof t == "number" && (t = "" + t), typeof n == "number" && (n = "" + n), _f(e)) {
-		e._$classes = t && typeof t == "object" ? tp(t) : void 0;
+function rf(e, t, n) {
+	if (typeof t == "number" && (t = "" + t), typeof n == "number" && (n = "" + n), np(e)) {
+		e._$classes = t && typeof t == "object" ? ip(t) : void 0;
 		return;
 	}
 	if (t == null || t === !1) {
@@ -1592,11 +1592,11 @@ function ef(e, t, n) {
 		return;
 	}
 	let r;
-	typeof n == "string" ? (r = {}, e.removeAttribute("class")) : r = e._$classes || tp(n || {}), t = tp(t);
+	typeof n == "string" ? (r = {}, e.removeAttribute("class")) : r = e._$classes || ip(n || {}), t = ip(t);
 	let i = Object.keys(t), a = Object.keys(r), o, s;
 	for (o = 0, s = a.length; o < s; o++) {
 		let n = a[o];
-		n && n !== "undefined" && !mu.call(t, n) && e.classList.remove(n);
+		n && n !== "undefined" && !_u.call(t, n) && e.classList.remove(n);
 	}
 	for (o = 0, s = i.length; o < s; o++) {
 		let n = i[o], a = !!t[n];
@@ -1604,35 +1604,35 @@ function ef(e, t, n) {
 	}
 	e._$classes = t;
 }
-function tf(e, t, n, r) {
+function af(e, t, n, r) {
 	if (r) {
-		let r = du + t, i;
+		let r = mu + t, i;
 		Array.isArray(n) ? (i = n[1], e[r] = n[0]) : e[r] = n, e[`${r}Data`] = i;
 	} else {
 		if (Array.isArray(n)) {
 			let r = n[0], i = (t) => r.call(e, n[1], t);
-			return i[pu] = n, e.addEventListener(t, i), i;
+			return i[gu] = n, e.addEventListener(t, i), i;
 		}
 		return e.addEventListener(t, n, typeof n != "function" && n), n;
 	}
 }
-function nf(e, t, n) {
-	if (_f(e)) return;
+function of(e, t, n) {
+	if (np(e)) return;
 	if (!t) {
-		(n || e._$styles) && (gd(e, "style"), e._$styles = void 0);
+		(n || e._$styles) && (tf(e, "style"), e._$styles = void 0);
 		return;
 	}
 	let r = e.style;
 	if (typeof t == "string") return e._$styles = void 0, r.cssText = t;
 	typeof n == "string" && (r.cssText = "", n = void 0);
 	let i = e._$styles, a, o;
-	for (o in i || (i = e._$styles = n ? { ...n } : {}), i) mu.call(t, o) && t[o] != null || (r.removeProperty(o), delete i[o]);
-	for (o in t) mu.call(t, o) && (a = t[o]) != null && a !== i[o] && (r.setProperty(o, a), i[o] = a);
+	for (o in i || (i = e._$styles = n ? { ...n } : {}), i) _u.call(t, o) && t[o] != null || (r.removeProperty(o), delete i[o]);
+	for (o in t) _u.call(t, o) && (a = t[o]) != null && a !== i[o] && (r.setProperty(o, a), i[o] = a);
 }
-function rf(e) {
+function sf(e) {
 	if (typeof e != "object" || !e) return e;
-	if (Array.isArray(e)) return e.map(rf);
-	if (e[ds] !== e) return e;
+	if (Array.isArray(e)) return e.map(sf);
+	if (e[ms] !== e) return e;
 	let t = Reflect.ownKeys(e), n = {};
 	for (let r = 0; r < t.length; r++) {
 		let i = t[r];
@@ -1640,102 +1640,102 @@ function rf(e) {
 	}
 	return n;
 }
-function X(e, t, n, r, i, a) {
-	let o = {}, s = fd !== null && (e.localName === "a" || e.localName === "form") ? D() : void 0, c = 0, l = (t) => {
+function q(e, t, n, r, i, a) {
+	let o = {}, s = hd !== null && (e.localName === "a" || e.localName === "form") ? E() : void 0, c = 0, l = (t) => {
 		let n = t.ref;
-		n !== o.ref && (typeof n == "function" || Array.isArray(n)) && ff(() => n, e), rp = c, gf(e, t, !0, o, !0), rp = 0, s !== void 0 && function(e, t) {
-			return fd !== null && !e._$claimed && (e._$claimed = !0, t === void 0 ? md(fd, e) : os(t, () => md(fd, e))), e;
+		n !== o.ref && (typeof n == "function" || Array.isArray(n)) && hf(() => n, e), op = c, tp(e, t, !0, o, !0), op = 0, s !== void 0 && function(e, t) {
+			return hd !== null && !e._$claimed && (e._$claimed = !0, t === void 0 ? _d(hd, e) : ls(t, () => _d(hd, e))), e;
 		}(e, s);
 	}, u = (e) => () => {
 		let t = e();
-		return c = _l(), t;
+		return c = nu(), t;
 	};
-	if (Array.isArray(t)) return cu(u(() => lf({}, t, void 0, r)), l), !n && !(r !== void 0 && r("children")) && Q(e, () => {
+	if (Array.isArray(t)) return du(u(() => ff({}, t, void 0, r)), l), !n && !(r !== void 0 && r("children")) && Y(e, () => {
 		for (let e = t.length - 1; e >= 0; e--) {
-			let n = of(t[e]);
-			if (n && sf(n, "children")) return cf(n, "children");
+			let n = lf(t[e]);
+			if (n && uf(n, "children")) return df(n, "children");
 		}
 	}), o;
-	if (cu(u(() => {
-		let e = of(t), n = {}, i = gc(e);
-		if (i !== void 0) return af(n, i, r);
+	if (du(u(() => {
+		let e = lf(t), n = {}, i = tl(e);
+		if (i !== void 0) return cf(n, i, r);
 		if (e) {
-			let t = hc(e);
-			t instanceof rc ? df(n, t, 1, r) : t === void 0 ? df(n, e, ds in e ? 2 : 0, r) : lf(n, t.sources, t.kinds, r);
+			let t = el(e);
+			t instanceof oc ? mf(n, t, 1, r) : t === void 0 ? mf(n, e, ms in e ? 2 : 0, r) : ff(n, t.sources, t.kinds, r);
 		}
 		return n;
 	}), l), !n && !(r !== void 0 && r("children")) && t) {
-		if (typeof t != "function" && pc(t)) {
+		if (typeof t != "function" && gc(t)) {
 			let n = Object.getOwnPropertyDescriptor(t, "children");
-			n !== void 0 && (n.get === void 0 ? Q(e, n.value) : Q(e, () => t.children));
-		} else Q(e, () => {
-			let e = of(t);
-			return e && sf(e, "children") ? cf(e, "children") : void 0;
+			n !== void 0 && (n.get === void 0 ? Y(e, n.value) : Y(e, () => t.children));
+		} else Y(e, () => {
+			let e = lf(t);
+			return e && uf(e, "children") ? df(e, "children") : void 0;
 		});
 	}
 	return o;
 }
-function af(e, t, n) {
+function cf(e, t, n) {
 	for (let [r, i] of t) {
 		if (typeof r != "string" || r === "children" || n !== void 0 && n(r)) continue;
 		let t = i[r];
-		e[r] = r === "style" || r === "class" ? rf(t) : t;
+		e[r] = r === "style" || r === "class" ? sf(t) : t;
 	}
 	return e;
 }
-function of(e) {
+function lf(e) {
 	return typeof e == "function" ? e() : e;
 }
-function sf(e, t) {
-	let n = hc(e);
-	return n instanceof rc ? lc(n, 1, t) : t in e;
+function uf(e, t) {
+	let n = el(e);
+	return n instanceof oc ? fc(n, 1, t) : t in e;
 }
-function cf(e, t) {
-	let n = hc(e);
-	return n instanceof rc ? uc(n, 1, t) : e[t];
+function df(e, t) {
+	let n = el(e);
+	return n instanceof oc ? pc(n, 1, t) : e[t];
 }
-function lf(e, t, n, r) {
+function ff(e, t, n, r) {
 	let i = [], a = [];
-	for (let e = 0; e < t.length; e++) uf(i, a, t[e], n === void 0 ? 3 : n[e]);
-	for (let t = 0; t < i.length; t++) df(e, i[t], a[t], r, i, a, t + 1);
+	for (let e = 0; e < t.length; e++) pf(i, a, t[e], n === void 0 ? 3 : n[e]);
+	for (let t = 0; t < i.length; t++) mf(e, i[t], a[t], r, i, a, t + 1);
 	return e;
 }
-function uf(e, t, n, r) {
+function pf(e, t, n, r) {
 	if (r !== 3) {
 		e.push(n), t.push(r);
 		return;
 	}
-	if (!(n = of(n))) return;
-	let i = hc(n);
-	if (i instanceof rc) e.push(i), t.push(1);
+	if (!(n = lf(n))) return;
+	let i = el(n);
+	if (i instanceof oc) e.push(i), t.push(1);
 	else if (i !== void 0) {
 		let n = i.sources, r = i.kinds;
-		for (let i = 0; i < n.length; i++) uf(e, t, n[i], r[i]);
-	} else e.push(n), t.push(ds in n ? 2 : 0);
+		for (let i = 0; i < n.length; i++) pf(e, t, n[i], r[i]);
+	} else e.push(n), t.push(ms in n ? 2 : 0);
 }
-function df(e, t, n, r, i, a, o) {
-	let s = cc(t, n);
+function mf(e, t, n, r, i, a, o) {
+	let s = dc(t, n);
 	e: for (let c = 0; c < s.length; c++) {
 		let l = s[c];
 		if (typeof l != "string" || l === "children" || r !== void 0 && r(l)) continue;
 		if (i !== void 0) {
-			for (let e = o; e < i.length; e++) if (lc(i[e], a[e], l)) continue e;
+			for (let e = o; e < i.length; e++) if (fc(i[e], a[e], l)) continue e;
 		}
-		let u = uc(t, n, l);
-		e[l] = l === "style" || l === "class" ? rf(u) : u;
+		let u = pc(t, n, l);
+		e[l] = l === "style" || l === "class" ? sf(u) : u;
 	}
 }
-function ff(e, t) {
-	let n = lo(e);
-	n !== void 0 && fo(() => function(e, t) {
+function hf(e, t) {
+	let n = po(e);
+	n !== void 0 && ho(() => function(e, t) {
 		Array.isArray(e) ? e.flat(1e400).forEach((e) => e && e(t)) : e(t);
 	}(n, t));
 }
-var pf = { scope: !0 }, Z = null, mf = null, hf = null;
-function Q(e, t, n, r, i) {
+var gf = { scope: !0 }, J = null, _f = null, ep = null;
+function Y(e, t, n, r, i) {
 	let a = n !== void 0;
-	if (a && !r && (r = []), Z !== null && (r = Z.claimInitial(e, a, r)), typeof t != "function" && typeof (t = dp(t, r, a, !0)) != "function") {
-		sp(e, t, r, n), hf !== null && i && i.host && hf(t, i.host);
+	if (a && !r && (r = []), J !== null && (r = J.claimInitial(e, a, r)), typeof t != "function" && typeof (t = mp(t, r, a, !0)) != "function") {
+		up(e, t, r, n), ep !== null && i && i.host && ep(t, i.host);
 		return;
 	}
 	if (a && r.length === 0) {
@@ -1743,39 +1743,39 @@ function Q(e, t, n, r, i) {
 		e.insertBefore(t, n), r = [t];
 	}
 	let o = !1;
-	cu(() => {
-		Z !== null && (r = Z.reclaimRegion(r, e, n));
-		let s = dp(t(), r, a, !0), c = o;
-		return o = !0, typeof s == "function" ? (cu(() => (Z !== null && (r = Z.reclaimRegion(r, e, n)), dp(s, r, a)), (t) => {
-			r = sp(e, t, r, n), hf !== null && i && i.host && hf(r, i.host);
+	du(() => {
+		J !== null && (r = J.reclaimRegion(r, e, n));
+		let s = mp(t(), r, a, !0), c = o;
+		return o = !0, typeof s == "function" ? (du(() => (J !== null && (r = J.reclaimRegion(r, e, n)), mp(s, r, a)), (t) => {
+			r = up(e, t, r, n), ep !== null && i && i.host && ep(r, i.host);
 		}, c && !(i && i.schedule) ? {
 			...i,
 			schedule: !0
-		} : i), hu) : s;
+		} : i), ed) : s;
 	}, (t) => {
-		t !== hu && (r = sp(e, t, r, n), hf !== null && i && i.host && hf(r, i.host));
+		t !== ed && (r = up(e, t, r, n), ep !== null && i && i.host && ep(r, i.host));
 	}, t.$s ? i ? {
 		...i,
 		scope: !0
-	} : pf : i);
+	} : gf : i);
 }
-function gf(e, t, n, r = {}, i = !1) {
+function tp(e, t, n, r = {}, i = !1) {
 	let a = e.nodeName;
 	t || (t = {});
 	for (let n in r) if (!(n in t)) {
 		if (n === "children" || r[n] === null) continue;
-		r[n] = ip(e, n, null, r[n], i, a);
+		r[n] = sp(e, n, null, r[n], i, a);
 	}
-	for (let o in t) o === "children" ? n || sp(e, dp(t.children, void 0, !1)) : r[o] = ip(e, o, t[o], r[o], i, a);
+	for (let o in t) o === "children" ? n || up(e, mp(t.children, void 0, !1)) : r[o] = sp(e, o, t[o], r[o], i, a);
 }
-function _f(e) {
-	return !eu.hydrating || eu.isClaiming && !eu.isClaiming() ? !1 : !e || e.isConnected ? !0 : ep !== null && ep.claimed(e);
+function np(e) {
+	return !ru.hydrating || ru.isClaiming && !ru.isClaiming() ? !1 : !e || e.isConnected ? !0 : rp !== null && rp.claimed(e);
 }
-var ep = null;
-function tp(e) {
+var rp = null;
+function ip(e) {
 	if (Array.isArray(e)) {
 		let t = {};
-		np(e, t), e = t;
+		ap(e, t), e = t;
 	}
 	if (e && typeof e == "object") {
 		let t = {}, n = Object.keys(e);
@@ -1789,50 +1789,50 @@ function tp(e) {
 	}
 	return e;
 }
-function np(e, t) {
+function ap(e, t) {
 	for (let n = 0, r = e.length; n < r; n++) {
 		let r = e[n];
-		Array.isArray(r) ? np(r, t) : typeof r == "object" && r ? Object.assign(t, r) : typeof r != "boolean" && (r || r === 0) && (t[r] = !0);
+		Array.isArray(r) ? ap(r, t) : typeof r == "object" && r ? Object.assign(t, r) : typeof r != "boolean" && (r || r === 0) && (t[r] = !0);
 	}
 }
-var rp = 0;
-function ip(e, t, n, r, i, a) {
-	if (t === "style") return nf(e, n, r), n;
-	if (t === "class") return ef(e, n, r), n;
-	if (n === r && (rp || tu[a]?.[t] !== 1)) return r;
-	if (t === "ref") return !i && n && ff(() => n, e), n;
+var op = 0;
+function sp(e, t, n, r, i, a) {
+	if (t === "style") return of(e, n, r), n;
+	if (t === "class") return rf(e, n, r), n;
+	if (n === r && (op || iu[a]?.[t] !== 1)) return r;
+	if (t === "ref") return !i && n && hf(() => n, e), n;
 	let o, s = t.indexOf(":") > -1;
 	if (!s && t.startsWith("on") && (o = t.charCodeAt(2)) > 64 && o < 91) {
-		let i = t.slice(2).toLowerCase(), a = iu.has(i);
+		let i = t.slice(2).toLowerCase(), a = su.has(i);
 		if (!a && r) {
-			if (Array.isArray(n) && typeof r == "function" && r[pu] === n) return r;
+			if (Array.isArray(n) && typeof r == "function" && r[gu] === n) return r;
 			e.removeEventListener(i, r, typeof r != "function" && r);
 		}
 		if (a || n) {
-			let t = tf(e, i, n, a);
-			if (a && rd([i]), !a) return t;
+			let t = af(e, i, n, a);
+			if (a && od([i]), !a) return t;
 		}
-	} else if (s && t.slice(0, 5) === "prop:" || nu.has(t) || tu[a]?.[t]) {
+	} else if (s && t.slice(0, 5) === "prop:" || au.has(t) || iu[a]?.[t]) {
 		if (s) t = t.slice(5);
-		else if (_f(e) && (t !== "value" || n == null || a !== "SELECT" || e.length)) return n;
-		t === "value" && a === "SELECT" ? lp(e, n) : (t === "value" || t === "defaultValue") && (a === "INPUT" || a === "TEXTAREA") ? n == null && /^(checkbox|radio)$/.test(e.type) ? e.removeAttribute("value") : e[t] = n ?? "" : e[t] = n, hd(e, t);
+		else if (np(e) && (t !== "value" || n == null || a !== "SELECT" || e.length)) return n;
+		t === "value" && a === "SELECT" ? fp(e, n) : (t === "value" || t === "defaultValue") && (a === "INPUT" || a === "TEXTAREA") ? n == null && /^(checkbox|radio)$/.test(e.type) ? e.removeAttribute("value") : e[t] = n ?? "" : e[t] = n, ef(e, t);
 	} else {
-		let r = s && au[t.split(":")[0]];
-		r ? _d(e, r, t, n) : gd(e, t, n);
+		let r = s && cu[t.split(":")[0]];
+		r ? nf(e, r, t, n) : tf(e, t, n);
 	}
 	return n;
 }
-function ap(e, t, n) {
-	if (Z !== null && Z.dedupEvent(e)) return;
-	let r = e[fu], i;
+function cp(e, t, n) {
+	if (J !== null && J.dedupEvent(e)) return;
+	let r = e[hu], i;
 	if (r) {
 		if (r === !0 || r === t || !t.contains(r)) return;
 		i = r;
 	}
-	let a = n.owners.size === 1 && n.owners.has(t) ? t : dd(e.target, n)?.owner;
+	let a = n.owners.size === 1 && n.owners.has(t) ? t : md(e.target, n)?.owner;
 	if (!a || a === i) return;
-	e[fu] = a;
-	let o = i || e.target, s = du + e.type, c = (t, n) => Object.defineProperty(e, t, {
+	e[hu] = a;
+	let o = i || e.target, s = mu + e.type, c = (t, n) => Object.defineProperty(e, t, {
 		configurable: !0,
 		value: n
 	}), l = () => {
@@ -1842,12 +1842,12 @@ function ap(e, t, n) {
 			let n = o[`${s}Data`];
 			if (n === void 0 ? typeof t == "function" ? t.call(o, e) : t.handleEvent(e) : t.call(o, n, e), e.cancelBubble) return;
 		}
-		let n = ld(o);
+		let n = fd(o);
 		return n && !n._$host && o.contains(e.target) && c("target", n), !0;
 	}, u = () => o === a || o.parentNode === a, d = () => {
-		for (; o && l() && !u();) o = ud(o);
+		for (; o && l() && !u();) o = pd(o);
 	};
-	if (i) i === e.target && (o = ud(i)), o && o !== a && d();
+	if (i) i === e.target && (o = pd(i)), o && o !== a && d();
 	else if (e.composedPath) {
 		let t = e.composedPath();
 		if (t.length) {
@@ -1863,36 +1863,36 @@ function ap(e, t, n) {
 	} else d();
 	delete e.target, delete e.currentTarget;
 }
-function op(e, t) {
-	if (!eu.boundaryScopes?.size || !t?.forEach) return e;
+function lp(e, t) {
+	if (!ru.boundaryScopes?.size || !t?.forEach) return e;
 	let n = [].concat(e ?? []), r;
 	return t.forEach((e, i) => {
 		let a = n.indexOf(t[i - 1]) + 1;
 		n.includes(e) ? e._$u = 0 : e._$u && e.data != "" + n[a] && (n.splice(a, 0, e), r = n);
 	}), r || e;
 }
-function sp(e, t, n, r) {
-	if (Z !== null && _f(e)) {
+function up(e, t, n, r) {
+	if (J !== null && np(e)) {
 		if (t && t !== n) {
 			let e = Array.isArray(t);
 			for (let r of e ? t : [t]) if (r && r.nodeType) {
-				if (!_f(r)) return n;
+				if (!np(r)) return n;
 			} else if (e && (typeof r == "string" || typeof r == "number")) return n;
 			if (e && Array.isArray(n) && t.every((e) => n.includes(e))) return n.forEach((e) => t.includes(e) || (e._$u = 1)), n;
 		}
 		return t;
 	}
 	if (t === n) return t;
-	if (Z !== null && eu.hydrating && t && t.length !== 0) {
+	if (J !== null && ru.hydrating && t && t.length !== 0) {
 		let r = [].concat(n ?? []);
 		if ([].concat(t).every((t) => (t === r[0] && r.shift(), t?.parentNode === e)) && !r.length) return t;
 	}
 	let i = typeof t;
 	if (i === "string" || i === "number") {
 		let r = typeof n;
-		r === "string" || r === "number" ? e.firstChild.data = t : fp(e, n) ? e.textContent = t : (pp(e, n), e.insertBefore(document.createTextNode(t), e.firstChild));
-	} else if (t === void 0) mp(e, n, r);
-	else if (t.nodeType) Array.isArray(n) ? mp(e, n, r ?? null, t) : n != null && n.nodeType ? n.parentNode === e ? e.replaceChild(t, n) : e.appendChild(t) : n != null && e.firstChild ? e.replaceChild(t, e.firstChild) : e.appendChild(t), (r || t[Y]) && (t[Y] = r || e);
+		r === "string" || r === "number" ? e.firstChild.data = t : hp(e, n) ? e.textContent = t : (gp(e, n), e.insertBefore(document.createTextNode(t), e.firstChild));
+	} else if (t === void 0) _p(e, n, r);
+	else if (t.nodeType) Array.isArray(n) ? _p(e, n, r ?? null, t) : n != null && n.nodeType ? n.parentNode === e ? e.replaceChild(t, n) : e.appendChild(t) : n != null && e.firstChild ? e.replaceChild(t, e.firstChild) : e.appendChild(t), (r || t[K]) && (t[K] = r || e);
 	else if (Array.isArray(t)) {
 		let i = Array.isArray(n);
 		for (let e = 0, r = t.length; e < r; e++) {
@@ -1905,43 +1905,43 @@ function sp(e, t, n, r) {
 				} else t[e] = document.createTextNode(r);
 			}
 		}
-		t.length === 0 ? mp(e, n, r) : i ? uu(e, n, t, r) : (n != null && mp(e, n), uu(e, [], t));
+		t.length === 0 ? _p(e, n, r) : i ? pu(e, n, t, r) : (n != null && _p(e, n), pu(e, [], t));
 	}
-	return mf && mf(e), t;
+	return _f && _f(e), t;
 }
-function cp(e) {
-	(e = e.currentTarget || e)._$v = null, e.removeEventListener("change", cp, !0);
+function dp(e) {
+	(e = e.currentTarget || e)._$v = null, e.removeEventListener("change", dp, !0);
 }
-function lp(e, t) {
+function fp(e, t) {
 	let n = e._$v && e._$v.map;
-	t != null && t.map ? n || e.addEventListener("change", cp, !0) : n && e.removeEventListener("change", cp, !0);
+	t != null && t.map ? n || e.addEventListener("change", dp, !0) : n && e.removeEventListener("change", dp, !0);
 	let r = e._$n = (e._$n || 0) + 1;
 	if (t == null) return e._$v = null, queueMicrotask(() => e._$n === r && (e.value = t)) || (e.value = t);
-	e._$v = t, (mf || (mf = up))(e), queueMicrotask(() => mf(e));
+	e._$v = t, (_f || (_f = pp))(e), queueMicrotask(() => _f(e));
 }
-function up(e) {
+function pp(e) {
 	e && e._$v == null && (e = e.parentNode);
 	let t = e && e._$v;
 	if (t != null) {
 		if (t.map) {
 			let n = [...e.options];
 			for (let e = 0; e < n.length; e++) n[e].selected = t.some((t) => t == n[e].value);
-			t.every((e) => n.some((t) => t.value == e)) && cp(e);
+			t.every((e) => n.some((t) => t.value == e)) && dp(e);
 		} else e.value = t, e.selectedIndex > -1 && e.value == t && (e._$v = null);
 	}
 }
-function dp(e, t, n, r) {
-	if (e = _s(e, {
+function mp(e, t, n, r) {
+	if (e = nc(e, {
 		skipNonRendered: !0,
 		doNotUnwrap: r
 	}), r && typeof e == "function") return e;
-	if (n && !Array.isArray(e) && (e = [e ?? ""]), Z !== null && (e = op(e, t)), Z !== null && eu.hydrating && Array.isArray(e)) for (let n = 0, r = e.length; n < r; n++) {
+	if (n && !Array.isArray(e) && (e = [e ?? ""]), J !== null && (e = lp(e, t)), J !== null && ru.hydrating && Array.isArray(e)) for (let n = 0, r = e.length; n < r; n++) {
 		let r = e[n], i = t && t[n], a = typeof r;
-		(a === "string" || a === "number") && i && i.nodeType === 3 && _f(i) && (e[n] = i);
+		(a === "string" || a === "number") && i && i.nodeType === 3 && np(i) && (e[n] = i);
 	}
 	return e;
 }
-function fp(e, t) {
+function hp(e, t) {
 	if (t == null) return !0;
 	if (Array.isArray(t)) return t.length ? e.firstChild === t[0] && e.lastChild === t[t.length - 1] : e.firstChild === null;
 	if (t === "") return e.firstChild === null;
@@ -1949,7 +1949,7 @@ function fp(e, t) {
 	let n = e.firstChild;
 	return n !== null && n.nodeType === 3 && e.lastChild === n;
 }
-function pp(e, t) {
+function gp(e, t) {
 	if (Array.isArray(t)) for (let n = 0; n < t.length; n++) {
 		let r = t[n];
 		r.parentNode === e && r.remove();
@@ -1960,22 +1960,22 @@ function pp(e, t) {
 		t && t.nodeType === 3 && t.remove();
 	}
 }
-function mp(e, t, n, r) {
-	if (n === void 0) return fp(e, t) ? e.textContent = "" : pp(e, t);
+function _p(e, t, n, r) {
+	if (n === void 0) return hp(e, t) ? e.textContent = "" : gp(e, t);
 	if (t.length) {
 		let i = !1;
 		for (let a = t.length - 1; a >= 0; a--) {
 			let o = t[a];
 			if (r !== o) {
-				let t = o[Y], s = o.parentNode === e && (!t || t === (n || e));
+				let t = o[K], s = o.parentNode === e && (!t || t === (n || e));
 				r && !i && !a ? s ? e.replaceChild(r, o) : e.insertBefore(r, n) : s && o.remove();
 			} else i = !0;
 		}
 	} else r && e.insertBefore(r, n);
-	r && (n || r[Y]) && (r[Y] = n || e);
+	r && (n || r[K]) && (r[K] = n || e);
 }
 // src/ui/console.css?inline
-var hp = "@font-face{font-family:Silkscreen;src:url(data:font/woff2;base64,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)format(\"woff2\");font-weight:400;font-style:normal;font-display:swap}:root{--bg:#0c061a;--glow:#260f4b;--header:#180d34;--header-rule:#7442e0;--panel:#100922;--panel-border:#9258f8;--panel-sheen:#ceaeff6e;--divider:#482a88;--pill-bg:#2c165c;--pill-border:#7448ce;--pill-text:#c6aef8;--row-sel:#582ab2;--row-sel-border:#ba8cff;--text:#f8f4ff;--text-sec:#c4b8e4;--muted:#8e78c6;--card:#180d34;--card-border:#482a88;--card-ridge:#2a1856;--card-sel:#261452;--dock:#140b2c;--dock-border:#4c2c92;--cta:#6a34d6;--cta-border:#dabeff;--slider-lo:#7e42ff;--slider-hi:#deccff;--slider-empty:#281848;--swatch:#a86cff;--mono-top:#ac76ff;--word-rim:#b07aff;--mono-deep:#7e42e8;--chrome:#f4eeff;--ok:#5ce088;--danger:#f26480;--danger-bg:#f2648029}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;padding:0}body{background:radial-gradient(ellipse at 50% 0%, var(--glow) 0%, var(--bg) 68%);color:var(--text);background-attachment:fixed;min-height:100vh;padding-bottom:44px;font-family:-apple-system,BlinkMacSystemFont,SF Pro Rounded,Segoe UI,Roboto,sans-serif;transition:background-color .18s}.gb-pixel{letter-spacing:.04em;font-family:Silkscreen,ui-monospace,SF Mono,Menlo,monospace}.gb-mono{letter-spacing:.05em;font-family:ui-monospace,SF Mono,Menlo,Consolas,monospace}.gb-topbar{z-index:30;background:var(--header);border-bottom:2px solid var(--header-rule);position:sticky;top:0;box-shadow:0 4px #0201067a}.gb-topbar-inner{justify-content:space-between;align-items:center;gap:8px;max-width:560px;margin:0 auto;padding:10px 14px;display:flex}.gb-brand{align-items:center;gap:9px;min-width:0;text-decoration:none;display:flex}.gb-nav-back{border:2px solid var(--pill-border);background:var(--pill-bg);min-height:30px;color:var(--text);cursor:pointer;white-space:nowrap;border-radius:3px;align-items:center;gap:5px;padding:4px 10px 4px 7px;font-size:.68rem;display:inline-flex;box-shadow:2px 2px #02010680}.gb-nav-back:hover{border-color:var(--row-sel-border);background:var(--row-sel)}.gb-nav-back:active{transform:translate(1px,1px)}.gb-nav-title{color:var(--text);white-space:nowrap;text-overflow:ellipsis;font-size:.78rem;overflow:hidden}.gb-emblem{width:26px;height:26px;image-rendering:pixelated;flex:none}.gb-brand-name{color:var(--text);white-space:nowrap;text-shadow:0 2px #00000073;font-size:1rem}.gb-pill{background:var(--pill-bg);border:1px solid var(--pill-border);color:var(--pill-text);text-transform:uppercase;white-space:nowrap;border-radius:2px;align-items:center;gap:5px;padding:3px 7px;font-size:.64rem;display:inline-flex}.gb-pill.ok{color:var(--ok)}.gb-pill.saving{color:var(--slider-hi)}.gb-pill.danger{color:#ffb8c6;border-color:var(--danger);background:var(--danger-bg)}.gb-dot{background:currentColor;border-radius:1px;width:6px;height:6px}.gb-top-right{flex:none;align-items:center;gap:9px;display:flex}.gb-batt{color:var(--text-sec);align-items:center;gap:5px;font-size:.72rem;display:inline-flex}.gb-batt-icon{border:2px solid var(--text-sec);border-radius:1px;align-items:stretch;width:24px;height:12px;padding:1px;display:flex;position:relative}.gb-batt-icon:after{content:\"\";background:var(--text-sec);width:2px;height:4px;position:absolute;top:2px;right:-4px}.gb-batt-fill{background:var(--ok);height:100%;transition:width .22s}.gb-shell-fixed{width:100%;height:100vh;background:radial-gradient(ellipse at 50% 0%, var(--glow) 0%, var(--bg) 68%);flex-direction:column;height:100dvh;display:flex;position:fixed;top:0;bottom:0;left:0;right:0;overflow:hidden}.gb-shell-fixed .gb-topbar{padding-top:env(safe-area-inset-top,0px);flex:none;position:relative}.gb-scroll-area{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:auto;min-height:0;overflow:hidden auto}.gb-shell-fixed .gb-wrap{padding:10px 14px calc(18px + env(safe-area-inset-bottom,0px))}.gb-shell-fixed.has-footer .gb-wrap{padding-bottom:18px}.gb-fixed-toast{flex:none;width:100%;max-width:560px;margin:0 auto;padding:6px 14px 2px}.gb-fixed-toast .gb-toast{min-height:18px;margin:0}.gb-fixed-footer{z-index:30;background:var(--dock);border-top:2px solid var(--dock-border);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));flex:none;box-shadow:0 -4px #02010673}.gb-fixed-footer-inner{max-width:560px;margin:0 auto}.gb-fixed-footer .gb-dock-tabs{box-shadow:none;background:0 0;border:none;margin-bottom:0;padding:0}.gb-wrap{max-width:560px;margin:0 auto;padding:12px 14px 0}.gb-toast{text-align:center;min-height:22px;color:var(--pill-text);margin:2px 0 10px;font-size:.84rem;font-weight:700}.gb-toast.err{color:#ffb8c6}.gb-dock-tabs{background:var(--dock);border:2px solid var(--dock-border);border-radius:3px;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px;padding:5px;display:grid;box-shadow:4px 4px #020106a6}.gb-tab{min-height:44px;color:var(--text-sec);text-transform:uppercase;cursor:pointer;background:0 0;border:1px solid #0000;border-radius:2px;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:6px 4px;font-size:.64rem;display:flex}.gb-tab.active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text)}.gb-tab-ico{justify-content:center;align-items:center;line-height:1;display:inline-flex}.gb-panel{background:var(--panel);border:2px solid var(--panel-border);box-shadow:inset 0 1px 0 var(--panel-sheen), 4px 4px 0 #020106b8;border-radius:3px;margin-bottom:14px;overflow:hidden}.gb-panel-head{background:var(--header);border-bottom:1px solid var(--divider);justify-content:space-between;align-items:center;gap:8px;padding:9px 13px;display:flex}.gb-panel-title{text-transform:uppercase;color:var(--text);margin:0;font-size:.74rem}.gb-panel-body{padding:13px}.gb-help{color:var(--text-sec);margin:0 0 12px;font-size:.85rem;line-height:1.46}.gb-sub{color:var(--muted);font-size:.78rem;line-height:1.4}.gb-swatches{grid-template-columns:repeat(5,1fr);gap:6px;display:grid}.gb-swatch-btn{border:2px solid var(--card-border);background:var(--card);min-height:54px;color:var(--text-sec);cursor:pointer;text-transform:uppercase;border-radius:3px;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:7px 2px;font-size:.62rem;display:flex}.gb-swatch-btn.active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text);box-shadow:0 0 0 1px var(--panel-sheen)}.gb-swatch-dot{border:2px solid #ffffffc7;border-radius:2px;width:16px;height:16px;box-shadow:0 1px #00000080}.gb-swatch-strip{align-items:center;gap:6px;display:inline-flex}.gb-swatch-mini{border:2px solid var(--card-border);background:var(--card);cursor:pointer;border-radius:2px;justify-content:center;align-items:center;width:22px;height:22px;padding:0;display:inline-flex}.gb-swatch-mini.active{border-color:var(--text);box-shadow:0 0 0 1px var(--panel-sheen)}.gb-swatch-mini-dot{border-radius:1px;width:12px;height:12px}.gb-slider-block{margin-bottom:14px}.gb-slider-head{justify-content:space-between;align-items:baseline;margin-bottom:7px;display:flex}.gb-slider-label{color:var(--text);font-size:.88rem;font-weight:700}.gb-slider-val{color:var(--pill-text);font-size:.76rem}input[type=range].gb-range{-webkit-appearance:none;appearance:none;border:2px solid var(--card-border);background:var(--slider-empty);cursor:pointer;border-radius:2px;outline:none;width:100%;height:16px}input[type=range].gb-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;background:var(--text);border:2px solid var(--panel-border);cursor:pointer;border-radius:2px;width:24px;height:24px;box-shadow:2px 2px #000000a6}input[type=range].gb-range::-moz-range-thumb{background:var(--text);border:2px solid var(--panel-border);cursor:pointer;border-radius:2px;width:22px;height:22px;box-shadow:2px 2px #000000a6}.gb-toggle-row{background:var(--card);border:1px solid var(--card-border);cursor:pointer;border-radius:3px;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;padding:10px 11px;display:flex}.gb-toggle-row:last-child{margin-bottom:0}.gb-toggle-title{color:var(--text);font-size:.9rem;font-weight:700}.gb-toggle-desc{color:var(--text-sec);margin-top:2px;font-size:.76rem}.gb-switch{cursor:pointer;flex:none;width:58px;height:30px;display:inline-block;position:relative}.gb-switch input{opacity:0;width:0;height:0;position:absolute}.gb-switch-track{background:var(--bg);border:2px solid var(--card-border);border-radius:3px;transition:background-color .14s,border-color .14s;position:absolute;top:0;bottom:0;left:0;right:0}.gb-switch-track:before{content:\"OFF\";letter-spacing:.04em;color:var(--muted);font-family:ui-monospace,SF Mono,Menlo,monospace;font-size:.58rem;font-weight:900;position:absolute;top:50%;right:5px;transform:translateY(-50%)}.gb-switch-track:after{content:\"\";background:var(--text-sec);border-radius:2px;width:22px;height:22px;transition:transform .14s,background-color .14s;position:absolute;top:2px;left:2px}.gb-switch input:checked+.gb-switch-track{background:var(--ok);border-color:var(--text)}.gb-switch input:checked+.gb-switch-track:before{content:\"ON\";color:var(--bg);left:7px;right:auto}.gb-switch input:checked+.gb-switch-track:after{background:var(--bg);transform:translate(28px)}.gb-radio-card{border:2px solid var(--card-border);background:var(--bg);cursor:pointer;opacity:.76;border-left-width:5px;border-radius:3px;align-items:flex-start;gap:11px;margin-bottom:9px;padding:11px 12px;transition:background-color .14s,border-color .14s,opacity .14s;display:flex}.gb-radio-card:last-child{margin-bottom:0}.gb-radio-card.active{background:var(--row-sel);border-color:var(--row-sel-border);border-left-color:var(--ok);opacity:1;box-shadow:3px 3px #0201068c}.gb-radio-dot{border:2px solid var(--muted);background:var(--panel);color:#0000;border-radius:50%;flex:none;justify-content:center;align-items:center;width:22px;height:22px;margin-top:1px;font-size:.85rem;font-weight:900;line-height:1;display:flex}.gb-radio-card.active .gb-radio-dot{border-color:var(--ok);background:var(--ok);color:var(--bg)}.gb-radio-dot:after{content:\"✓\"}.gb-radio-content{flex:auto;min-width:0}.gb-radio-head{justify-content:space-between;align-items:center;gap:8px;display:flex}.gb-radio-title{color:var(--text);font-size:.9rem;font-weight:800}.gb-radio-tag{background:var(--ok);color:var(--bg);border-radius:2px;flex:none;padding:2px 6px;font-size:.58rem;display:none}.gb-radio-card.active .gb-radio-tag{display:inline-block}.gb-radio-desc{color:var(--text-sec);margin-top:3px;font-size:.77rem;line-height:1.38}.gb-phys-wrap{--notch:18px;--bdr:2px;filter:drop-shadow(4px 5px #020106b8);transition:transform .15s,filter .15s;display:block;position:relative}.gb-phys-wrap.interactive:hover{filter:drop-shadow(0 0 8px var(--panel-sheen)) drop-shadow(4px 8px 0 #020106c2);transform:translateY(-4px)}.gb-phys-wrap.dimmed{opacity:.58}.gb-phys-border{background:var(--card-border);padding:var(--bdr);clip-path:polygon(0 0, calc(100% - var(--notch)) 0, calc(100% - var(--notch)) var(--notch), 100% var(--notch), 100% 100%, 0 100%);transition:background-color .15s}.gb-phys-wrap.interactive:hover .gb-phys-border{background:var(--row-sel-border)}.gb-phys-body{background:linear-gradient(165deg, var(--card-sel) 0%, var(--card) 38%, var(--panel) 100%);clip-path:polygon(0 0, calc(100% - var(--notch) + var(--bdr)) 0, calc(100% - var(--notch) + var(--bdr)) calc(var(--notch) - var(--bdr)), 100% calc(var(--notch) - var(--bdr)), 100% 100%, 0 100%);box-shadow:inset 1px 1px 0 var(--panel-sheen), inset -2px -2px 0 #0201068c;padding:7px 10px 8px;position:relative}.gb-phys-body:before,.gb-phys-body:after{content:\"\";background:var(--card-ridge);width:3px;height:26px;position:absolute;bottom:14px;box-shadow:inset 0 1px #0000008c}.gb-phys-body:before{left:2px}.gb-phys-body:after{right:2px}.gb-phys-top{padding-right:calc(var(--notch) - 4px);align-items:center;gap:6px;margin-bottom:8px;display:flex}.gb-phys-ribs{background:repeating-linear-gradient(to bottom, var(--card-ridge) 0px, var(--card-ridge) 2px, #ffffff1a 2px, #ffffff1a 3px, transparent 3px, transparent 4px);border-radius:1px;flex:auto;height:15px}.gb-phys-pill{background:var(--bg);border:1px solid var(--card-ridge);box-shadow:inset 0 1px 2px #000000b3, 0 1px 0 var(--panel-sheen);color:var(--pill-text);letter-spacing:.06em;-webkit-user-select:none;user-select:none;border-radius:999px;flex:none;padding:2px 8px;font-size:.54rem;line-height:1.2}.gb-phys-well{background:var(--bg);border:2px solid var(--card-ridge);box-shadow:inset 0 2px 4px #000000bf, 0 1px 0 var(--panel-sheen);border-radius:3px;margin-bottom:9px;padding:3px}.gb-phys-cover{aspect-ratio:4/3;object-fit:cover;width:100%;image-rendering:pixelated;border:1px solid var(--divider);background:var(--bg);border-radius:1px;display:block}.gb-phys-arrow{border-left:9px solid #0000;border-right:9px solid #0000;border-top:8px solid var(--card-ridge);width:0;height:0;filter:drop-shadow(0 -1px 0 var(--panel-sheen));margin:8px auto 1px;transition:border-top-color .15s}.gb-phys-wrap.interactive:hover .gb-phys-arrow{border-top-color:var(--ok)}.gb-phys-mini{--notch:10px;--bdr:2px;filter:drop-shadow(2px 3px #020106b3);flex:0 0 84px;width:84px}.gb-phys-mini .gb-phys-body{padding:4px 5px}.gb-phys-mini .gb-phys-body:before,.gb-phys-mini .gb-phys-body:after{width:2px;height:14px;bottom:7px}.gb-phys-mini .gb-phys-top{padding-right:calc(var(--notch) - 2px);gap:3px;margin-bottom:4px}.gb-phys-mini .gb-phys-ribs{background:repeating-linear-gradient(to bottom, var(--card-ridge) 0px, var(--card-ridge) 1px, transparent 1px, transparent 3px);height:9px}.gb-phys-mini .gb-phys-pill{padding:1px 4px;font-size:.42rem}.gb-phys-mini .gb-phys-well{border-width:1px;margin-bottom:4px;padding:2px}.gb-phys-mini .gb-phys-arrow{border-top-width:5px;border-left-width:6px;border-right-width:6px;margin:3px auto 0}.gb-cart{background:var(--card);border:2px solid var(--card-border);border-radius:3px;margin-bottom:10px;padding:10px;box-shadow:3px 3px #02010694}.gb-cart:last-child{margin-bottom:0}.gb-cart.dimmed{opacity:.62}.gb-cart-main{align-items:center;gap:12px;display:flex}.gb-cart-info{flex:auto;min-width:0}.gb-cart-title{color:var(--text);flex-wrap:wrap;align-items:center;gap:6px;font-size:.96rem;font-weight:800;display:flex}.gb-esrb{background:var(--pill-bg);border:1px solid var(--pill-border);color:var(--pill-text);border-radius:2px;padding:2px 5px;font-size:.6rem;display:inline-block}.gb-cart-meta{color:var(--text-sec);margin-top:4px;font-size:.77rem;line-height:1.38}.gb-cart-footer{border-top:1px solid var(--divider);margin-top:10px;padding-top:9px}.gb-row{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.gb-grid2{grid-template-columns:1fr 1fr;gap:10px;display:grid}.gb-btn{border:2px solid var(--card-border);background:var(--card);min-height:44px;color:var(--text);letter-spacing:.04em;cursor:pointer;text-align:center;border-radius:3px;flex:auto;justify-content:center;align-items:center;gap:6px;padding:10px 13px;font-size:.84rem;font-weight:800;text-decoration:none;display:inline-flex;box-shadow:2px 2px #0201068c}.gb-btn:active{transform:translate(1px,1px);box-shadow:1px 1px #0201068c}.gb-btn.primary{background:var(--cta);border-color:var(--cta-border);color:var(--text)}.gb-btn.danger{background:var(--danger-bg);border-color:var(--danger);color:#ffb8c6}.gb-btn.ghost{box-shadow:none;color:var(--muted);background:0 0;border-color:#0000}.gb-btn.sm{flex:none;min-height:34px;padding:6px 10px;font-size:.75rem}.gb-field{margin-bottom:12px}.gb-field:last-child{margin-bottom:0}.gb-field label{color:var(--text-sec);justify-content:space-between;margin-bottom:5px;font-size:.8rem;font-weight:700;display:flex}.gb-input,.gb-select{border:2px solid var(--card-border);background:var(--bg);width:100%;min-height:42px;color:var(--text);border-radius:3px;outline:none;padding:9px 11px;font-size:.94rem}.gb-input:focus,.gb-select:focus{border-color:var(--row-sel-border)}.gb-hero-stat{background:var(--card);border:1px solid var(--card-border);border-radius:3px;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;padding:12px;display:flex}.gb-hero-k{text-transform:uppercase;color:var(--muted);font-size:.66rem}.gb-hero-v{color:var(--text);margin-top:3px;font-size:1.15rem}.gb-details summary{color:var(--pill-text);cursor:pointer;justify-content:space-between;align-items:center;font-size:.76rem;font-weight:700;list-style:none;display:flex}.gb-details summary::-webkit-details-marker{display:none}.gb-advanced{border:1px solid var(--card-border);background:var(--dock);border-radius:3px;margin-top:6px}.gb-advanced>summary{text-transform:uppercase;color:var(--muted);cursor:pointer;padding:11px 13px;font-size:.72rem}.gb-adv-body{border-top:1px solid var(--divider);padding:0 13px 13px}.gb-adv-section{border-top:1px solid var(--divider);margin-top:12px;padding-top:12px}.gb-adv-section:first-child{border-top:none;margin-top:0}.gb-code-box{background:var(--bg);border:1px solid var(--card-border);color:var(--text-sec);word-break:break-all;border-radius:3px;padding:9px 10px;font-size:.72rem;line-height:1.45}.gb-pre{background:var(--bg);border:1px solid var(--card-border);color:var(--text-sec);border-radius:3px;max-height:200px;margin:8px 0 0;padding:9px;font-size:.7rem;overflow-x:auto}.gb-muted-block{opacity:.5;pointer-events:none}", gp = ".gb-sim-stage{flex-direction:column;align-items:center;gap:12px;padding-bottom:8px;display:flex}.gb-sim-device{background:linear-gradient(165deg, var(--card-sel) 0%, var(--card) 42%, var(--panel) 100%);border:2px solid var(--panel-border);width:100%;max-width:440px;box-shadow:inset 1px 2px 0 var(--panel-sheen), inset -2px -4px 0 #02010694, 0 12px 32px #020106b8, 5px 6px 0 #020106a6;-webkit-user-select:none;user-select:none;border-radius:22px 22px 34px 34px;padding:12px 14px 18px;position:relative}.gb-sim-topbar{justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding:0 2px;display:flex}.gb-sim-led-group{color:var(--pill-text);letter-spacing:.08em;align-items:center;gap:6px;font-size:.58rem;display:inline-flex}.gb-sim-led{background:var(--ok);width:8px;height:8px;box-shadow:0 0 8px var(--ok);border-radius:50%}.gb-sim-led.loading{background:var(--slider-hi);box-shadow:0 0 8px var(--slider-hi)}.gb-sim-led.error{background:var(--danger);box-shadow:0 0 8px var(--danger)}.gb-sim-model{color:var(--muted);letter-spacing:.12em;font-size:.62rem}.gb-sim-hw-actions{align-items:center;gap:6px;display:inline-flex}.gb-sim-mini-btn{border:1px solid var(--card-border);background:var(--dock);height:26px;color:var(--text-sec);cursor:pointer;touch-action:manipulation;border-radius:4px;justify-content:center;align-items:center;gap:4px;padding:0 8px;font-size:.6rem;display:inline-flex}.gb-sim-mini-btn:hover{border-color:var(--row-sel-border);color:var(--text)}.gb-sim-mini-btn.active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text)}.gb-sim-bezel{border:2px solid var(--card-ridge);box-shadow:inset 0 2px 8px #000000e6, 0 1px 0 var(--panel-sheen);background:#07050c;border-radius:12px;margin-bottom:12px;padding:10px 10px 8px}.gb-sim-viewport{aspect-ratio:4/3;background:#040308;border:1px solid #ffffff14;border-radius:4px;width:100%;position:relative;overflow:hidden}.gb-sim-canvas{width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}.gb-sim-sheen{pointer-events:none;background:linear-gradient(135deg,#ffffff12 0%,#0000 40% 100%);position:absolute;top:0;bottom:0;left:0;right:0}.gb-sim-overlay{text-align:center;color:var(--text);background:#080512e0;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:16px;display:flex;position:absolute;top:0;bottom:0;left:0;right:0}.gb-sim-audio-pill{border:1px solid var(--cta-border);color:var(--text);cursor:pointer;white-space:nowrap;background:#100922eb;border-radius:999px;align-items:center;gap:5px;padding:5px 10px;font-size:.66rem;font-weight:700;display:inline-flex;position:absolute;bottom:8px;left:50%;transform:translate(-50%);box-shadow:0 3px 10px #0000008c}.gb-sim-bezel-foot{color:#ffffff73;letter-spacing:.1em;justify-content:space-between;align-items:center;margin-top:6px;padding:0 2px;font-size:.54rem;display:flex}.gb-sim-shoulders{justify-content:space-between;gap:12px;margin-bottom:12px;display:flex}.gb-sim-shoulder-btn{border:2px solid var(--card-border);background:var(--dock);height:28px;color:var(--text-sec);letter-spacing:.08em;cursor:pointer;touch-action:none;border-radius:6px;flex:0 0 88px;font-size:.66rem;font-weight:800;box-shadow:0 3px #020106b3}.gb-sim-shoulder-btn.pressed,.gb-sim-shoulder-btn:active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text);transform:translateY(2px);box-shadow:0 1px #020106b3}.gb-sim-deck{justify-content:space-between;align-items:center;gap:8px;padding:4px 4px 12px;display:flex}.gb-sim-dpad{touch-action:none;flex:0 0 118px;width:118px;height:118px;position:relative}.gb-sim-dpad-arm{border:2px solid var(--card-border);background:linear-gradient(180deg, var(--dock) 0%, #0b0716 100%);color:var(--text-sec);cursor:pointer;touch-action:none;justify-content:center;align-items:center;padding:0;font-size:.72rem;display:flex;position:absolute;box-shadow:0 3px #020106c7}.gb-sim-dpad-arm.pressed,.gb-sim-dpad-arm:active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text)}.gb-sim-dpad-up{border-bottom:none;border-radius:7px 7px 0 0;width:40px;height:42px;top:0;left:39px}.gb-sim-dpad-down{border-top:none;border-radius:0 0 7px 7px;width:40px;height:42px;bottom:0;left:39px}.gb-sim-dpad-left{border-right:none;border-radius:7px 0 0 7px;width:42px;height:40px;top:39px;left:0}.gb-sim-dpad-right{border-left:none;border-radius:0 7px 7px 0;width:42px;height:40px;top:39px;right:0}.gb-sim-dpad-center{pointer-events:none;background:#0d0818;justify-content:center;align-items:center;width:40px;height:40px;display:flex;position:absolute;top:39px;left:39px}.gb-sim-dpad-center:after{content:\"\";background:radial-gradient(circle at 35% 35%,#ffffff14,#000000a6);border-radius:50%;width:16px;height:16px}.gb-sim-center-col{flex-direction:column;align-items:center;gap:5px;display:flex}.gb-sim-menu-btn{border:2px solid var(--card-border);background:var(--dock);width:34px;height:34px;color:var(--pill-text);cursor:pointer;touch-action:manipulation;border-radius:50%;font-size:.72rem;font-weight:800;box-shadow:0 3px #020106bf}.gb-sim-menu-btn:active{transform:translateY(2px);box-shadow:0 1px #020106bf}.gb-sim-caption{color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-size:.52rem}.gb-sim-abxy{touch-action:none;flex:0 0 118px;width:118px;height:118px;position:relative}.gb-sim-face-btn{border:2px solid var(--card-border);background:radial-gradient(circle at 35% 30%, var(--card-sel), var(--dock));width:38px;height:38px;color:var(--text);cursor:pointer;touch-action:none;box-shadow:inset 0 1px 1px var(--panel-sheen), 0 3px 0 #020106cc;border-radius:50%;font-size:.78rem;font-weight:900;position:absolute}.gb-sim-face-btn.pressed,.gb-sim-face-btn:active{background:var(--cta);border-color:var(--cta-border);transform:translateY(2px);box-shadow:0 1px #020106cc}.gb-sim-btn-x{top:2px;left:40px}.gb-sim-btn-y{top:40px;left:2px}.gb-sim-btn-a{border-color:var(--cta-border);top:40px;right:2px}.gb-sim-btn-b{bottom:2px;left:40px}.gb-sim-bottom-row{justify-content:space-between;align-items:center;gap:12px;padding:2px 14px 0;display:flex}.gb-sim-pill-col{flex-direction:column;align-items:center;gap:5px;display:flex}.gb-sim-pill-btn{border:2px solid var(--card-border);background:var(--dock);cursor:pointer;touch-action:none;border-radius:999px;width:48px;height:15px;transform:rotate(-14deg);box-shadow:0 3px #020106bf}.gb-sim-pill-btn.pressed,.gb-sim-pill-btn:active{background:var(--row-sel);border-color:var(--row-sel-border);transform:rotate(-14deg)translateY(2px);box-shadow:0 1px #020106bf}.gb-sim-speaker{opacity:.55;grid-template-columns:repeat(5,5px);gap:4px;display:grid}.gb-sim-speaker span{background:#000000bf;border-radius:50%;width:5px;height:5px;box-shadow:inset 0 1px #ffffff14}.gb-sim-legend{background:var(--dock);border:1px solid var(--card-border);width:100%;max-width:440px;color:var(--text-sec);border-radius:4px;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;padding:8px 10px;font-size:.7rem;display:flex}.gb-sim-legend kbd{border:1px solid var(--card-border);background:var(--bg);color:var(--text);border-radius:2px;padding:1px 5px;font-family:ui-monospace,SF Mono,Menlo,monospace;font-size:.66rem;display:inline-block}.gb-sim-gp-badge{border:1px solid var(--pill-border);background:var(--pill-bg);color:var(--pill-text);border-radius:2px;padding:2px 6px;font-size:.62rem}.gb-sim-gp-badge.connected{color:var(--ok);border-color:var(--ok)}@media (max-width:420px){.gb-sim-device{border-radius:18px 18px 26px 26px;padding:10px 10px 16px}.gb-sim-dpad,.gb-sim-abxy{transform:scale(.94)}}", _p = [
+var em = "@font-face{font-family:Silkscreen;src:url(data:font/woff2;base64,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)format(\"woff2\");font-weight:400;font-style:normal;font-display:swap}:root{--bg:#0c061a;--glow:#260f4b;--header:#180d34;--header-rule:#7442e0;--panel:#100922;--panel-border:#9258f8;--panel-sheen:#ceaeff6e;--divider:#482a88;--pill-bg:#2c165c;--pill-border:#7448ce;--pill-text:#c6aef8;--row-sel:#582ab2;--row-sel-border:#ba8cff;--text:#f8f4ff;--text-sec:#c4b8e4;--muted:#8e78c6;--card:#180d34;--card-border:#482a88;--card-ridge:#2a1856;--card-sel:#261452;--dock:#140b2c;--dock-border:#4c2c92;--cta:#6a34d6;--cta-border:#dabeff;--slider-lo:#7e42ff;--slider-hi:#deccff;--slider-empty:#281848;--swatch:#a86cff;--mono-top:#ac76ff;--word-rim:#b07aff;--mono-deep:#7e42e8;--chrome:#f4eeff;--ok:#5ce088;--danger:#f26480;--danger-bg:#f2648029}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;padding:0}body{background:radial-gradient(ellipse at 50% 0%, var(--glow) 0%, var(--bg) 68%);color:var(--text);background-attachment:fixed;min-height:100vh;padding-bottom:44px;font-family:-apple-system,BlinkMacSystemFont,SF Pro Rounded,Segoe UI,Roboto,sans-serif;transition:background-color .18s}.gb-pixel{letter-spacing:.04em;font-family:Silkscreen,ui-monospace,SF Mono,Menlo,monospace}.gb-mono{letter-spacing:.05em;font-family:ui-monospace,SF Mono,Menlo,Consolas,monospace}.gb-topbar{z-index:30;background:var(--header);border-bottom:2px solid var(--header-rule);position:sticky;top:0;box-shadow:0 4px #0201067a}.gb-topbar-inner{justify-content:space-between;align-items:center;gap:8px;max-width:560px;margin:0 auto;padding:10px 14px;display:flex}.gb-brand{align-items:center;gap:9px;min-width:0;text-decoration:none;display:flex}.gb-nav-back{border:2px solid var(--pill-border);background:var(--pill-bg);min-height:30px;color:var(--text);cursor:pointer;white-space:nowrap;border-radius:3px;align-items:center;gap:5px;padding:4px 10px 4px 7px;font-size:.68rem;display:inline-flex;box-shadow:2px 2px #02010680}.gb-nav-back:hover{border-color:var(--row-sel-border);background:var(--row-sel)}.gb-nav-back:active{transform:translate(1px,1px)}.gb-nav-title{color:var(--text);white-space:nowrap;text-overflow:ellipsis;font-size:.78rem;overflow:hidden}.gb-emblem{width:26px;height:26px;image-rendering:pixelated;flex:none}.gb-brand-name{color:var(--text);white-space:nowrap;text-shadow:0 2px #00000073;font-size:1rem}.gb-pill{background:var(--pill-bg);border:1px solid var(--pill-border);color:var(--pill-text);text-transform:uppercase;white-space:nowrap;border-radius:2px;align-items:center;gap:5px;padding:3px 7px;font-size:.64rem;display:inline-flex}.gb-pill.ok{color:var(--ok)}.gb-pill.saving{color:var(--slider-hi)}.gb-pill.danger{color:#ffb8c6;border-color:var(--danger);background:var(--danger-bg)}.gb-dot{background:currentColor;border-radius:1px;width:6px;height:6px}.gb-top-right{flex:none;align-items:center;gap:9px;display:flex}.gb-batt{color:var(--text-sec);align-items:center;gap:5px;font-size:.72rem;display:inline-flex}.gb-batt-icon{border:2px solid var(--text-sec);border-radius:1px;align-items:stretch;width:24px;height:12px;padding:1px;display:flex;position:relative}.gb-batt-icon:after{content:\"\";background:var(--text-sec);width:2px;height:4px;position:absolute;top:2px;right:-4px}.gb-batt-fill{background:var(--ok);height:100%;transition:width .22s}.gb-shell-fixed{width:100%;height:100vh;background:radial-gradient(ellipse at 50% 0%, var(--glow) 0%, var(--bg) 68%);flex-direction:column;height:100dvh;display:flex;position:fixed;top:0;bottom:0;left:0;right:0;overflow:hidden}.gb-shell-fixed .gb-topbar{padding-top:env(safe-area-inset-top,0px);flex:none;position:relative}.gb-scroll-area{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:auto;min-height:0;overflow:hidden auto}.gb-shell-fixed .gb-wrap{padding:10px 14px calc(18px + env(safe-area-inset-bottom,0px))}.gb-shell-fixed.has-footer .gb-wrap{padding-bottom:18px}.gb-fixed-toast{flex:none;width:100%;max-width:560px;margin:0 auto;padding:6px 14px 2px}.gb-fixed-toast .gb-toast{min-height:18px;margin:0}.gb-fixed-footer{z-index:30;background:var(--dock);border-top:2px solid var(--dock-border);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));flex:none;box-shadow:0 -4px #02010673}.gb-fixed-footer-inner{max-width:560px;margin:0 auto}.gb-fixed-footer .gb-dock-tabs{box-shadow:none;background:0 0;border:none;margin-bottom:0;padding:0}.gb-wrap{max-width:560px;margin:0 auto;padding:12px 14px 0}.gb-toast{text-align:center;min-height:22px;color:var(--pill-text);margin:2px 0 10px;font-size:.84rem;font-weight:700}.gb-toast.err{color:#ffb8c6}.gb-dock-tabs{background:var(--dock);border:2px solid var(--dock-border);border-radius:3px;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px;padding:5px;display:grid;box-shadow:4px 4px #020106a6}.gb-tab{min-height:44px;color:var(--text-sec);text-transform:uppercase;cursor:pointer;background:0 0;border:1px solid #0000;border-radius:2px;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:6px 4px;font-size:.64rem;display:flex}.gb-tab.active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text)}.gb-tab-ico{justify-content:center;align-items:center;line-height:1;display:inline-flex}.gb-panel{background:var(--panel);border:2px solid var(--panel-border);box-shadow:inset 0 1px 0 var(--panel-sheen), 4px 4px 0 #020106b8;border-radius:3px;margin-bottom:14px;overflow:hidden}.gb-panel-head{background:var(--header);border-bottom:1px solid var(--divider);justify-content:space-between;align-items:center;gap:8px;padding:9px 13px;display:flex}.gb-panel-title{text-transform:uppercase;color:var(--text);margin:0;font-size:.74rem}.gb-panel-body{padding:13px}.gb-help{color:var(--text-sec);margin:0 0 12px;font-size:.85rem;line-height:1.46}.gb-sub{color:var(--muted);font-size:.78rem;line-height:1.4}.gb-swatches{grid-template-columns:repeat(5,1fr);gap:6px;display:grid}.gb-swatch-btn{border:2px solid var(--card-border);background:var(--card);min-height:54px;color:var(--text-sec);cursor:pointer;text-transform:uppercase;border-radius:3px;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:7px 2px;font-size:.62rem;display:flex}.gb-swatch-btn.active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text);box-shadow:0 0 0 1px var(--panel-sheen)}.gb-swatch-dot{border:2px solid #ffffffc7;border-radius:2px;width:16px;height:16px;box-shadow:0 1px #00000080}.gb-swatch-strip{align-items:center;gap:6px;display:inline-flex}.gb-swatch-mini{border:2px solid var(--card-border);background:var(--card);cursor:pointer;border-radius:2px;justify-content:center;align-items:center;width:22px;height:22px;padding:0;display:inline-flex}.gb-swatch-mini.active{border-color:var(--text);box-shadow:0 0 0 1px var(--panel-sheen)}.gb-swatch-mini-dot{border-radius:1px;width:12px;height:12px}.gb-slider-block{margin-bottom:14px}.gb-slider-head{justify-content:space-between;align-items:baseline;margin-bottom:7px;display:flex}.gb-slider-label{color:var(--text);font-size:.88rem;font-weight:700}.gb-slider-val{color:var(--pill-text);font-size:.76rem}input[type=range].gb-range{-webkit-appearance:none;appearance:none;border:2px solid var(--card-border);background:var(--slider-empty);cursor:pointer;border-radius:2px;outline:none;width:100%;height:16px}input[type=range].gb-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;background:var(--text);border:2px solid var(--panel-border);cursor:pointer;border-radius:2px;width:24px;height:24px;box-shadow:2px 2px #000000a6}input[type=range].gb-range::-moz-range-thumb{background:var(--text);border:2px solid var(--panel-border);cursor:pointer;border-radius:2px;width:22px;height:22px;box-shadow:2px 2px #000000a6}.gb-toggle-row{background:var(--card);border:1px solid var(--card-border);cursor:pointer;border-radius:3px;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;padding:10px 11px;display:flex}.gb-toggle-row:last-child{margin-bottom:0}.gb-toggle-title{color:var(--text);font-size:.9rem;font-weight:700}.gb-toggle-desc{color:var(--text-sec);margin-top:2px;font-size:.76rem}.gb-switch{cursor:pointer;flex:none;width:58px;height:30px;display:inline-block;position:relative}.gb-switch input{opacity:0;width:0;height:0;position:absolute}.gb-switch-track{background:var(--bg);border:2px solid var(--card-border);border-radius:3px;transition:background-color .14s,border-color .14s;position:absolute;top:0;bottom:0;left:0;right:0}.gb-switch-track:before{content:\"OFF\";letter-spacing:.04em;color:var(--muted);font-family:ui-monospace,SF Mono,Menlo,monospace;font-size:.58rem;font-weight:900;position:absolute;top:50%;right:5px;transform:translateY(-50%)}.gb-switch-track:after{content:\"\";background:var(--text-sec);border-radius:2px;width:22px;height:22px;transition:transform .14s,background-color .14s;position:absolute;top:2px;left:2px}.gb-switch input:checked+.gb-switch-track{background:var(--ok);border-color:var(--text)}.gb-switch input:checked+.gb-switch-track:before{content:\"ON\";color:var(--bg);left:7px;right:auto}.gb-switch input:checked+.gb-switch-track:after{background:var(--bg);transform:translate(28px)}.gb-radio-card{border:2px solid var(--card-border);background:var(--bg);cursor:pointer;opacity:.76;border-left-width:5px;border-radius:3px;align-items:flex-start;gap:11px;margin-bottom:9px;padding:11px 12px;transition:background-color .14s,border-color .14s,opacity .14s;display:flex}.gb-radio-card:last-child{margin-bottom:0}.gb-radio-card.active{background:var(--row-sel);border-color:var(--row-sel-border);border-left-color:var(--ok);opacity:1;box-shadow:3px 3px #0201068c}.gb-radio-dot{border:2px solid var(--muted);background:var(--panel);color:#0000;border-radius:50%;flex:none;justify-content:center;align-items:center;width:22px;height:22px;margin-top:1px;font-size:.85rem;font-weight:900;line-height:1;display:flex}.gb-radio-card.active .gb-radio-dot{border-color:var(--ok);background:var(--ok);color:var(--bg)}.gb-radio-dot:after{content:\"✓\"}.gb-radio-content{flex:auto;min-width:0}.gb-radio-head{justify-content:space-between;align-items:center;gap:8px;display:flex}.gb-radio-title{color:var(--text);font-size:.9rem;font-weight:800}.gb-radio-tag{background:var(--ok);color:var(--bg);border-radius:2px;flex:none;padding:2px 6px;font-size:.58rem;display:none}.gb-radio-card.active .gb-radio-tag{display:inline-block}.gb-radio-desc{color:var(--text-sec);margin-top:3px;font-size:.77rem;line-height:1.38}.gb-phys-wrap{--notch:18px;--bdr:2px;filter:drop-shadow(4px 5px #020106b8);transition:transform .15s,filter .15s;display:block;position:relative}.gb-phys-wrap.interactive:hover{filter:drop-shadow(0 0 8px var(--panel-sheen)) drop-shadow(4px 8px 0 #020106c2);transform:translateY(-4px)}.gb-phys-wrap.dimmed{opacity:.58}.gb-phys-border{background:var(--card-border);padding:var(--bdr);clip-path:polygon(0 0, calc(100% - var(--notch)) 0, calc(100% - var(--notch)) var(--notch), 100% var(--notch), 100% 100%, 0 100%);transition:background-color .15s}.gb-phys-wrap.interactive:hover .gb-phys-border{background:var(--row-sel-border)}.gb-phys-body{background:linear-gradient(165deg, var(--card-sel) 0%, var(--card) 38%, var(--panel) 100%);clip-path:polygon(0 0, calc(100% - var(--notch) + var(--bdr)) 0, calc(100% - var(--notch) + var(--bdr)) calc(var(--notch) - var(--bdr)), 100% calc(var(--notch) - var(--bdr)), 100% 100%, 0 100%);box-shadow:inset 1px 1px 0 var(--panel-sheen), inset -2px -2px 0 #0201068c;padding:7px 10px 8px;position:relative}.gb-phys-body:before,.gb-phys-body:after{content:\"\";background:var(--card-ridge);width:3px;height:26px;position:absolute;bottom:14px;box-shadow:inset 0 1px #0000008c}.gb-phys-body:before{left:2px}.gb-phys-body:after{right:2px}.gb-phys-top{padding-right:calc(var(--notch) - 4px);align-items:center;gap:6px;margin-bottom:8px;display:flex}.gb-phys-ribs{background:repeating-linear-gradient(to bottom, var(--card-ridge) 0px, var(--card-ridge) 2px, #ffffff1a 2px, #ffffff1a 3px, transparent 3px, transparent 4px);border-radius:1px;flex:auto;height:15px}.gb-phys-pill{background:var(--bg);border:1px solid var(--card-ridge);box-shadow:inset 0 1px 2px #000000b3, 0 1px 0 var(--panel-sheen);color:var(--pill-text);letter-spacing:.06em;-webkit-user-select:none;user-select:none;border-radius:999px;flex:none;padding:2px 8px;font-size:.54rem;line-height:1.2}.gb-phys-well{background:var(--bg);border:2px solid var(--card-ridge);box-shadow:inset 0 2px 4px #000000bf, 0 1px 0 var(--panel-sheen);border-radius:3px;margin-bottom:9px;padding:3px}.gb-phys-cover{aspect-ratio:4/3;object-fit:cover;width:100%;image-rendering:pixelated;border:1px solid var(--divider);background:var(--bg);border-radius:1px;display:block}.gb-phys-arrow{border-left:9px solid #0000;border-right:9px solid #0000;border-top:8px solid var(--card-ridge);width:0;height:0;filter:drop-shadow(0 -1px 0 var(--panel-sheen));margin:8px auto 1px;transition:border-top-color .15s}.gb-phys-wrap.interactive:hover .gb-phys-arrow{border-top-color:var(--ok)}.gb-phys-mini{--notch:10px;--bdr:2px;filter:drop-shadow(2px 3px #020106b3);flex:0 0 84px;width:84px}.gb-phys-mini .gb-phys-body{padding:4px 5px}.gb-phys-mini .gb-phys-body:before,.gb-phys-mini .gb-phys-body:after{width:2px;height:14px;bottom:7px}.gb-phys-mini .gb-phys-top{padding-right:calc(var(--notch) - 2px);gap:3px;margin-bottom:4px}.gb-phys-mini .gb-phys-ribs{background:repeating-linear-gradient(to bottom, var(--card-ridge) 0px, var(--card-ridge) 1px, transparent 1px, transparent 3px);height:9px}.gb-phys-mini .gb-phys-pill{padding:1px 4px;font-size:.42rem}.gb-phys-mini .gb-phys-well{border-width:1px;margin-bottom:4px;padding:2px}.gb-phys-mini .gb-phys-arrow{border-top-width:5px;border-left-width:6px;border-right-width:6px;margin:3px auto 0}.gb-cart{background:var(--card);border:2px solid var(--card-border);border-radius:3px;margin-bottom:10px;padding:10px;box-shadow:3px 3px #02010694}.gb-cart:last-child{margin-bottom:0}.gb-cart.dimmed{opacity:.62}.gb-cart-main{align-items:center;gap:12px;display:flex}.gb-cart-info{flex:auto;min-width:0}.gb-cart-title{color:var(--text);flex-wrap:wrap;align-items:center;gap:6px;font-size:.96rem;font-weight:800;display:flex}.gb-esrb{background:var(--pill-bg);border:1px solid var(--pill-border);color:var(--pill-text);border-radius:2px;padding:2px 5px;font-size:.6rem;display:inline-block}.gb-cart-meta{color:var(--text-sec);margin-top:4px;font-size:.77rem;line-height:1.38}.gb-cart-footer{border-top:1px solid var(--divider);margin-top:10px;padding-top:9px}.gb-row{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.gb-grid2{grid-template-columns:1fr 1fr;gap:10px;display:grid}.gb-btn{border:2px solid var(--card-border);background:var(--card);min-height:44px;color:var(--text);letter-spacing:.04em;cursor:pointer;text-align:center;border-radius:3px;flex:auto;justify-content:center;align-items:center;gap:6px;padding:10px 13px;font-size:.84rem;font-weight:800;text-decoration:none;display:inline-flex;box-shadow:2px 2px #0201068c}.gb-btn:active{transform:translate(1px,1px);box-shadow:1px 1px #0201068c}.gb-btn.primary{background:var(--cta);border-color:var(--cta-border);color:var(--text)}.gb-btn.danger{background:var(--danger-bg);border-color:var(--danger);color:#ffb8c6}.gb-btn.ghost{box-shadow:none;color:var(--muted);background:0 0;border-color:#0000}.gb-btn.sm{flex:none;min-height:34px;padding:6px 10px;font-size:.75rem}.gb-field{margin-bottom:12px}.gb-field:last-child{margin-bottom:0}.gb-field label{color:var(--text-sec);justify-content:space-between;margin-bottom:5px;font-size:.8rem;font-weight:700;display:flex}.gb-input,.gb-select{border:2px solid var(--card-border);background:var(--bg);width:100%;min-height:42px;color:var(--text);border-radius:3px;outline:none;padding:9px 11px;font-size:.94rem}.gb-input:focus,.gb-select:focus{border-color:var(--row-sel-border)}.gb-hero-stat{background:var(--card);border:1px solid var(--card-border);border-radius:3px;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;padding:12px;display:flex}.gb-hero-k{text-transform:uppercase;color:var(--muted);font-size:.66rem}.gb-hero-v{color:var(--text);margin-top:3px;font-size:1.15rem}.gb-details summary{color:var(--pill-text);cursor:pointer;justify-content:space-between;align-items:center;font-size:.76rem;font-weight:700;list-style:none;display:flex}.gb-details summary::-webkit-details-marker{display:none}.gb-advanced{border:1px solid var(--card-border);background:var(--dock);border-radius:3px;margin-top:6px}.gb-advanced>summary{text-transform:uppercase;color:var(--muted);cursor:pointer;padding:11px 13px;font-size:.72rem}.gb-adv-body{border-top:1px solid var(--divider);padding:0 13px 13px}.gb-adv-section{border-top:1px solid var(--divider);margin-top:12px;padding-top:12px}.gb-adv-section:first-child{border-top:none;margin-top:0}.gb-code-box{background:var(--bg);border:1px solid var(--card-border);color:var(--text-sec);word-break:break-all;border-radius:3px;padding:9px 10px;font-size:.72rem;line-height:1.45}.gb-pre{background:var(--bg);border:1px solid var(--card-border);color:var(--text-sec);border-radius:3px;max-height:200px;margin:8px 0 0;padding:9px;font-size:.7rem;overflow-x:auto}.gb-muted-block{opacity:.5;pointer-events:none}", tm = ".gb-sim-stage{flex-direction:column;align-items:center;gap:12px;padding-bottom:8px;display:flex}.gb-sim-device{background:linear-gradient(165deg, var(--card-sel) 0%, var(--card) 42%, var(--panel) 100%);border:2px solid var(--panel-border);width:100%;max-width:440px;box-shadow:inset 1px 2px 0 var(--panel-sheen), inset -2px -4px 0 #02010694, 0 12px 32px #020106b8, 5px 6px 0 #020106a6;-webkit-user-select:none;user-select:none;border-radius:22px 22px 34px 34px;padding:12px 14px 18px;position:relative}.gb-sim-topbar{justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding:0 2px;display:flex}.gb-sim-led-group{color:var(--pill-text);letter-spacing:.08em;align-items:center;gap:6px;font-size:.58rem;display:inline-flex}.gb-sim-led{background:var(--ok);width:8px;height:8px;box-shadow:0 0 8px var(--ok);border-radius:50%}.gb-sim-led.loading{background:var(--slider-hi);box-shadow:0 0 8px var(--slider-hi)}.gb-sim-led.error{background:var(--danger);box-shadow:0 0 8px var(--danger)}.gb-sim-model{color:var(--muted);letter-spacing:.12em;font-size:.62rem}.gb-sim-hw-actions{align-items:center;gap:6px;display:inline-flex}.gb-sim-mini-btn{border:1px solid var(--card-border);background:var(--dock);height:26px;color:var(--text-sec);cursor:pointer;touch-action:manipulation;border-radius:4px;justify-content:center;align-items:center;gap:4px;padding:0 8px;font-size:.6rem;display:inline-flex}.gb-sim-mini-btn:hover{border-color:var(--row-sel-border);color:var(--text)}.gb-sim-mini-btn.active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text)}.gb-sim-bezel{border:2px solid var(--card-ridge);box-shadow:inset 0 2px 8px #000000e6, 0 1px 0 var(--panel-sheen);background:#07050c;border-radius:12px;margin-bottom:12px;padding:10px 10px 8px}.gb-sim-viewport{aspect-ratio:4/3;background:#040308;border:1px solid #ffffff14;border-radius:4px;width:100%;position:relative;overflow:hidden}.gb-sim-canvas{width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}.gb-sim-sheen{pointer-events:none;background:linear-gradient(135deg,#ffffff12 0%,#0000 40% 100%);position:absolute;top:0;bottom:0;left:0;right:0}.gb-sim-overlay{text-align:center;color:var(--text);background:#080512e0;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:16px;display:flex;position:absolute;top:0;bottom:0;left:0;right:0}.gb-sim-audio-pill{border:1px solid var(--cta-border);color:var(--text);cursor:pointer;white-space:nowrap;background:#100922eb;border-radius:999px;align-items:center;gap:5px;padding:5px 10px;font-size:.66rem;font-weight:700;display:inline-flex;position:absolute;bottom:8px;left:50%;transform:translate(-50%);box-shadow:0 3px 10px #0000008c}.gb-sim-bezel-foot{color:#ffffff73;letter-spacing:.1em;justify-content:space-between;align-items:center;margin-top:6px;padding:0 2px;font-size:.54rem;display:flex}.gb-sim-shoulders{justify-content:space-between;gap:12px;margin-bottom:12px;display:flex}.gb-sim-shoulder-btn{border:2px solid var(--card-border);background:var(--dock);height:28px;color:var(--text-sec);letter-spacing:.08em;cursor:pointer;touch-action:none;border-radius:6px;flex:0 0 88px;font-size:.66rem;font-weight:800;box-shadow:0 3px #020106b3}.gb-sim-shoulder-btn.pressed,.gb-sim-shoulder-btn:active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text);transform:translateY(2px);box-shadow:0 1px #020106b3}.gb-sim-deck{justify-content:space-between;align-items:center;gap:8px;padding:4px 4px 12px;display:flex}.gb-sim-dpad{touch-action:none;flex:0 0 118px;width:118px;height:118px;position:relative}.gb-sim-dpad-arm{border:2px solid var(--card-border);background:linear-gradient(180deg, var(--dock) 0%, #0b0716 100%);color:var(--text-sec);cursor:pointer;touch-action:none;justify-content:center;align-items:center;padding:0;font-size:.72rem;display:flex;position:absolute;box-shadow:0 3px #020106c7}.gb-sim-dpad-arm.pressed,.gb-sim-dpad-arm:active{background:var(--row-sel);border-color:var(--row-sel-border);color:var(--text)}.gb-sim-dpad-up{border-bottom:none;border-radius:7px 7px 0 0;width:40px;height:42px;top:0;left:39px}.gb-sim-dpad-down{border-top:none;border-radius:0 0 7px 7px;width:40px;height:42px;bottom:0;left:39px}.gb-sim-dpad-left{border-right:none;border-radius:7px 0 0 7px;width:42px;height:40px;top:39px;left:0}.gb-sim-dpad-right{border-left:none;border-radius:0 7px 7px 0;width:42px;height:40px;top:39px;right:0}.gb-sim-dpad-center{pointer-events:none;background:#0d0818;justify-content:center;align-items:center;width:40px;height:40px;display:flex;position:absolute;top:39px;left:39px}.gb-sim-dpad-center:after{content:\"\";background:radial-gradient(circle at 35% 35%,#ffffff14,#000000a6);border-radius:50%;width:16px;height:16px}.gb-sim-center-col{flex-direction:column;align-items:center;gap:5px;display:flex}.gb-sim-menu-btn{border:2px solid var(--card-border);background:var(--dock);width:34px;height:34px;color:var(--pill-text);cursor:pointer;touch-action:manipulation;border-radius:50%;font-size:.72rem;font-weight:800;box-shadow:0 3px #020106bf}.gb-sim-menu-btn:active{transform:translateY(2px);box-shadow:0 1px #020106bf}.gb-sim-caption{color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-size:.52rem}.gb-sim-abxy{touch-action:none;flex:0 0 118px;width:118px;height:118px;position:relative}.gb-sim-face-btn{border:2px solid var(--card-border);background:radial-gradient(circle at 35% 30%, var(--card-sel), var(--dock));width:38px;height:38px;color:var(--text);cursor:pointer;touch-action:none;box-shadow:inset 0 1px 1px var(--panel-sheen), 0 3px 0 #020106cc;border-radius:50%;font-size:.78rem;font-weight:900;position:absolute}.gb-sim-face-btn.pressed,.gb-sim-face-btn:active{background:var(--cta);border-color:var(--cta-border);transform:translateY(2px);box-shadow:0 1px #020106cc}.gb-sim-btn-x{top:2px;left:40px}.gb-sim-btn-y{top:40px;left:2px}.gb-sim-btn-a{border-color:var(--cta-border);top:40px;right:2px}.gb-sim-btn-b{bottom:2px;left:40px}.gb-sim-bottom-row{justify-content:space-between;align-items:center;gap:12px;padding:2px 14px 0;display:flex}.gb-sim-pill-col{flex-direction:column;align-items:center;gap:5px;display:flex}.gb-sim-pill-btn{border:2px solid var(--card-border);background:var(--dock);cursor:pointer;touch-action:none;border-radius:999px;width:48px;height:15px;transform:rotate(-14deg);box-shadow:0 3px #020106bf}.gb-sim-pill-btn.pressed,.gb-sim-pill-btn:active{background:var(--row-sel);border-color:var(--row-sel-border);transform:rotate(-14deg)translateY(2px);box-shadow:0 1px #020106bf}.gb-sim-speaker{opacity:.55;grid-template-columns:repeat(5,5px);gap:4px;display:grid}.gb-sim-speaker span{background:#000000bf;border-radius:50%;width:5px;height:5px;box-shadow:inset 0 1px #ffffff14}.gb-sim-legend{background:var(--dock);border:1px solid var(--card-border);width:100%;max-width:440px;color:var(--text-sec);border-radius:4px;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;padding:8px 10px;font-size:.7rem;display:flex}.gb-sim-legend kbd{border:1px solid var(--card-border);background:var(--bg);color:var(--text);border-radius:2px;padding:1px 5px;font-family:ui-monospace,SF Mono,Menlo,monospace;font-size:.66rem;display:inline-block}.gb-sim-gp-badge{border:1px solid var(--pill-border);background:var(--pill-bg);color:var(--pill-text);border-radius:2px;padding:2px 6px;font-size:.62rem}.gb-sim-gp-badge.connected{color:var(--ok);border-color:var(--ok)}@media (max-width:420px){.gb-sim-device{border-radius:18px 18px 26px 26px;padding:10px 10px 16px}.gb-sim-dpad,.gb-sim-abxy{transform:scale(.94)}}", nm = [
 	{
 		id: "purple",
 		protoKey: "COLOR_THEME_PURPLE",
@@ -2181,23 +2181,23 @@ var hp = "@font-face{font-family:Silkscreen;src:url(data:font/woff2;base64,d09GM
 		qrModule: "#042312",
 		qrFinder: "#0e5c2e"
 	}
-], em = Object.fromEntries(_p.map((e) => [e.protoKey, e]));
+], rm = Object.fromEntries(nm.map((e) => [e.protoKey, e]));
 // src/ui/theme.ts
-function tm(e) {
+function im(e) {
 	let t = (e ?? "").trim();
-	if (t && em[t]) return em[t];
+	if (t && rm[t]) return rm[t];
 	let n = "COLOR_THEME_" + t.toUpperCase();
-	return em[n] ? em[n] : _p[0];
+	return rm[n] ? rm[n] : nm[0];
 }
-function nm(e) {
-	let t = tm(e), n = document.documentElement.style;
+function am(e) {
+	let t = im(e), n = document.documentElement.style;
 	return n.setProperty("--bg", t.bg), n.setProperty("--glow", t.glow), n.setProperty("--header", t.header), n.setProperty("--header-rule", t.headerRule), n.setProperty("--panel", t.panel), n.setProperty("--panel-border", t.panelBorder), n.setProperty("--panel-sheen", t.panelSheen), n.setProperty("--divider", t.divider), n.setProperty("--pill-bg", t.pillBg), n.setProperty("--pill-border", t.pillBorder), n.setProperty("--pill-text", t.pillText), n.setProperty("--row-sel", t.rowSel), n.setProperty("--row-sel-border", t.rowSelBorder), n.setProperty("--text", t.text), n.setProperty("--text-sec", t.textSec), n.setProperty("--muted", t.muted), n.setProperty("--card", t.card), n.setProperty("--card-border", t.cardBorder), n.setProperty("--card-ridge", t.cardRidge), n.setProperty("--card-sel", t.cardSel), n.setProperty("--dock", t.dock), n.setProperty("--dock-border", t.dockBorder), n.setProperty("--cta", t.cta), n.setProperty("--cta-border", t.ctaBorder), n.setProperty("--slider-lo", t.sliderLo), n.setProperty("--slider-hi", t.sliderHi), n.setProperty("--slider-empty", t.sliderEmpty), n.setProperty("--swatch", t.swatch), n.setProperty("--mono-top", t.monoTop), n.setProperty("--word-rim", t.wordRim), n.setProperty("--mono-deep", t.monoDeep), n.setProperty("--chrome", t.chrome), t;
 }
 // node_modules/solid-icons/lib/index.jsx
-var rm = /* @__PURE__ */ nd("<svg>"), im = typeof window > "u";
-function am(e, t) {
-	var n = rm();
-	return X(n, [
+var om = /* @__PURE__ */ ad("<svg>"), sm = typeof window > "u";
+function cm(e, t) {
+	var n = om();
+	return q(n, [
 		() => e.a,
 		{
 			get color() {
@@ -2217,12 +2217,12 @@ function am(e, t) {
 				};
 			},
 			get innerHTML() {
-				return im ? t.title ? `${e.c}<title>${t.title}</title>` : e.c : void 0;
+				return sm ? t.title ? `${e.c}<title>${t.title}</title>` : e.c : void 0;
 			}
 		},
 		t
-	], !1), ff(() => (n) => {
-		if (!im && n) {
+	], !1), hf(() => (n) => {
+		if (!sm && n) {
 			if (!e._t) {
 				let t = document.createElement("template");
 				t.innerHTML = `<svg>${e.c}</svg>`;
@@ -2239,8 +2239,8 @@ function am(e, t) {
 	}, n), n;
 }
 // node_modules/solid-icons/tb/index.js
-function om(e) {
-	return am({
+function lm(e) {
+	return cm({
 		a: {
 			fill: "none",
 			stroke: "currentColor",
@@ -2252,8 +2252,8 @@ function om(e) {
 		c: "<path d=\"M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4m-4 4a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4\"/>"
 	}, e);
 }
-function sm(e) {
-	return am({
+function um(e) {
+	return cm({
 		a: {
 			fill: "none",
 			stroke: "currentColor",
@@ -2265,8 +2265,8 @@ function sm(e) {
 		c: "<path d=\"M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602A5 5 0 0 1 15 16m2.7-11a9 9 0 0 1 2.362 11.086m-1.676 2.299A9 9 0 0 1 17.7 19M9.069 5.054 9.5 4.5A.8.8 0 0 1 11 5v2m0 4v8a.8.8 0 0 1-1.5.5L6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l1.294-1.664M3 3l18 18\"/>"
 	}, e);
 }
-function cm(e) {
-	return am({
+function dm(e) {
+	return cm({
 		a: {
 			fill: "none",
 			stroke: "currentColor",
@@ -2279,11 +2279,11 @@ function cm(e) {
 	}, e);
 }
 // src/sim/audio.ts
-function lm(e) {
+function fm(e) {
 	let t = ~e & 255, n = t & 128, r = t >> 4 & 7, i = (((t & 15) << 3) + 132 << r) - 132;
 	return (n === 0 ? i : -i) / 32768;
 }
-function um(e) {
+function pm(e) {
 	if (e.byteLength < 12) return null;
 	let t = new DataView(e.buffer, e.byteOffset, e.byteLength), n = (t) => String.fromCharCode(e[t], e[t + 1], e[t + 2], e[t + 3]);
 	if (n(0) !== "RIFF" || n(8) !== "WAVE") return null;
@@ -2312,10 +2312,10 @@ function um(e) {
 	if (i === 7 && s === 8) {
 		let t = Math.floor(l / a), n = new Float32Array(t);
 		for (let r = 0; r < t; r++) {
-			let t = c + r * a, i = lm(e[t]);
+			let t = c + r * a, i = fm(e[t]);
 			if (a === 1) n[r] = i;
 			else {
-				let a = lm(e[t + 1]);
+				let a = fm(e[t + 1]);
 				n[r] = (i + a) * .5;
 			}
 		}
@@ -2326,7 +2326,7 @@ function um(e) {
 	}
 	return null;
 }
-var dm = {
+var mm = {
 	title: {
 		bpm: 120,
 		bass: [
@@ -2683,7 +2683,7 @@ var dm = {
 			0
 		]
 	}
-}, fm = [
+}, hm = [
 	[
 		72,
 		74,
@@ -2723,10 +2723,10 @@ var dm = {
 		72
 	]
 ];
-function pm(e) {
+function gm(e) {
 	return 440 * 2 ** ((e - 69) / 12);
 }
-function mm(e) {
+function _m(e) {
 	switch ((e || "").toLowerCase().trim()) {
 		case "triangle": return "triangle";
 		case "sawtooth":
@@ -2735,9 +2735,9 @@ function mm(e) {
 		default: return "square";
 	}
 }
-var hm = class {
+var eh = class {
 	constructor() {
-		j(this, "ctx", null), j(this, "master", null), j(this, "noiseBuf", null), j(this, "muted", !1), j(this, "userMuted", !1), j(this, "track", "none"), j(this, "step", 0), j(this, "nextNoteTime", 0), j(this, "timerId", null), j(this, "lastPlay", /* @__PURE__ */ new Map()), j(this, "customSongs", /* @__PURE__ */ new Map()), j(this, "customSFX", /* @__PURE__ */ new Map()), j(this, "assetFiles", /* @__PURE__ */ new Map()), j(this, "decodedWavs", /* @__PURE__ */ new Map()), j(this, "audioBuffers", /* @__PURE__ */ new Map()), j(this, "customSamples", /* @__PURE__ */ new Map()), j(this, "activeExclusiveSources", /* @__PURE__ */ new Set()), j(this, "userUnlocked", !1), j(this, "labOsc1", null), j(this, "labOsc2", null), j(this, "labGain1", null), j(this, "labGain2", null), j(this, "labDelay2", null), j(this, "labMaster", null), j(this, "labSpec", null);
+		A(this, "ctx", null), A(this, "master", null), A(this, "noiseBuf", null), A(this, "muted", !1), A(this, "userMuted", !1), A(this, "track", "none"), A(this, "step", 0), A(this, "nextNoteTime", 0), A(this, "timerId", null), A(this, "lastPlay", /* @__PURE__ */ new Map()), A(this, "customSongs", /* @__PURE__ */ new Map()), A(this, "customSFX", /* @__PURE__ */ new Map()), A(this, "assetFiles", /* @__PURE__ */ new Map()), A(this, "decodedWavs", /* @__PURE__ */ new Map()), A(this, "audioBuffers", /* @__PURE__ */ new Map()), A(this, "customSamples", /* @__PURE__ */ new Map()), A(this, "activeExclusiveSources", /* @__PURE__ */ new Set()), A(this, "userUnlocked", !1), A(this, "labOsc1", null), A(this, "labOsc2", null), A(this, "labGain1", null), A(this, "labGain2", null), A(this, "labDelay2", null), A(this, "labMaster", null), A(this, "labSpec", null), A(this, "engNode", null), A(this, "engSpec", null), A(this, "engDsp", null);
 	}
 	ensureContext() {
 		if (typeof window > "u") return null;
@@ -2754,7 +2754,7 @@ var hm = class {
 	unlock() {
 		this.userUnlocked = !0;
 		let e = this.ensureContext();
-		e && (e.state === "suspended" && e.resume(), this.labSpec?.enabled && this.applySynthLab(this.labSpec));
+		e && (e.state === "suspended" && e.resume(), this.labSpec?.enabled && this.applySynthLab(this.labSpec), this.engSpec?.enabled && this.applyEngineSynth(this.engSpec));
 	}
 	isUnlocked() {
 		return this.userUnlocked || this.ctx !== null && this.ctx.state === "running";
@@ -2778,7 +2778,7 @@ var hm = class {
 		this.ctx && this.master && this.master.gain.setTargetAtTime(this.effectiveMuted() ? 0 : .75, this.ctx.currentTime, .015);
 	}
 	reset() {
-		this.customSongs.clear(), this.customSFX.clear(), this.customSamples.clear(), this.lastPlay.clear(), this.stopExclusiveSamples(), this.setTrack("none"), this.stopSynthLab();
+		this.customSongs.clear(), this.customSFX.clear(), this.customSamples.clear(), this.lastPlay.clear(), this.stopExclusiveSamples(), this.setTrack("none"), this.stopSynthLab(), this.stopEngineSynth();
 	}
 	close() {
 		this.reset(), this.timerId !== null && (window.clearInterval(this.timerId), this.timerId = null), this.ctx && (this.ctx.close(), this.ctx = null, this.master = null, this.noiseBuf = null, this.audioBuffers.clear());
@@ -2798,7 +2798,7 @@ var hm = class {
 					exclusive: !!n.exclusive
 				}), this.ensureDecodedWav(e);
 			}
-			e.synth_lab && (this.labSpec = e.synth_lab, this.applySynthLab(e.synth_lab));
+			e.synth_lab && (this.labSpec = e.synth_lab, this.applySynthLab(e.synth_lab)), e.engine_synth && (this.engSpec = e.engine_synth, this.applyEngineSynth(e.engine_synth));
 		}
 	}
 	setTrack(e) {
@@ -2809,7 +2809,7 @@ var hm = class {
 	}
 	pumpMusic() {
 		if (!this.ctx || !this.master || this.ctx.state !== "running" || this.track === "none") return;
-		let e = this.customSongs.get(this.track) ?? dm[this.track];
+		let e = this.customSongs.get(this.track) ?? mm[this.track];
 		if (!e) return;
 		let t = e.lead ?? [], n = e.bass ?? [];
 		if (t.length === 0 && n.length === 0) return;
@@ -2818,11 +2818,11 @@ var hm = class {
 			let i = this.nextNoteTime;
 			if (t.length > 0) {
 				let e = t[this.step % t.length];
-				e > 0 && this.scheduleNote(pm(e), r * .88, "square", .025, i);
+				e > 0 && this.scheduleNote(gm(e), r * .88, "square", .025, i);
 			}
 			if (n.length > 0) {
 				let e = n[this.step % n.length];
-				e > 0 && this.scheduleNote(pm(e), r * .92, "triangle", .06, i);
+				e > 0 && this.scheduleNote(gm(e), r * .92, "triangle", .06, i);
 			}
 			e.hihat_step && e.hihat_step > 0 && this.step % e.hihat_step === 0 && this.scheduleNoise(.04, .025, 6e3, 0, i), this.nextNoteTime += r, this.step++;
 		}
@@ -3001,7 +3001,7 @@ var hm = class {
 				], .08, "triangle", .07, .04, t), this.scheduleNoise(.4, .03, 9e3, 5e3, t);
 				break;
 			case "popstar":
-				fm[Math.floor(Math.random() * fm.length)].forEach((e, n) => this.scheduleTone(pm(e), .16, "triangle", .12, 0, t + n * .15));
+				hm[Math.floor(Math.random() * hm.length)].forEach((e, n) => this.scheduleTone(gm(e), .16, "triangle", .12, 0, t + n * .15));
 				break;
 			case "dino":
 				this.scheduleTone(300, .55, "sawtooth", .14, 110, t), this.scheduleNoise(.5, .15, 900, 200, t);
@@ -3041,7 +3041,7 @@ var hm = class {
 		if (t) return t;
 		let n = this.assetFiles.get(e);
 		if (!n) return null;
-		let r = um(n);
+		let r = pm(n);
 		return r && this.decodedWavs.set(e, r), r;
 	}
 	getAudioBufferForSample(e) {
@@ -3085,7 +3085,7 @@ var hm = class {
 				this.scheduleNoise(e, r, n.freq0 && n.freq0 > 0 ? n.freq0 : 4e3, n.freq1 ?? 0, t + i);
 				continue;
 			}
-			let a = mm(n.wave);
+			let a = _m(n.wave);
 			n.notes && n.notes.length > 0 ? this.scheduleSeq(n.notes, e, a, r, Math.max(0, n.gap ?? 0), t + i) : this.scheduleTone(n.freq0 && n.freq0 > 0 ? n.freq0 : 440, e, a, r, n.freq1 ?? 0, t + i);
 		}
 	}
@@ -3101,7 +3101,7 @@ var hm = class {
 	}
 	scheduleSeq(e, t, n, r, i, a) {
 		e.forEach((e, o) => {
-			e > 0 && this.scheduleTone(pm(e), t, n, r, 0, a + o * i);
+			e > 0 && this.scheduleTone(gm(e), t, n, r, 0, a + o * i);
 		});
 	}
 	scheduleNoise(e, t, n, r, i) {
@@ -3126,7 +3126,7 @@ var hm = class {
 			this.labOsc1.start(e), this.labOsc2.start(e);
 		}
 		let n = t.currentTime, r = Math.max(40, Math.min(2e3, e.freq1 || 220)), i = Math.max(40, Math.min(2e3, e.freq2 || r)), a = ((e.phase2 ?? 0) % 360 + 360) % 360 / 360, o = Math.min(.095, a / i), s = (e.op || "").toLowerCase().trim() === "sub", c = Math.min(.6, e.gain && e.gain > 0 ? e.gain : .34);
-		this.labOsc1.type = mm(e.wave1), this.labOsc2.type = mm(e.wave2), this.labOsc1.frequency.setTargetAtTime(r, n, .008), this.labOsc2.frequency.setTargetAtTime(i, n, .008), this.labDelay2.delayTime.setTargetAtTime(o, n, .008), this.labGain2.gain.setTargetAtTime(s ? -.5 : .5, n, .008), this.labMaster.gain.setTargetAtTime(c, n, .012);
+		this.labOsc1.type = _m(e.wave1), this.labOsc2.type = _m(e.wave2), this.labOsc1.frequency.setTargetAtTime(r, n, .008), this.labOsc2.frequency.setTargetAtTime(i, n, .008), this.labDelay2.delayTime.setTargetAtTime(o, n, .008), this.labGain2.gain.setTargetAtTime(s ? -.5 : .5, n, .008), this.labMaster.gain.setTargetAtTime(c, n, .012);
 	}
 	stopSynthLab() {
 		this.labSpec = null;
@@ -3135,9 +3135,198 @@ var hm = class {
 		} catch {}
 		this.labOsc1?.disconnect(), this.labOsc2?.disconnect(), this.labGain1?.disconnect(), this.labGain2?.disconnect(), this.labDelay2?.disconnect(), this.labMaster?.disconnect(), this.labOsc1 = null, this.labOsc2 = null, this.labGain1 = null, this.labGain2 = null, this.labDelay2 = null, this.labMaster = null;
 	}
+	applyEngineSynth(e) {
+		if (this.engDsp || (this.engDsp = new th()), this.engDsp.configure(e), !e.enabled) return;
+		let t = this.ensureContext();
+		if (t && this.master && t.state === "running" && !this.engNode) {
+			let e = t.createScriptProcessor(1024, 0, 1), n = this.engDsp, r = t.sampleRate;
+			e.onaudioprocess = (e) => {
+				let t = e.outputBuffer.getChannelData(0);
+				n.render(t, r);
+			}, e.connect(this.master), this.engNode = e;
+		}
+	}
+	stopEngineSynth() {
+		this.engSpec = null, this.engNode && (this.engNode.onaudioprocess = null, this.engNode.disconnect(), this.engNode = null), this.engDsp = null;
+	}
+};
+function X(e, t, n, r, i) {
+	let a = 2 * Math.sin(Math.PI * Math.min(n, 9e3) * i);
+	a > .85 && (a = .85);
+	let o = 1 / Math.max(r, .5);
+	e.low += a * e.band;
+	let s = t - e.low - o * e.band;
+	return e.band += a * s, [e.low, e.band];
+}
+function Z(e) {
+	let t = e - Math.floor(e);
+	return t < 0 ? t + 1 : t;
+}
+function Q(e, t, n) {
+	let r = 1 - Math.exp(-e * t * 5.5), i = Math.exp(-e * t), a = .68 + .32 * Math.sin(e * n * 2 * Math.PI);
+	return r * i * a;
+}
+var th = class {
+	constructor() {
+		A(this, "enabled", !1), A(this, "kind", "i4"), A(this, "targetRPM", 850), A(this, "curRPM", 850), A(this, "targetThr", 0), A(this, "curThr", 0), A(this, "targetBoost", 0), A(this, "curBoost", 0), A(this, "targetBOV", 0), A(this, "curBOV", 0), A(this, "targetPop", 0), A(this, "curPop", 0), A(this, "limiter", !1), A(this, "cranking", !1), A(this, "gainTarget", 0), A(this, "gainCur", 0), A(this, "crankPhase", 0), A(this, "turboPhase", 0), A(this, "mgukPhase", 0), A(this, "bovLfoPhase", 0), A(this, "limPhase", 0), A(this, "crankLfo", 0), A(this, "popEnv", 0), A(this, "popCooldown", 0), A(this, "rngState", 0x5eed1234), A(this, "bankL", {
+			low: 0,
+			band: 0
+		}), A(this, "bankR", {
+			low: 0,
+			band: 0
+		}), A(this, "formant", {
+			low: 0,
+			band: 0
+		}), A(this, "intakeSVF", {
+			low: 0,
+			band: 0
+		}), A(this, "bovSVF", {
+			low: 0,
+			band: 0
+		}), A(this, "popSVF", {
+			low: 0,
+			band: 0
+		}), A(this, "dcPrevIn", 0), A(this, "dcState", 0);
+	}
+	configure(e) {
+		this.enabled = !!e.enabled;
+		let t = (e.engine || "i4").toLowerCase().trim();
+		if (this.kind = t === "boxer" || t === "wrx" || t === "sti" || t === "flat4" ? "boxer" : t === "v6" ? "v6" : t === "v8" ? "v8" : t === "f1" || t === "v6t" || t === "f1v6t" ? "f1" : "i4", !this.enabled) {
+			this.gainTarget = 0;
+			return;
+		}
+		let n = Math.max(0, Math.min(16e3, e.rpm ?? 850));
+		this.targetRPM = n, this.curRPM <= 0 && n > 0 && (this.curRPM = n), this.targetThr = Math.max(0, Math.min(1, e.throttle ?? 0)), this.targetBoost = Math.max(0, Math.min(1, e.boost ?? 0)), this.targetBOV = Math.max(0, Math.min(1, e.bov ?? 0)), this.targetPop = Math.max(0, Math.min(1, e.pop ?? 0)), this.limiter = !!e.limiter, this.cranking = !!e.cranking;
+		let r = e.gain && e.gain > 0 ? e.gain : .48;
+		this.gainTarget = Math.min(.75, r);
+	}
+	nextRand() {
+		let e = this.rngState || 324508639;
+		return e ^= e << 13 >>> 0, e ^= e >>> 17, e ^= e << 5 >>> 0, this.rngState = e >>> 0, (this.rngState & 65535) / 65535;
+	}
+	render(e, t) {
+		let n = 1 / Math.max(8e3, t), r = n / .006, i = 1 - Math.exp(-n / .014), a = 1 - Math.exp(-n / .008);
+		if (!this.enabled && this.gainCur <= 0) e.fill(0);
+		else for (let t = 0; t < e.length; t++) {
+			if (this.gainCur < this.gainTarget ? this.gainCur = Math.min(this.gainTarget, this.gainCur + r) : this.gainCur > this.gainTarget && (this.gainCur = Math.max(this.gainTarget, this.gainCur - r)), this.gainCur <= 0) {
+				e[t] = 0;
+				continue;
+			}
+			this.curRPM += (this.targetRPM - this.curRPM) * i, this.curThr += (this.targetThr - this.curThr) * i, this.curBoost += (this.targetBoost - this.curBoost) * i, this.curBOV += (this.targetBOV - this.curBOV) * a, this.curPop += (this.targetPop - this.curPop) * i;
+			let o = this.nextRand() * 2 - 1;
+			if (this.cranking) {
+				this.crankLfo = Z(this.crankLfo + 4.8 * n);
+				let r = .55 + .45 * Math.sin(this.crankLfo * 2 * Math.PI);
+				this.turboPhase = Z(this.turboPhase + (215 + 35 * r) * n), this.crankPhase = Z(this.crankPhase + (48 + 12 * r) * n);
+				let i = Math.sin(this.turboPhase * 2 * Math.PI) * .22 + (2 * this.turboPhase - 1) * .1, a = Math.sin(this.crankPhase * 2 * Math.PI) * r * .35, [, s] = X(this.intakeSVF, o, 720, 1.4, n);
+				e[t] = Math.tanh((i + a + s * .14) * 1.6) * .85 * this.gainCur;
+				continue;
+			}
+			let s = Math.max(0, this.curRPM);
+			if (s < 120) {
+				e[t] = 0;
+				continue;
+			}
+			this.crankPhase = Z(this.crankPhase + s / 120 * n);
+			let c = this.curThr, l = Math.max(0, Math.min(1, (s - 650) / 7850)), u = 1;
+			this.limiter ? (this.limPhase = Z(this.limPhase + (this.kind === "f1" ? 22 : 15.5) * n), this.limPhase > .48 && (u = .08)) : this.limPhase = 0;
+			let d = 0, f = 0;
+			if (this.kind === "i4") {
+				let e = 10 + c * 6 + l * 4, t = 6 + c * 4, r = (+Q(Z(this.crankPhase), e, t) + Q(Z(this.crankPhase - .25), e, t) * .96 + Q(Z(this.crankPhase - .5), e, t) * 1.03 + Q(Z(this.crankPhase - .75), e, t) * .97 - .55) * u, i = Math.max(0, Math.min(1, (s - 5400) / 1300)), a = Math.sin(this.crankPhase * 8 * Math.PI) * .22 + Math.sin(this.crankPhase * 16 * Math.PI) * (.12 + .24 * i) * c;
+				r += a * u;
+				let p = 185 + s * .085 + c * 140 + i * 260, [m, h] = X(this.bankL, r, p, 1.8 + i * .9, n), [, g] = X(this.formant, r, 520 + s * .14 + i * 380, 2.2, n);
+				d = m * .62 + h * (.55 + c * .35) + g * (.24 + i * .42) * c;
+				let [, _] = X(this.intakeSVF, o + a * .5, 900 + s * .22, 1.5, n);
+				f = _ * (.06 + c * .22 + i * c * .2);
+			} else if (this.kind === "boxer") {
+				let e = 8.5 + c * 5 + l * 2.5, t = 4.5 + c * 3, r = (Q(Z(this.crankPhase), e, t) * 1.12 + Q(Z(this.crankPhase - .25), e, t) * 1.06 - .3) * u, i = (Q(Z(this.crankPhase - .58), e * .92, t * .88) * .98 + Q(Z(this.crankPhase - .83), e * .92, t * .88) * .94 - .28) * u, a = Math.sin(this.crankPhase * 2 * Math.PI) * .24 + Math.sin(this.crankPhase * 4 * Math.PI) * .18, [p, m] = X(this.bankR, r + a * .4, 150 + s * .055 + c * 95, 1.7, n), [h, g] = X(this.bankL, i - a * .2, 118 + s * .045 + c * 70, 1.9, n), [, _] = X(this.formant, r + i, 280 + s * .08 + c * 150, 2, n);
+				d = (p + h) * .56 + (m + g) * (.44 + c * .3) + _ * (.2 + c * .26);
+				let v = this.curBoost;
+				if (v > .01) {
+					this.turboPhase = Z(this.turboPhase + (1150 + v * 3750) * n);
+					let e = Math.sin(this.turboPhase * 2 * Math.PI) * .75 + Math.sin(this.turboPhase * 4 * Math.PI) * .25, [, t] = X(this.intakeSVF, o, 1700 + v * 2100, 1.8, n);
+					f += (e * .18 + t * .22) * v ** 1.15;
+				}
+				if (this.curBOV > .01) {
+					this.bovLfoPhase = Z(this.bovLfoPhase + (16 + this.curBOV * 7) * n);
+					let e = .42 + .58 * Math.max(0, Math.sin(this.bovLfoPhase * 2 * Math.PI)), [, t] = X(this.bovSVF, o, 950 + this.curBOV * 2200, 2.6, n);
+					f += t * this.curBOV * e * .78;
+				}
+			} else if (this.kind === "v6") {
+				let e = 11.5 + c * 5.5 + l * 3.5, t = 7 + c * 3.5, r = [
+					1.02,
+					.96,
+					1.03,
+					.97,
+					1.01,
+					.98
+				], i = 0;
+				for (let n = 0; n < 6; n++) i += Q(Z(this.crankPhase - n / 6), e, t) * r[n];
+				let a = Math.sin(this.crankPhase * 6 * Math.PI) * .26 + Math.sin(this.crankPhase * 12 * Math.PI) * (.18 + .18 * c) + Math.sin(this.crankPhase * 18 * Math.PI) * .11 * c, p = (i - .72 + a) * u, [m, h] = X(this.bankL, p, 210 + s * .095 + c * 130, 2.3, n), [, g] = X(this.formant, p, 480 + s * .16 + c * 220, 2.8, n);
+				d = m * .52 + h * (.52 + c * .36) + g * (.34 + c * .34);
+				let [, _] = X(this.intakeSVF, o + a * .35, 800 + s * .18, 1.6, n);
+				f = _ * (.05 + c * .18);
+			} else if (this.kind === "v8") {
+				let e = 9 + c * 5.5 + l * 3, t = 4 + c * 3.2, r = [
+					0,
+					.375,
+					.625,
+					.875
+				], i = [
+					.125,
+					.25,
+					.5,
+					.75
+				], a = 0, p = 0;
+				for (let n = 0; n < 4; n++) a += Q(Z(this.crankPhase - r[n]), e, t), p += Q(Z(this.crankPhase - i[n]), e * .95, t * 1.06);
+				a = (a - .55) * u, p = (p - .55) * u;
+				let m = Math.sin(this.crankPhase * 2 * Math.PI) * .22 + Math.sin(this.crankPhase * 4 * Math.PI) * .2 + Math.sin(this.crankPhase * 8 * Math.PI) * (.15 + .15 * c), [h, g] = X(this.bankL, a * 1.12 + m * .35, 115 + s * .052 + c * 110, 1.9, n), [_, v] = X(this.bankR, p * .86 - m * .18, 148 + s * .064 + c * 140, 1.7, n), [, y] = X(this.formant, a + p * .75, 290 + s * .095 + c * 200, 2, n);
+				d = (h + _) * .62 + (g + v) * (.46 + c * .36) + y * (.22 + c * .32);
+				let [, b] = X(this.intakeSVF, o + m * .4, 520 + s * .14, 1.4, n);
+				f = b * (.06 + c * .26);
+			} else {
+				let e = Math.max(0, Math.min(1, (s - 2600) / 12400)), t = 14 + c * 7 + e * 6, r = 9 + c * 4.5, i = [
+					1.02,
+					.98,
+					1.01,
+					.99,
+					1.03,
+					.97
+				], a = 0;
+				for (let e = 0; e < 6; e++) a += Q(Z(this.crankPhase - e / 6), t, r) * i[e];
+				let l = Math.sin(this.crankPhase * 6 * Math.PI) * .3 + Math.sin(this.crankPhase * 12 * Math.PI) * (.24 + .2 * c) + Math.sin(this.crankPhase * 18 * Math.PI) * (.12 + .18 * e) * c, p = (a - .68 + l) * u, [m, h] = X(this.bankL, p, 320 + s * .12 + c * 220, 2.6, n), [, g] = X(this.formant, p, 760 + s * .19 + c * 360, 3, n);
+				d = m * .36 + h * (.56 + c * .36) + g * (.42 + c * .38);
+				let _ = this.curBoost;
+				if (_ > .01) {
+					this.turboPhase = Z(this.turboPhase + (1950 + _ * 4200) * n);
+					let e = Math.sin(this.turboPhase * 2 * Math.PI) * .78 + Math.sin(this.turboPhase * 4 * Math.PI) * .22, [, t] = X(this.intakeSVF, o, 2400 + _ * 2600, 2, n);
+					f += (e * .16 + t * .16) * _ ** 1.1;
+				}
+				this.mgukPhase = Z(this.mgukPhase + (680 + s * .175 + _ * 320) * n);
+				let v = Math.sin(this.mgukPhase * 2 * Math.PI) * .72 + Math.sin(this.mgukPhase * 6 * Math.PI) * .28, y = c * (.35 + .65 * _), b = (1 - c) * e * .55;
+				if (f += v * (y * .24 + b * .18), this.curBOV > .01) {
+					this.bovLfoPhase = Z(this.bovLfoPhase + 24 * n);
+					let e = .5 + .5 * Math.max(0, Math.sin(this.bovLfoPhase * 2 * Math.PI)), [, t] = X(this.bovSVF, o, 1800 + this.curBOV * 2600, 3, n);
+					f += t * this.curBOV * e * .52;
+				}
+			}
+			let p = 0;
+			if (this.popCooldown > 0 && (this.popCooldown -= n), (this.curPop > .05 || this.limiter && this.limPhase < .06) && this.popCooldown <= 0) {
+				let e = (this.curPop * 14 + 2) * n;
+				this.nextRand() < e && (this.popEnv = .65 + .35 * this.nextRand(), this.popCooldown = .045 + .075 * this.nextRand());
+			}
+			if (this.popEnv > .001) {
+				this.popEnv *= Math.exp(-n / .018);
+				let [, e] = X(this.popSVF, o * this.popEnv * 2.2, 340 + this.popEnv * 480, 1.6, n);
+				p = e * .95;
+			}
+			let m = .58 + c * .52 + l * .24, h = (d * m + f + p) * 1.15, g = Math.tanh(h * (1.25 + c * .55));
+			this.dcState = g - this.dcPrevIn + .996 * this.dcState, this.dcPrevIn = g, e[t] = this.dcState * this.gainCur;
+		}
+	}
 };
 // src/sim/cartridge.ts
-async function gm(e) {
+async function nh(e) {
 	if (typeof DecompressionStream > "u") throw Error("This browser does not support DecompressionStream('gzip').");
 	let t = new DecompressionStream("gzip"), n = t.writable.getWriter(), r = new Uint8Array(e.byteLength);
 	r.set(e), n.write(r).then(() => n.close());
@@ -3151,12 +3340,12 @@ async function gm(e) {
 	for (let e of i) s.set(e, c), c += e.byteLength;
 	return s;
 }
-function _m(e, t, n) {
+function rh(e, t, n) {
 	let r = t, i = t + n;
 	for (; r < i && e[r] !== 0;) r++;
 	return new TextDecoder("utf-8").decode(e.subarray(t, r)).trim();
 }
-function eh(e) {
+function ih(e) {
 	let t = /* @__PURE__ */ new Map(), n = 0;
 	for (; n + 512 <= e.byteLength;) {
 		let r = !0;
@@ -3165,7 +3354,7 @@ function eh(e) {
 			break;
 		}
 		if (r) break;
-		let i = _m(e, n, 100), a = _m(e, n + 345, 155), o = (a ? `${a}/${i}` : i).replace(/^\.\//, ""), s = _m(e, n + 124, 12), c = Number.parseInt(s, 8) || 0, l = e[n + 156];
+		let i = rh(e, n, 100), a = rh(e, n + 345, 155), o = (a ? `${a}/${i}` : i).replace(/^\.\//, ""), s = rh(e, n + 124, 12), c = Number.parseInt(s, 8) || 0, l = e[n + 156];
 		if ((n += 512) + c > e.byteLength) break;
 		(l === 0 || l === 48) && o && t.set(o, e.slice(n, n + c));
 		let u = Math.ceil(c / 512) * 512;
@@ -3173,8 +3362,8 @@ function eh(e) {
 	}
 	return t;
 }
-async function th(e) {
-	let t = eh(await gm(e)), n, r = t.get("cover.png");
+async function ah(e) {
+	let t = ih(await nh(e)), n, r = t.get("cover.png");
 	if (r) {
 		let e = new Uint8Array(r.byteLength);
 		e.set(r), n = URL.createObjectURL(new Blob([e], { type: "image/png" }));
@@ -3207,7 +3396,7 @@ async function th(e) {
 		files: t
 	};
 }
-async function nh(e) {
+async function oh(e) {
 	let t = /* @__PURE__ */ Error("No cartridge URL provided");
 	for (let n of e) {
 		let e = n.trim();
@@ -3225,7 +3414,7 @@ async function nh(e) {
 				kind: "wasm",
 				wasmBytes: new Uint8Array(await n.arrayBuffer()),
 				files: /* @__PURE__ */ new Map()
-			} : await th(new Uint8Array(await n.arrayBuffer()));
+			} : await ah(new Uint8Array(await n.arrayBuffer()));
 		} catch (e) {
 			t = e;
 		}
@@ -3233,7 +3422,7 @@ async function nh(e) {
 	throw t instanceof Error ? t : Error(String(t));
 }
 // src/sim/elmHost.ts
-function rh() {
+function sh() {
 	return {
 		left: !1,
 		right: !1,
@@ -3249,13 +3438,13 @@ function rh() {
 		select: !1
 	};
 }
-var ih = class {
+var ch = class {
 	constructor(e, t) {
-		j(this, "nowMs", 0), j(this, "nextRafId", 1), j(this, "rafQueue", []), j(this, "lastFrame", {
+		A(this, "nowMs", 0), A(this, "nextRafId", 1), A(this, "rafQueue", []), A(this, "lastFrame", {
 			draws: [],
 			sfx: [],
 			muted: !1
-		}), j(this, "ports", {}), j(this, "lastPadKey", ""), j(this, "legacyFiveBtn", void 0), j(this, "disposed", !1);
+		}), A(this, "ports", {}), A(this, "lastPadKey", ""), A(this, "legacyFiveBtn", void 0), A(this, "disposed", !1);
 		let n = (t.cartridgeId || "").toLowerCase(), r = (t.title || "").toLowerCase();
 		this.legacyFiveBtn = n.includes("diablo") || r.includes("diablo");
 		let i = Object.create(null), a = (e, t) => {
@@ -3382,9 +3571,9 @@ var ih = class {
 		} : t, r = (n.left ? "1" : "0") + (n.right ? "1" : "0") + (n.up ? "1" : "0") + (n.down ? "1" : "0") + (n.a ? "1" : "0") + (n.b ? "1" : "0") + (n.x ? "1" : "0") + (n.y ? "1" : "0") + (n.l ? "1" : "0") + (n.r ? "1" : "0") + (n.start ? "1" : "0") + (n.select ? "1" : "0");
 		return r !== this.lastPadKey && this.ports.gamepads && (this.lastPadKey = r, this.ports.gamepads.send([
 			n,
-			rh(),
-			rh(),
-			rh()
+			sh(),
+			sh(),
+			sh()
 		])), this.lastFrame = {
 			draws: this.lastFrame.draws,
 			sfx: [],
@@ -3402,7 +3591,7 @@ var ih = class {
 	}
 };
 // src/sim/wasmHost.ts
-function ah(e) {
+function lh(e) {
 	switch ((e || "").toLowerCase().trim()) {
 		case "ruby": return 1;
 		case "teal": return 2;
@@ -3411,17 +3600,17 @@ function ah(e) {
 		default: return 0;
 	}
 }
-function oh(e) {
+function uh(e) {
 	let t = e >>> 0;
 	return `#${(t >>> 24 & 255).toString(16).padStart(2, "0")}${(t >>> 16 & 255).toString(16).padStart(2, "0")}${(t >>> 8 & 255).toString(16).padStart(2, "0")}`;
 }
-function sh(e) {
+function dh(e) {
 	let t = 0;
 	return e.left && (t |= 1), e.right && (t |= 2), e.up && (t |= 4), e.down && (t |= 8), e.start && (t |= 16), e.a && (t |= 32), e.b && (t |= 64), e.x && (t |= 128), e.y && (t |= 256), e.l && (t |= 512), e.r && (t |= 1024), e.select && (t |= 2048), t;
 }
-var ch = 65536, lh = 1e3, uh = class e {
+var fh = 65536, ph = 1e3, mh = class e {
 	constructor() {
-		j(this, "memory", null), j(this, "fnStep", null), j(this, "stepArity", 4), j(this, "draws", []), j(this, "sfx", []), j(this, "disposed", !1), j(this, "saveStorageKey", null), j(this, "savedBytes", /* @__PURE__ */ new Uint8Array()), j(this, "savedStr", ""), j(this, "saveDirty", !1), j(this, "lastFlushMs", 0);
+		A(this, "memory", null), A(this, "fnStep", null), A(this, "stepArity", 4), A(this, "draws", []), A(this, "sfx", []), A(this, "disposed", !1), A(this, "saveStorageKey", null), A(this, "savedBytes", /* @__PURE__ */ new Uint8Array()), A(this, "savedStr", ""), A(this, "saveDirty", !1), A(this, "lastFlushMs", 0);
 	}
 	static async create(t, n) {
 		let r = new e(), i = new TextDecoder("utf-8"), a = new TextEncoder();
@@ -3431,7 +3620,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 				let e = globalThis.localStorage?.getItem(r.saveStorageKey);
 				if (e) {
 					let t = a.encode(e);
-					t.byteLength > ch && (t = t.slice(0, ch)), r.savedBytes = t, r.savedStr = i.decode(t);
+					t.byteLength > fh && (t = t.slice(0, fh)), r.savedBytes = t, r.savedStr = i.decode(t);
 				}
 			} catch {}
 		}
@@ -3447,7 +3636,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 					t,
 					n,
 					i,
-					oh(a)
+					uh(a)
 				]);
 			},
 			draw_circle(e, t, n, i, a) {
@@ -3456,7 +3645,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 					e,
 					t,
 					n,
-					oh(i),
+					uh(i),
 					a !== 0
 				]);
 			},
@@ -3468,7 +3657,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 					n,
 					i,
 					a,
-					oh(o)
+					uh(o)
 				]);
 			},
 			draw_text(e, t, n, i, a, s, c) {
@@ -3477,7 +3666,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 					o(e, t),
 					n,
 					i,
-					oh(a),
+					uh(a),
 					s,
 					c
 				]);
@@ -3529,12 +3718,12 @@ var ch = 65536, lh = 1e3, uh = class e {
 			},
 			save_state(e, t) {
 				let n = t >>> 0;
-				if (n === 0 || n > ch) return;
+				if (n === 0 || n > fh) return;
 				let i = o(e, n);
 				if (!i || i === r.savedStr) return;
 				r.savedStr = i, r.savedBytes = a.encode(i), r.saveDirty = !0;
 				let s = Date.now();
-				(r.lastFlushMs === 0 || s - r.lastFlushMs >= lh) && r.flushSave();
+				(r.lastFlushMs === 0 || s - r.lastFlushMs >= ph) && r.flushSave();
 			},
 			panic(e, t) {
 				throw Error(`WASM cartridge panic: ${o(e, t)}`);
@@ -3547,7 +3736,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 		let d = u.gb_init, f = u.gb_step;
 		if (typeof d != "function" || typeof f != "function") throw Error("WASM cartridge is missing required gb_init / gb_step exports.");
 		r.memory = u.memory, r.fnStep = f, r.stepArity = f.length;
-		let p = (n.seed ?? 1 + Math.floor(Math.random() * 0x7ffffffd)) >>> 0, m = ah(n.theme);
+		let p = (n.seed ?? 1 + Math.floor(Math.random() * 0x7ffffffd)) >>> 0, m = lh(n.theme);
 		return d.length >= 2 ? d(p, m) : d(p), r;
 	}
 	step(e, t) {
@@ -3557,7 +3746,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 			muted: !1
 		};
 		this.draws = [], this.sfx = [];
-		let n = sh(t);
+		let n = dh(t);
 		return this.stepArity >= 6 ? this.fnStep(e, n, 0, 0, 0, 0) : this.fnStep(e, n, 0, 0), {
 			draws: this.draws,
 			sfx: this.sfx,
@@ -3572,7 +3761,7 @@ var ch = 65536, lh = 1e3, uh = class e {
 	dispose() {
 		this.flushSave(), this.disposed = !0, this.fnStep = null, this.memory = null;
 	}
-}, dh = {
+}, hh = {
 	" ": [
 		0,
 		0,
@@ -4472,9 +4661,9 @@ function $(e, t) {
 	});
 	return t.set(e, i), i;
 }
-var fh = class {
+var gh = class {
 	constructor(e) {
-		j(this, "ctx", void 0), j(this, "width", 384), j(this, "height", 240), j(this, "imageData", void 0), j(this, "pix", void 0), j(this, "alpha", 255), j(this, "sprites", /* @__PURE__ */ new Map()), j(this, "colorCache", /* @__PURE__ */ new Map()), this.ctx = e, this.imageData = e.createImageData(384, 240), this.pix = this.imageData.data;
+		A(this, "ctx", void 0), A(this, "width", 384), A(this, "height", 240), A(this, "imageData", void 0), A(this, "pix", void 0), A(this, "alpha", 255), A(this, "sprites", /* @__PURE__ */ new Map()), A(this, "colorCache", /* @__PURE__ */ new Map()), this.ctx = e, this.imageData = e.createImageData(384, 240), this.pix = this.imageData.data;
 	}
 	clearSprites() {
 		this.sprites.clear();
@@ -4552,7 +4741,7 @@ var fh = class {
 		this.alpha = 255, this.ctx.putImageData(this.imageData, 0, 0);
 	}
 	renderLoadingSplash(e, t, n, r) {
-		let i = tm(n), a = $(i.bg, this.colorCache), o = $(i.glow, this.colorCache), s = $(i.header, this.colorCache), c = $(i.headerRule, this.colorCache), l = $(i.pillBg, this.colorCache), u = $(i.pillBorder, this.colorCache), d = $(i.pillText, this.colorCache), f = $(i.cardSel, this.colorCache), p = $(i.ctaBorder, this.colorCache), m = $(i.cardBorder, this.colorCache), h = $(i.text, this.colorCache);
+		let i = im(n), a = $(i.bg, this.colorCache), o = $(i.glow, this.colorCache), s = $(i.header, this.colorCache), c = $(i.headerRule, this.colorCache), l = $(i.pillBg, this.colorCache), u = $(i.pillBorder, this.colorCache), d = $(i.pillText, this.colorCache), f = $(i.cardSel, this.colorCache), p = $(i.ctaBorder, this.colorCache), m = $(i.cardBorder, this.colorCache), h = $(i.text, this.colorCache);
 		this.alpha = 255;
 		for (let e = 0; e < 240; e++) {
 			let t = (e - 112) / 132, n = t * t, r = e * 384 * 4;
@@ -4621,7 +4810,7 @@ var fh = class {
 	drawText(e, t, n, r, i) {
 		let a = e;
 		for (let e = 0; e < n.length; e++) {
-			let o = dh[n[e]] ?? dh["?"];
+			let o = hh[n[e]] ?? hh["?"];
 			if (o) for (let e = 0; e < 7; e++) {
 				let n = o[e];
 				if (n !== 0) for (let o = 0; o < 5; o++) n & 1 << 4 - o && (i === 1 ? this.setPixel(a + o, t + e, r) : this.fillRect(a + o * i, t + e * i, i, i, r));
@@ -4690,7 +4879,7 @@ var fh = class {
 			i === 1 ? this.setPixel(u, d, a) : this.fillRect(u - s, d - s, i, i, a);
 		}
 	}
-}, ph = /* @__PURE__ */ nd("<div class=gb-sim-stage><div class=gb-sim-device role=application><div class=gb-sim-topbar><div class=\"gb-sim-led-group gb-pixel\"><span></span><span></span></div><div class=\"gb-sim-model gb-pixel\">RG35XX PRO</div><div class=gb-sim-hw-actions><button type=button></button><button type=button class=\"gb-sim-mini-btn gb-pixel\"title=\"Restart Cartridge (R)\"aria-label=\"Restart Cartridge\"></button></div></div><div class=gb-sim-bezel><div class=gb-sim-viewport><canvas class=gb-sim-canvas></canvas><div class=gb-sim-sheen></div><!><!></div><div class=\"gb-sim-bezel-foot gb-pixel\"><span>GAYMBOIII · 384×240</span><span></span></div></div><div class=gb-sim-shoulders><button>L1</button><button>R1</button></div><div class=gb-sim-deck><div class=gb-sim-dpad aria-label=D-Pad><button>▲</button><button>▼</button><button>◀</button><button>▶</button><div class=gb-sim-dpad-center aria-hidden=true></div></div><div class=gb-sim-center-col><button type=button class=\"gb-sim-menu-btn gb-pixel\">M</button><span class=\"gb-sim-caption gb-pixel\"></span></div><div class=gb-sim-abxy aria-label=\"Face Buttons\"><button>X</button><button>Y</button><button>A</button><button>B</button></div></div><div class=gb-sim-bottom-row><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">SELECT</span></div><div class=gb-sim-speaker aria-hidden=true><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">START</span></div></div></div><div class=gb-sim-legend><span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span><span><kbd>Z</kbd>/<kbd>Space</kbd> A</span><span><kbd>X</kbd> B</span><span><kbd>C</kbd>/<kbd>V</kbd> X/Y</span><span><kbd>Q</kbd>/<kbd>E</kbd> L1/R1</span><span><kbd>Enter</kbd> Start</span><span><kbd>R</kbd> Restart"), mh = /* @__PURE__ */ nd("<button type=button class=gb-sim-audio-pill><span>Tap or press any key for sound"), hh = /* @__PURE__ */ nd("<div class=gb-sim-overlay><div class=gb-pixel style=color:#ffb8c6;font-size:0.84rem>COULD NOT BOOT CARTRIDGE</div><div style=font-size:0.76rem;color:var(--text-sec)></div><button type=button class=\"gb-btn primary sm\">Try Again"), gh = /* @__PURE__ */ nd("<span class=\"gb-sim-gp-badge gb-pixel connected\">GAMEPAD OK"), _h = {
+}, _h = /* @__PURE__ */ ad("<div class=gb-sim-stage><div class=gb-sim-device role=application><div class=gb-sim-topbar><div class=\"gb-sim-led-group gb-pixel\"><span></span><span></span></div><div class=\"gb-sim-model gb-pixel\">RG35XX PRO</div><div class=gb-sim-hw-actions><button type=button></button><button type=button class=\"gb-sim-mini-btn gb-pixel\"title=\"Restart Cartridge (R)\"aria-label=\"Restart Cartridge\"></button></div></div><div class=gb-sim-bezel><div class=gb-sim-viewport><canvas class=gb-sim-canvas></canvas><div class=gb-sim-sheen></div><!><!></div><div class=\"gb-sim-bezel-foot gb-pixel\"><span>GAYMBOIII · 384×240</span><span></span></div></div><div class=gb-sim-shoulders><button>L1</button><button>R1</button></div><div class=gb-sim-deck><div class=gb-sim-dpad aria-label=D-Pad><button>▲</button><button>▼</button><button>◀</button><button>▶</button><div class=gb-sim-dpad-center aria-hidden=true></div></div><div class=gb-sim-center-col><button type=button class=\"gb-sim-menu-btn gb-pixel\">M</button><span class=\"gb-sim-caption gb-pixel\"></span></div><div class=gb-sim-abxy aria-label=\"Face Buttons\"><button>X</button><button>Y</button><button>A</button><button>B</button></div></div><div class=gb-sim-bottom-row><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">SELECT</span></div><div class=gb-sim-speaker aria-hidden=true><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class=gb-sim-pill-col><button></button><span class=\"gb-sim-caption gb-pixel\">START</span></div></div></div><div class=gb-sim-legend><span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span><span><kbd>Z</kbd>/<kbd>Space</kbd> A</span><span><kbd>X</kbd> B</span><span><kbd>C</kbd>/<kbd>V</kbd> X/Y</span><span><kbd>Q</kbd>/<kbd>E</kbd> L1/R1</span><span><kbd>Enter</kbd> Start</span><span><kbd>R</kbd> Restart"), eg = /* @__PURE__ */ ad("<button type=button class=gb-sim-audio-pill><span>Tap or press any key for sound"), tg = /* @__PURE__ */ ad("<div class=gb-sim-overlay><div class=gb-pixel style=color:#ffb8c6;font-size:0.84rem>COULD NOT BOOT CARTRIDGE</div><div style=font-size:0.76rem;color:var(--text-sec)></div><button type=button class=\"gb-btn primary sm\">Try Again"), ng = /* @__PURE__ */ ad("<span class=\"gb-sim-gp-badge gb-pixel connected\">GAMEPAD OK"), rg = {
 	ArrowLeft: "left",
 	KeyA: "left",
 	ArrowRight: "right",
@@ -4713,11 +4902,11 @@ var fh = class {
 	Enter: "start",
 	Tab: "select",
 	ShiftRight: "select"
-}, eg = new Set(Object.keys(_h));
-function tg(e) {
-	let t, n = null, r = null, i = null, a = 0, o = null, s, c = 0, l = /* @__PURE__ */ new Set(), u = /* @__PURE__ */ new Map(), [d, f] = fl("loading"), [p, m] = fl(""), [h, g] = fl(!1), [_, v] = fl(!0), [y, b] = fl(""), [ee, x] = fl({}), [S, te] = fl(60);
+}, ig = new Set(Object.keys(rg));
+function ag(e) {
+	let t, n = null, r = null, i = null, a = 0, o = null, s, c = 0, l = /* @__PURE__ */ new Set(), u = /* @__PURE__ */ new Map(), [d, f] = hl("loading"), [p, m] = hl(""), [h, g] = hl(!1), [_, v] = hl(!0), [y, b] = hl(""), [ee, x] = hl({}), [S, te] = hl(60);
 	function ne() {
-		let e = rh();
+		let e = sh();
 		for (let t of l) e[t] = !0;
 		for (let t of u.values()) e[t] = !0;
 		if (typeof navigator < "u" && typeof navigator.getGamepads == "function") {
@@ -4749,13 +4938,13 @@ function tg(e) {
 	async function re(t, o) {
 		if (T(), !n || !i) return;
 		n.clearSprites(), i.setAssetFiles(t.files);
-		let s = tm(e.theme), l = {
+		let s = im(e.theme), l = {
 			onSprites: (e) => n?.bakeSprites(e),
 			onAudioBank: (e) => i?.registerBank(e),
 			onMusic: (e) => i?.setTrack(e)
 		};
 		if (t.kind === "wasm" && t.wasmBytes) {
-			let n = await uh.create(t.wasmBytes, {
+			let n = await mh.create(t.wasmBytes, {
 				cartridgeId: e.cartridgeId,
 				theme: s.id,
 				callbacks: l
@@ -4765,7 +4954,7 @@ function tg(e) {
 				return;
 			}
 			r = n;
-		} else if (t.elmCode) r = new ih(t.elmCode, {
+		} else if (t.elmCode) r = new ch(t.elmCode, {
 			cartridgeId: e.cartridgeId,
 			title: e.title,
 			theme: s.id,
@@ -4788,7 +4977,7 @@ function tg(e) {
 		};
 		a = window.requestAnimationFrame(h);
 	}
-	async function E() {
+	async function ie() {
 		let t = ++c;
 		T(), s && (URL.revokeObjectURL(s), s = void 0), o = null, f("loading"), m("");
 		let r = e.theme ?? "COLOR_THEME_PURPLE", i = null;
@@ -4797,7 +4986,7 @@ function tg(e) {
 		}), n?.renderLoadingSplash(e.title, "LOADING...", r, i);
 		let a = performance.now();
 		try {
-			let n = await nh(e.urls);
+			let n = await oh(e.urls);
 			if (t !== c) {
 				n.coverBlobUrl && URL.revokeObjectURL(n.coverBlobUrl);
 				return;
@@ -4811,10 +5000,10 @@ function tg(e) {
 			f("error"), m(e instanceof Error ? e.message : String(e));
 		}
 	}
-	function D() {
-		w(), o ? re(o) : E();
+	function E() {
+		w(), o ? re(o) : ie();
 	}
-	function O(e) {
+	function D(e) {
 		return {
 			onPointerDown: (t) => {
 				t.preventDefault(), w(), t.currentTarget.setPointerCapture?.(t.pointerId), u.set(t.pointerId, e), C();
@@ -4830,12 +5019,12 @@ function tg(e) {
 			}
 		};
 	}
-	hl(() => void 0, () => {
+	eu(() => void 0, () => {
 		if (t) {
 			let e = t.getContext("2d", { alpha: !1 });
-			e && (e.imageSmoothingEnabled = !1, n = new fh(e));
+			e && (e.imageSmoothingEnabled = !1, n = new gh(e));
 		}
-		i = new hm(), v(!i.isUnlocked());
+		i = new eh(), v(!i.isUnlocked());
 		let r = (t) => {
 			if (t.metaKey || t.ctrlKey || t.altKey) return;
 			let n = t.target;
@@ -4845,13 +5034,13 @@ function tg(e) {
 				return;
 			}
 			if (t.code === "KeyR" && !t.repeat) {
-				t.preventDefault(), D();
+				t.preventDefault(), E();
 				return;
 			}
-			let r = _h[t.code];
-			r && (eg.has(t.code) && t.preventDefault(), w(), l.add(r), C());
+			let r = rg[t.code];
+			r && (ig.has(t.code) && t.preventDefault(), w(), l.add(r), C());
 		}, a = (e) => {
-			let t = _h[e.code];
+			let t = rg[e.code];
 			t && (l.delete(t), C());
 		}, o = () => {
 			l.clear(), u.clear(), C();
@@ -4859,111 +5048,111 @@ function tg(e) {
 		return window.addEventListener("keydown", r), window.addEventListener("keyup", a), window.addEventListener("blur", o), () => {
 			window.removeEventListener("keydown", r), window.removeEventListener("keyup", a), window.removeEventListener("blur", o), c++, T(), i?.close(), i = null, s && (URL.revokeObjectURL(s), s = void 0);
 		};
-	}), hl(() => `${e.cartridgeId ?? ""}|${e.urls.join(",")}`, () => {
-		n && e.urls.length > 0 && E();
+	}), eu(() => `${e.cartridgeId ?? ""}|${e.urls.join(",")}`, () => {
+		n && e.urls.length > 0 && ie();
 	});
-	let k = (e) => !!ee()[e];
-	var ie = ph(), A = ie.firstChild, ae = A.firstChild, j = ae.firstChild, oe = j.firstChild, se = oe.nextSibling, ce = j.nextSibling.nextSibling.firstChild, le = ce.nextSibling, ue = ae.nextSibling, de = ue.firstChild, fe = de.firstChild, pe = fe.nextSibling.nextSibling, me = pe.nextSibling, he = de.nextSibling.firstChild.nextSibling, ge = ue.nextSibling, _e = ge.firstChild, et = _e.nextSibling, tt = ge.nextSibling, nt = tt.firstChild, rt = nt.firstChild, it = rt.nextSibling, at = it.nextSibling, ot = at.nextSibling, st = nt.nextSibling, ct = st.firstChild, M = ct.nextSibling, lt = st.nextSibling.firstChild, N = lt.nextSibling, P = N.nextSibling, F = P.nextSibling, ut = tt.nextSibling.firstChild, I = ut.firstChild, dt = ut.nextSibling.nextSibling.firstChild, L = A.nextSibling;
-	Q(se, (() => {
-		var e = lu(() => d() === "running");
+	let O = (e) => !!ee()[e];
+	var ae = _h(), k = ae.firstChild, oe = k.firstChild, A = oe.firstChild, se = A.firstChild, ce = se.nextSibling, le = A.nextSibling.nextSibling.firstChild, ue = le.nextSibling, de = oe.nextSibling, fe = de.firstChild, pe = fe.firstChild, me = pe.nextSibling.nextSibling, he = me.nextSibling, ge = fe.nextSibling.firstChild.nextSibling, _e = de.nextSibling, et = _e.firstChild, tt = et.nextSibling, nt = _e.nextSibling, rt = nt.firstChild, it = rt.firstChild, at = it.nextSibling, ot = at.nextSibling, st = ot.nextSibling, ct = rt.nextSibling, lt = ct.firstChild, j = lt.nextSibling, ut = ct.nextSibling.firstChild, M = ut.nextSibling, N = M.nextSibling, P = N.nextSibling, dt = nt.nextSibling.firstChild, F = dt.firstChild, ft = dt.nextSibling.nextSibling.firstChild, I = k.nextSibling;
+	Y(ce, (() => {
+		var e = fu(() => d() === "running");
 		return () => e() ? "LIVE" : d() === "loading" ? "BOOT" : "ERR";
-	})()), ce._$$click = function() {
+	})()), le._$$click = function() {
 		if (!i) return;
 		w();
 		let e = !h();
 		g(e), i.setUserMuted(e);
-	}, Q(ce, (() => {
-		var e = lu(() => !!h());
-		return () => e() ? gl(sm, { size: 14 }) : gl(cm, { size: 14 });
-	})()), le._$$click = D, Q(le, gl(om, { size: 14 })), de._$$click = w, gd(fe, "width", 384), gd(fe, "height", 240);
-	var R = t;
-	return typeof R == "function" || Array.isArray(R) ? ff(() => R, fe) : t = fe, Q(de, (() => {
-		var e = lu(() => !(d() !== "running" || !_() || h()));
+	}, Y(le, (() => {
+		var e = fu(() => !!h());
+		return () => e() ? tu(um, { size: 14 }) : tu(dm, { size: 14 });
+	})()), ue._$$click = E, Y(ue, tu(lm, { size: 14 })), fe._$$click = w, tf(pe, "width", 384), tf(pe, "height", 240);
+	var L = t;
+	return typeof L == "function" || Array.isArray(L) ? hf(() => L, pe) : t = pe, Y(fe, (() => {
+		var e = fu(() => !(d() !== "running" || !_() || h()));
 		return () => e() ? (() => {
-			var e = mh(), t = e.firstChild;
+			var e = eg(), t = e.firstChild;
 			return e._$$click = (e) => {
 				e.stopPropagation(), w();
-			}, Q(e, gl(cm, { size: 14 }), t), e;
+			}, Y(e, tu(dm, { size: 14 }), t), e;
 		})() : void 0;
-	})(), pe), Q(de, (() => {
-		var e = lu(() => d() === "error");
+	})(), me), Y(fe, (() => {
+		var e = fu(() => d() === "error");
 		return () => e() ? (() => {
-			var e = hh(), t = e.firstChild.nextSibling, n = t.nextSibling;
-			return Q(t, p), n._$$click = () => void E(), e;
+			var e = tg(), t = e.firstChild.nextSibling, n = t.nextSibling;
+			return Y(t, p), n._$$click = () => void ie(), e;
 		})() : void 0;
-	})(), me), Q(he, (() => {
-		var e = lu(() => d() === "running");
+	})(), he), Y(ge, (() => {
+		var e = fu(() => d() === "running");
 		return () => e() ? `${S()} FPS` : "LOADING";
-	})()), X(_e, [{
+	})()), q(et, [{
 		type: "button",
 		get class() {
-			return `gb-sim-shoulder-btn gb-pixel${k("l") ? " pressed" : ""}`;
+			return `gb-sim-shoulder-btn gb-pixel${O("l") ? " pressed" : ""}`;
 		}
-	}, () => O("l")], !0), X(et, [{
+	}, () => D("l")], !0), q(tt, [{
 		type: "button",
 		get class() {
-			return `gb-sim-shoulder-btn gb-pixel${k("r") ? " pressed" : ""}`;
+			return `gb-sim-shoulder-btn gb-pixel${O("r") ? " pressed" : ""}`;
 		}
-	}, () => O("r")], !0), X(rt, [{
+	}, () => D("r")], !0), q(it, [{
 		type: "button",
 		get class() {
-			return `gb-sim-dpad-arm gb-sim-dpad-up${k("up") ? " pressed" : ""}`;
+			return `gb-sim-dpad-arm gb-sim-dpad-up${O("up") ? " pressed" : ""}`;
 		},
 		"aria-label": "Up"
-	}, () => O("up")], !0), X(it, [{
+	}, () => D("up")], !0), q(at, [{
 		type: "button",
 		get class() {
-			return `gb-sim-dpad-arm gb-sim-dpad-down${k("down") ? " pressed" : ""}`;
+			return `gb-sim-dpad-arm gb-sim-dpad-down${O("down") ? " pressed" : ""}`;
 		},
 		"aria-label": "Down"
-	}, () => O("down")], !0), X(at, [{
+	}, () => D("down")], !0), q(ot, [{
 		type: "button",
 		get class() {
-			return `gb-sim-dpad-arm gb-sim-dpad-left${k("left") ? " pressed" : ""}`;
+			return `gb-sim-dpad-arm gb-sim-dpad-left${O("left") ? " pressed" : ""}`;
 		},
 		"aria-label": "Left"
-	}, () => O("left")], !0), X(ot, [{
+	}, () => D("left")], !0), q(st, [{
 		type: "button",
 		get class() {
-			return `gb-sim-dpad-arm gb-sim-dpad-right${k("right") ? " pressed" : ""}`;
+			return `gb-sim-dpad-arm gb-sim-dpad-right${O("right") ? " pressed" : ""}`;
 		},
 		"aria-label": "Right"
-	}, () => O("right")], !0), tf(ct, "click", e.onExit ?? D, !0), Q(M, () => e.onExit ? "MENU" : "RST"), X(lt, [{
+	}, () => D("right")], !0), af(lt, "click", e.onExit ?? E, !0), Y(j, () => e.onExit ? "MENU" : "RST"), q(ut, [{
 		type: "button",
 		get class() {
-			return `gb-sim-face-btn gb-sim-btn-x gb-pixel${k("x") ? " pressed" : ""}`;
+			return `gb-sim-face-btn gb-sim-btn-x gb-pixel${O("x") ? " pressed" : ""}`;
 		}
-	}, () => O("x")], !0), X(N, [{
+	}, () => D("x")], !0), q(M, [{
 		type: "button",
 		get class() {
-			return `gb-sim-face-btn gb-sim-btn-y gb-pixel${k("y") ? " pressed" : ""}`;
+			return `gb-sim-face-btn gb-sim-btn-y gb-pixel${O("y") ? " pressed" : ""}`;
 		}
-	}, () => O("y")], !0), X(P, [{
+	}, () => D("y")], !0), q(N, [{
 		type: "button",
 		get class() {
-			return `gb-sim-face-btn gb-sim-btn-a gb-pixel${k("a") ? " pressed" : ""}`;
+			return `gb-sim-face-btn gb-sim-btn-a gb-pixel${O("a") ? " pressed" : ""}`;
 		}
-	}, () => O("a")], !0), X(F, [{
+	}, () => D("a")], !0), q(P, [{
 		type: "button",
 		get class() {
-			return `gb-sim-face-btn gb-sim-btn-b gb-pixel${k("b") ? " pressed" : ""}`;
+			return `gb-sim-face-btn gb-sim-btn-b gb-pixel${O("b") ? " pressed" : ""}`;
 		}
-	}, () => O("b")], !0), X(I, [{
+	}, () => D("b")], !0), q(F, [{
 		type: "button",
 		get class() {
-			return `gb-sim-pill-btn${k("select") ? " pressed" : ""}`;
+			return `gb-sim-pill-btn${O("select") ? " pressed" : ""}`;
 		},
 		"aria-label": "Select"
-	}, () => O("select")], !1), X(dt, [{
+	}, () => D("select")], !1), q(ft, [{
 		type: "button",
 		get class() {
-			return `gb-sim-pill-btn${k("start") ? " pressed" : ""}`;
+			return `gb-sim-pill-btn${O("start") ? " pressed" : ""}`;
 		},
 		"aria-label": "Start"
-	}, () => O("start")], !1), Q(L, (() => {
-		var e = lu(() => !!y());
-		return () => e() ? gh() : void 0;
-	})(), null), cu(() => ({
+	}, () => D("start")], !1), Y(I, (() => {
+		var e = fu(() => !!y());
+		return () => e() ? ng() : void 0;
+	})(), null), du(() => ({
 		e: `RG35XX Pro Simulator — ${e.title}`,
 		t: `gb-sim-led ${d()}`,
 		a: `gb-sim-mini-btn gb-pixel${h() ? "" : " active"}`,
@@ -4971,25 +5160,25 @@ function tg(e) {
 		i: h() ? "Unmute Audio" : "Mute Audio",
 		n: e.onExit ? "Back to Game Library (Esc)" : "Restart Cartridge (R)"
 	}), ({ e, t, a: n, o: r, i, n: a }, o) => {
-		e !== o?.e && gd(A, "aria-label", e), ef(oe, t, o?.t), ef(ce, n, o?.a), r !== o?.o && gd(ce, "title", r), i !== o?.i && gd(ce, "aria-label", i), a !== o?.n && gd(ct, "title", a);
-	}), ie;
+		e !== o?.e && tf(k, "aria-label", e), rf(se, t, o?.t), rf(le, n, o?.a), r !== o?.o && tf(le, "title", r), i !== o?.i && tf(le, "aria-label", i), a !== o?.n && tf(lt, "title", a);
+	}), ae;
 }
-rd(["click"]);
+od(["click"]);
 // src/sim/standalone.tsx
-var ng = !1;
-function rg() {
-	if (ng || typeof document > "u") return;
-	ng = !0;
+var og = !1;
+function sg() {
+	if (og || typeof document > "u") return;
+	og = !0;
 	let e = document.createElement("style");
-	e.setAttribute("data-rg35xx-pro-sim", "1"), e.textContent = `${hp}
-${gp}`, document.head.appendChild(e);
+	e.setAttribute("data-rg35xx-pro-sim", "1"), e.textContent = `${em}
+${tm}`, document.head.appendChild(e);
 }
-function ig(e, t) {
-	return rg(), t.theme && nm(t.theme), ed(() => gl(tg, t), e);
+function cg(e, t) {
+	return sg(), t.theme && am(t.theme), rd(() => tu(ag, t), e);
 }
-var ag = class extends HTMLElement {
+var lg = class extends HTMLElement {
 	constructor(...e) {
-		super(...e), j(this, "dispose", null);
+		super(...e), A(this, "dispose", null);
 	}
 	static get observedAttributes() {
 		return [
@@ -5014,7 +5203,7 @@ var ag = class extends HTMLElement {
 		let e = (this.getAttribute("src") || "").trim();
 		if (!e) return;
 		let t = e.split(",").map((e) => e.trim()).filter(Boolean);
-		this.dispose = ig(this, {
+		this.dispose = cg(this, {
 			cartridgeId: this.getAttribute("cartridge-id") || void 0,
 			title: this.getAttribute("title") || "GAYMBOIII Cartridge",
 			coverUrl: this.getAttribute("cover") || void 0,
@@ -5023,5 +5212,5 @@ var ag = class extends HTMLElement {
 		});
 	}
 };
-typeof customElements < "u" && !customElements.get("rg35xx-pro-sim") && customElements.define("rg35xx-pro-sim", ag);
-export { ih as BrowserElmHost, fh as PixelRenderer, tg as RG35XXProSim, hm as WebChiptuneSynth, nh as loadCartridgeFromUrls, ig as mountRG35XXProSim, th as unpackCartridgeArchive };
+typeof customElements < "u" && !customElements.get("rg35xx-pro-sim") && customElements.define("rg35xx-pro-sim", lg);
+export { ch as BrowserElmHost, gh as PixelRenderer, ag as RG35XXProSim, eh as WebChiptuneSynth, oh as loadCartridgeFromUrls, cg as mountRG35XXProSim, ah as unpackCartridgeArchive };

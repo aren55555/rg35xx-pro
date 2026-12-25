@@ -24,7 +24,7 @@ const (
 	// DefaultMaxMemoryPages caps guest linear memory at 32 MiB (512 * 64 KiB pages).
 	DefaultMaxMemoryPages uint32 = 512
 	// DefaultStepTimeout bounds any single frame step so an infinite loop cannot hang the console.
-	DefaultStepTimeout = 250 * time.Millisecond
+	DefaultStepTimeout = 500 * time.Millisecond
 	// MaxSaveStateBytes caps per-cartridge persistent save payloads at 64 KiB.
 	MaxSaveStateBytes = 64 * 1024
 	// DefaultSaveFlushInterval throttles SD card writes during continuous gameplay.
@@ -348,9 +348,6 @@ func (h *Host) registerHostModule(ctx context.Context) error {
 			}
 			h.savedState = append(h.savedState[:0], raw...)
 			h.saveDirty = true
-			if h.savePath != "" && (h.lastFlush.IsZero() || time.Since(h.lastFlush) >= DefaultSaveFlushInterval) {
-				_ = h.FlushSave()
-			}
 		}).
 		Export("save_state").
 		NewFunctionBuilder().
@@ -550,6 +547,9 @@ func (h *Host) Step(dtMs float64) (elmhost.Frame, error) {
 			return elmhost.Frame{}, fmt.Errorf("gb_step failed: %w (%w)", err, h.lastErr)
 		}
 		return elmhost.Frame{}, fmt.Errorf("gb_step failed: %w", err)
+	}
+	if h.saveDirty && h.savePath != "" && (h.lastFlush.IsZero() || time.Since(h.lastFlush) >= DefaultSaveFlushInterval) {
+		_ = h.FlushSave()
 	}
 	return h.frame, nil
 }

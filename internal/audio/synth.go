@@ -69,13 +69,14 @@ type SynthLabSpec struct {
 	Gain    float64 `json:"gain"`   // linear amplitude (default 0.34, clamped 0..0.6)
 }
 
-// Bank bundles custom background songs, SFX cues, WAV sample clips, and optional SynthLab
-// continuous dual-wave state registered by an Elm game via Ports.audio or in Go.
+// Bank bundles custom background songs, SFX cues, WAV sample clips, optional SynthLab
+// continuous dual-wave state, and optional EngineSynth continuous engine synthesizer state.
 type Bank struct {
-	Songs    map[string]SongDef   `json:"songs,omitempty"`
-	SFX      map[string][]SFXStep `json:"sfx,omitempty"`
-	Samples  map[string]SampleDef `json:"samples,omitempty"`
-	SynthLab *SynthLabSpec        `json:"synth_lab,omitempty"`
+	Songs       map[string]SongDef   `json:"songs,omitempty"`
+	SFX         map[string][]SFXStep `json:"sfx,omitempty"`
+	Samples     map[string]SampleDef `json:"samples,omitempty"`
+	SynthLab    *SynthLabSpec        `json:"synth_lab,omitempty"`
+	EngineSynth *EngineSynthSpec     `json:"engine_synth,omitempty"`
 }
 
 var defaultSongs = map[string]SongDef{
@@ -185,6 +186,9 @@ type Synth struct {
 	labGainCur    float64
 	labPhase1     float64
 	labPhase2     float64
+
+	// Continuous physically-modeled 4-engine synthesizer state.
+	eng engineSynthState
 }
 
 // New creates a chiptune Synth running at sampleRate Hz (e.g. 44100).
@@ -303,6 +307,9 @@ func (s *Synth) RegisterBank(bank Bank) error {
 	}
 	if bank.SynthLab != nil {
 		s.SetSynthLab(*bank.SynthLab)
+	}
+	if bank.EngineSynth != nil {
+		s.SetEngineSynth(*bank.EngineSynth)
 	}
 	return firstErr
 }
@@ -573,6 +580,7 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 
 	labGainStep := dt / 0.006 // ~6ms linear click-free ramp on mute/unmute
 	labActive := s.labEnabled || s.labGainCur > 0
+	engActive := s.eng.enabled || s.eng.gainCur > 0
 
 	for i := range numSamples {
 		t := s.nowSec + float64(i)*dt
@@ -603,6 +611,16 @@ func (s *Synth) RenderFrame(numSamples int) []int16 {
 			}
 			if s.labGainCur > 0 {
 				mix += s.sampleSynthLab(dt) * s.labGainCur
+			}
+		}
+		if engActive {
+			if s.eng.gainCur < s.eng.gainTarget {
+				s.eng.gainCur = min(s.eng.gainTarget, s.eng.gainCur+labGainStep)
+			} else if s.eng.gainCur > s.eng.gainTarget {
+				s.eng.gainCur = max(s.eng.gainTarget, s.eng.gainCur-labGainStep)
+			}
+			if s.eng.gainCur > 0 {
+				mix += s.sampleEngineSynth(dt) * s.eng.gainCur
 			}
 		}
 		if hpAlpha > 0 {

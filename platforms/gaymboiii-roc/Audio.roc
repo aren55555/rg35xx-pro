@@ -44,6 +44,19 @@ Audio := [].{
         gain : F32,
     }
 
+    EngineSynth : {
+        enabled : Bool,
+        engine : Str,
+        rpm : F32,
+        throttle : F32,
+        boost : F32,
+        bov : F32,
+        pop : F32,
+        limiter : Bool,
+        cranking : Bool,
+        gain : F32,
+    }
+
     Bank : {
         songs : List(Song),
         sfx : List(Sfx),
@@ -75,6 +88,39 @@ Audio := [].{
         sfx: [],
         samples: [],
         raw_json: "{\"synth_lab\":{\"enabled\":${bool_json(cfg.enabled)},\"wave1\":\"${cfg.wave1}\",\"freq1\":${cfg.freq1.to_str()},\"wave2\":\"${cfg.wave2}\",\"freq2\":${cfg.freq2.to_str()},\"phase2\":${cfg.phase2.to_str()},\"op\":\"${cfg.op}\",\"gain\":${cfg.gain.to_str()}}}",
+    }
+
+    round_i32 : F32 -> I32
+    round_i32 = |x|
+        if x >= 0.0 {
+            match (x + 0.5).to_i32_try() {
+                Ok(n) => n
+                Err(_) => 0
+            }
+        } else {
+            0
+        }
+
+    unit_json : F32 -> Str
+    unit_json = |v| {
+        pct = round_i32(v * 100.0)
+        if pct <= 0 {
+            "0"
+        } else if pct >= 100 {
+            "1"
+        } else if pct < 10 {
+            "0.0${I32.to_str(pct)}"
+        } else {
+            "0.${I32.to_str(pct)}"
+        }
+    }
+
+    engine_synth : EngineSynth -> Bank
+    engine_synth = |cfg| {
+        songs: [],
+        sfx: [],
+        samples: [],
+        raw_json: "{\"engine_synth\":{\"enabled\":${bool_json(cfg.enabled)},\"engine\":\"${cfg.engine}\",\"rpm\":${I32.to_str(round_i32(cfg.rpm))},\"throttle\":${unit_json(cfg.throttle)},\"boost\":${unit_json(cfg.boost)},\"bov\":${unit_json(cfg.bov)},\"pop\":${unit_json(cfg.pop)},\"limiter\":${bool_json(cfg.limiter)},\"cranking\":${bool_json(cfg.cranking)},\"gain\":${unit_json(cfg.gain)}}}",
     }
 
     song : Str, U32, List(U32), List(U32), U32 -> Song

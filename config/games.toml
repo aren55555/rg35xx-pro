@@ -78,3 +78,11 @@ path = "games/star-catcher"
 runtime = "wasm-canvas-v1"
 entrypoint = "game.wasm"
 enabled = true
+
+[[games]]
+id = "engine-lab"
+title = "Engine Lab"
+path = "games/engine-lab"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
+enabled = true
