@@ -127,6 +127,7 @@ Skater : {
     vy : F32,
     dir_x : F32,
     dir_y : F32,
+    mass : F32, # relative body mass (~0.86..1.24) for speed x mass hit momentum!
     stride_phase : F32,
     stamina : F32, # 0.0..1.0
     knockdown_t : F32,
@@ -1181,6 +1182,31 @@ faceoff_pos = |team, role, fx, fy| {
     }
 }
 
+skater_mass : Role, U32 -> F32
+skater_mass = |role, chk_stat| {
+    base =
+        match role {
+            RD => 1.12
+            LD => 1.12
+            C => 1.00
+            LW => 0.92
+            RW => 0.92
+            G => 1.18
+        }
+    base + (chk_stat.to_f32() - 3.0) * 0.055
+}
+
+# Convert physical collision momentum (speed x mass) into a hardware vibration duration in ms
+momentum_rumble_ms : F32 -> U32
+momentum_rumble_ms = |momentum|
+    if momentum < 105.0 {
+        0
+    } else {
+        # Linearly scales 105..300 momentum -> 45..260 ms haptic pulse!
+        t = clamp_f32(0.0, 1.0, (momentum - 105.0) / 195.0)
+        round_u32(45.0 + t * 215.0)
+    }
+
 build_skaters_for_faceoff : U32, U32, U32, F32, F32, F32 -> List(Skater)
 build_skaters_for_faceoff = |home_team, away_team, home_line, home_stam, fx, fy| {
     var $list = []
@@ -1190,6 +1216,7 @@ build_skaters_for_faceoff = |home_team, away_team, home_line, home_stam, fx, fy|
         slot = $id % 4
         role = role_for_slot(slot)
         tid = if team == 0 { home_team } else { away_team }
+        sp_t = team_spec(tid)
         line = if team == 0 { home_line } else { 0 }
         pl = roster_player(tid, line, role)
         pos = faceoff_pos(team, role, fx, fy)
@@ -1206,6 +1233,7 @@ build_skaters_for_faceoff = |home_team, away_team, home_line, home_stam, fx, fy|
             vy: 0.0,
             dir_x: 0.0,
             dir_y: if team == 0 { -1.0 } else { 1.0 },
+            mass: skater_mass(role, sp_t.chk_stat),
             stride_phase: 0.0,
             stamina: stam,
             knockdown_t: 0.0,
@@ -1426,6 +1454,7 @@ get_skater = |skaters, idx|
             vy: 0.0,
             dir_x: 0.0,
             dir_y: -1.0,
+            mass: 1.0,
             stride_phase: 0.0,
             stamina: 1.0,
             knockdown_t: 0.0,
@@ -2340,42 +2369,55 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 }
 
                 if $opp_id >= 0 and $opp_d <= 30.0 {
-                    # SHOULDER BODY CHECK!
+                    # SHOULDER BODY CHECK — scaled by true physical momentum (speed x mass)!
                     opp = get_skater($m.skaters, i32_to_u32($opp_id))
                     dx = opp.x - ctrl.x
                     dy = opp.y - ctrl.y
                     d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
                     ux = dx / d
                     uy = dy / d
+                    rel_vx = (ctrl.vx + ux * 85.0) - opp.vx
+                    rel_vy = (ctrl.vy + uy * 85.0) - opp.vy
+                    rel_spd = (rel_vx * rel_vx + rel_vy * rel_vy).sqrt()
+                    momentum = ctrl.mass * rel_spd
+                    knock_impulse = clamp_f32(135.0, 265.0, momentum * 0.92 / max_f32(0.75, opp.mass))
+                    knock_dur = clamp_f32(0.75, 1.45, 0.65 + (momentum / 280.0) * 0.80)
+                    is_crushing = momentum >= 220.0
                     upd_ctrl = { ..ctrl, vx: ux * 155.0, vy: uy * 155.0, dir_x: ux, dir_y: uy, check_cd: 0.55 }
-                    upd_opp = { ..opp, vx: ux * 175.0, vy: uy * 175.0, knockdown_t: 1.05, flash_t: 0.22 }
+                    upd_opp = { ..opp, vx: ux * knock_impulse, vy: uy * knock_impulse, knockdown_t: knock_dur, flash_t: 0.22 }
                     sk1 = set_skater($m.skaters, ctrl.id, upd_ctrl)
                     sk2 = set_skater(sk1, opp.id, upd_opp)
-                    sp = add_hit_sparks($m.particles, (ctrl.x + opp.x) * 0.5, (ctrl.y + opp.y) * 0.5, Color.rgb(72, 232, 255), $m.rng)
+                    sp = add_hit_sparks($m.particles, (ctrl.x + opp.x) * 0.5, (ctrl.y + opp.y) * 0.5, if is_crushing { Color.rgb(255, 128, 52) } else { Color.rgb(72, 232, 255) }, $m.rng)
                     st = $m.stats
                     p = $m.puck
                     new_puck =
                         if p.owner_id == u32_to_i32(opp.id) {
-                            { ..p, owner_id: -1, pickup_cd: 0.26, vx: ux * 125.0 + 35.0, vy: uy * 125.0, shot_power: 0.25 }
+                            { ..p, owner_id: -1, pickup_cd: 0.26, vx: ux * 135.0 + 35.0, vy: uy * 135.0, shot_power: 0.30 }
                         } else {
                             p
                         }
+                    hit_label = if is_crushing { "CRUSHING HIT!" } else { "BIG HIT!" }
+                    hit_shake = clamp_f32(2.4, 5.5, 2.0 + (momentum / 260.0) * 3.2)
                     $m = {
                         ..$m,
                         skaters: sk2,
                         puck: new_puck,
                         particles: sp.list,
                         rng: sp.rng,
-                        shake_t: 0.20,
-                        shake_mag: 3.5,
-                        crowd_hype: min_f32(1.0, $m.crowd_hype + 0.45),
+                        shake_t: if is_crushing { 0.26 } else { 0.18 },
+                        shake_mag: hit_shake,
+                        crowd_hype: min_f32(1.0, $m.crowd_hype + (if is_crushing { 0.65 } else { 0.42 })),
                         stats: { ..st, home_hits: st.home_hits + 1 },
-                        banner_title: if $m.banner_t <= 0.1 { "BIG HIT!" } else { $m.banner_title },
+                        banner_title: if $m.banner_t <= 0.1 { hit_label } else { $m.banner_title },
                         banner_sub: if $m.banner_t <= 0.1 { "#${U32.to_str(ctrl.num)} ${ctrl.name}" } else { $m.banner_sub },
-                        banner_t: if $m.banner_t <= 0.1 { 0.85 } else { $m.banner_t },
-                        banner_col: if $m.banner_t <= 0.1 { Color.rgb(255, 162, 54) } else { $m.banner_col },
+                        banner_t: if $m.banner_t <= 0.1 { 0.90 } else { $m.banner_t },
+                        banner_col: if $m.banner_t <= 0.1 { if is_crushing { Color.rgb(255, 86, 72) } else { Color.rgb(255, 162, 54) } } else { $m.banner_col },
                     }
                     $sfx = List.append($sfx, "body_check")
+                    rms = momentum_rumble_ms(momentum)
+                    if rms > 0 {
+                        $sfx = List.append($sfx, Audio.rumble(rms))
+                    }
                 } else {
                     # STICK POKE / HOOK CHECK (reaches out to knock puck loose!)
                     dx = $m.puck.x - ctrl.x
@@ -2639,12 +2681,18 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                         chk_prob = if $m.difficulty == 0 { 0.012 } else if $m.difficulty == 1 { 0.025 } else { 0.045 }
                         $rng = next_rng($rng)
                         if cd < 22.0 and carrier.spin_t <= 0.0 and rng_unit($rng) < chk_prob {
-                            # CPU delivers a body check!
+                            # CPU delivers a momentum body check!
+                            rel_spd = (($sk.vx - carrier.vx) * ($sk.vx - carrier.vx) + ($sk.vy - carrier.vy) * ($sk.vy - carrier.vy)).sqrt() + 70.0
+                            cpu_mom = $sk.mass * rel_spd
                             $sk = { ..$sk, check_cd: 1.2 }
-                            $puck = { ..$puck, owner_id: -1, pickup_cd: 0.28, vx: ($sk.dir_x) * 110.0, vy: ($sk.dir_y) * 110.0 }
+                            $puck = { ..$puck, owner_id: -1, pickup_cd: 0.28, vx: ($sk.dir_x) * 115.0, vy: ($sk.dir_y) * 115.0 }
                             $stats = { ..$stats, away_hits: $stats.away_hits + 1 }
                             $sfx = List.append($sfx, "body_check")
-                            $m = { ..$m, shake_t: 0.16, shake_mag: 3.0 }
+                            c_rms = momentum_rumble_ms(cpu_mom)
+                            if c_rms > 0 {
+                                $sfx = List.append($sfx, Audio.rumble(c_rms))
+                            }
+                            $m = { ..$m, shake_t: 0.18, shake_mag: clamp_f32(2.4, 4.8, cpu_mom / 55.0) }
                             sp = add_hit_sparks($parts, carrier.x, carrier.y, Color.rgb(255, 88, 102), $rng)
                             $parts = sp.list
                             $rng = sp.rng
@@ -2659,6 +2707,16 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 nx_raw = $sk.x + $sk.vx * dt
                 ny_raw = $sk.y + $sk.vy * dt
                 bcol = collide_rink_boards(nx_raw, ny_raw, $sk.vx, $sk.vy, 9.0, 0.35)
+                if bcol.hit and $sk.knockdown_t > 0.0 and spd_now > 95.0 {
+                    # Checked skater slammed into the dasher boards -> board crush rumble!
+                    board_mom = $sk.mass * spd_now
+                    b_rms = momentum_rumble_ms(board_mom)
+                    $sfx = List.append($sfx, "board_hit")
+                    if b_rms > 0 {
+                        $sfx = List.append($sfx, Audio.rumble(b_rms))
+                    }
+                    $m = { ..$m, shake_t: max_f32($m.shake_t, 0.16), shake_mag: max_f32($m.shake_mag, 3.2), crowd_hype: min_f32(1.0, $m.crowd_hype + 0.3) }
+                }
                 ntop = collide_net_box(bcol.x, bcol.y, bcol.vx, bcol.vy, 9.0, 0.3, True)
                 nbot = collide_net_box(ntop.x, ntop.y, ntop.vx, ntop.vy, 9.0, 0.3, False)
                 $sk = {
@@ -2674,11 +2732,15 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
             $updated_skaters = List.append($updated_skaters, $sk)
         }
 
-        # Soft skater-skater separation so players never stack into one blob
+        # Skater-skater separation + high-speed open-ice momentum (speed x mass) collisions!
         var $sep_skaters = []
         for s1 in $updated_skaters {
             var $ox = s1.x
             var $oy = s1.y
+            var $ovx = s1.vx
+            var $ovy = s1.vy
+            var $okd = s1.knockdown_t
+            var $ofl = s1.flash_t
             for s2 in $updated_skaters {
                 if s1.id != s2.id and !is_goalie(s1.role) and !is_goalie(s2.role) {
                     dx = $ox - s2.x
@@ -2686,13 +2748,43 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     d2 = dx * dx + dy * dy
                     if d2 < 196.0 and d2 > 0.01 {
                         d = d2.sqrt()
+                        nx_c = dx / d
+                        ny_c = dy / d
                         push = (14.0 - d) * 0.32
-                        $ox = $ox + (dx / d) * push
-                        $oy = $oy + (dy / d) * push
+                        $ox = $ox + nx_c * push
+                        $oy = $oy + ny_c * push
+
+                        # Check high-speed opposing skater momentum collision!
+                        if s1.team != s2.team and $okd <= 0.0 and s2.knockdown_t <= 0.0 and s1.spin_t <= 0.0 {
+                            closing = (s2.vx - $ovx) * nx_c + (s2.vy - $ovy) * ny_c
+                            if closing > 135.0 {
+                                s2_mom = s2.mass * closing
+                                s1_spd = ($ovx * $ovx + $ovy * $ovy).sqrt()
+                                s2_spd = (s2.vx * s2.vx + s2.vy * s2.vy).sqrt()
+                                if s2_mom >= 145.0 and (s2.mass * s2_spd) > (s1.mass * s1_spd * 1.12) {
+                                    $ovx = nx_c * clamp_f32(130.0, 230.0, s2_mom * 0.85 / max_f32(0.75, s1.mass))
+                                    $ovy = ny_c * clamp_f32(130.0, 230.0, s2_mom * 0.85 / max_f32(0.75, s1.mass))
+                                    $okd = clamp_f32(0.65, 1.25, 0.55 + (s2_mom / 280.0) * 0.70)
+                                    $ofl = 0.18
+                                    if $puck.owner_id == u32_to_i32(s1.id) {
+                                        $puck = { ..$puck, owner_id: -1, pickup_cd: 0.24, vx: nx_c * 120.0, vy: ny_c * 120.0 }
+                                    }
+                                    $sfx = List.append($sfx, "body_check")
+                                    o_rms = momentum_rumble_ms(s2_mom)
+                                    if o_rms > 0 {
+                                        $sfx = List.append($sfx, Audio.rumble(o_rms))
+                                    }
+                                    $m = { ..$m, shake_t: max_f32($m.shake_t, 0.18), shake_mag: max_f32($m.shake_mag, 3.4), crowd_hype: min_f32(1.0, $m.crowd_hype + 0.35) }
+                                    sp = add_hit_sparks($parts, ($ox + s2.x) * 0.5, ($oy + s2.y) * 0.5, Color.rgb(255, 198, 62), $rng)
+                                    $parts = sp.list
+                                    $rng = sp.rng
+                                }
+                            }
+                        }
                     }
                 }
             }
-            $sep_skaters = List.append($sep_skaters, { ..s1, x: $ox, y: $oy })
+            $sep_skaters = List.append($sep_skaters, { ..s1, x: $ox, y: $oy, vx: $ovx, vy: $ovy, knockdown_t: $okd, flash_t: $ofl })
         }
 
         # ------------------------------------------------------------------
@@ -2750,6 +2842,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     nb = collide_net_box(nt.x, nt.y, nt.vx, nt.vy, 3.0, 0.72, False)
                     if nt.hit_post or nb.hit_post {
                         $sfx = List.append($sfx, "post")
+                        $sfx = List.append($sfx, Audio.rumble(45))
                         $m = {
                             ..$m,
                             shake_t: 0.12,
@@ -2947,6 +3040,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
             tag = if $puck.is_one_timer_shot { " ONE-TIMER!" } else { "" }
             sub_txt = "${scorer_team_code} #${U32.to_str(scorer.num)} ${scorer.name}${tag}"
             $sfx = List.append($sfx, "goal_horn")
+            $sfx = List.append($sfx, Audio.rumble(170))
             {
                 model: {
                     ..$m,
@@ -3045,25 +3139,26 @@ draw_charge_bar = |acc, cx, cy, charge, is_shot, tick| {
         bdr_col = if is_max and ((tick // 3) % 2 == 0) { Color.rgb(255, 250, 200) } else { Color.rgb(12, 16, 28) }
         fill_col =
             if is_shot {
-                if c < 0.42 {
-                    Color.rgb(52, 232, 255)
-                } else if c < 0.78 {
-                    Color.rgb(255, 212, 56)
+                # Matches physical RED A button -> bright orange -> hot crimson at MAX!
+                if c < 0.45 {
+                    Color.btn_a
+                } else if c < 0.82 {
+                    Color.rgb(255, 146, 52)
                 } else {
-                    Color.rgb(255, 68, 82)
+                    Color.rgb(255, 236, 92)
                 }
             } else {
-                if c < 0.45 {
-                    Color.rgb(54, 234, 146)
-                } else if c < 0.80 {
-                    Color.rgb(168, 252, 72)
+                # Matches physical YELLOW B button -> bright gold -> white-gold at MAX!
+                if c < 0.50 {
+                    Color.btn_b
+                } else if c < 0.85 {
+                    Color.rgb(255, 244, 128)
                 } else {
-                    Color.rgb(255, 224, 62)
+                    Color.rgb(255, 252, 208)
                 }
             }
-        # Label tag ("SHT" or "PAS") cleanly above bar
-        lbl = if is_shot { "SHT" } else { "PAS" }
-        $d = List.append($d, Canvas.text(lbl, cx, by - 8.0, Color.rgb(16, 22, 36), Center, 1))
+        # Small physical button cap ("A" red for shot, "B" yellow for pass) beside bar!
+        $d = Canvas.btn_cap($d, bx - 12.0, by - 2.0, if is_shot { BtnA } else { BtnB })
         # Outer dark border & track
         $d = List.append($d, Canvas.rect(bx - 1.0, by - 1.0, bw + 2.0, bh + 2.0, bdr_col))
         $d = List.append($d, Canvas.rect(bx, by, bw, bh, Color.rgb(28, 34, 50)))
@@ -3123,7 +3218,7 @@ draw_target_guide = |acc, fx, fy, tx, ty, col, dark_col, tick, is_pass, charge| 
         }
     }
 
-    # Target skater on-ice ring + [B] marker (or clamped top/bottom edge chevron if off-screen!)
+    # Target skater on-ice ring + canonical YELLOW [B] button cap (or clamped edge chevron if off-screen!)
     pulse = if (tick // 10) % 2 == 0 { 9.5 } else { 8.0 }
     if ty >= 12.0 and ty <= screen_h - 14.0 {
         $d = List.append($d, Canvas.circle(tx, ty, pulse, dark_col, False))
@@ -3131,9 +3226,8 @@ draw_target_guide = |acc, fx, fy, tx, ty, col, dark_col, tick, is_pass, charge| 
         # Tiny corner reticle ticks around target ring
         $d = List.append($d, Canvas.line(tx - pulse - 2.0, ty, tx - pulse + 1.0, ty, 1.5, dark_col))
         $d = List.append($d, Canvas.line(tx + pulse - 1.0, ty, tx + pulse + 2.0, ty, 1.5, dark_col))
-        # Crisp "B" badge below target ring
-        $d = List.append($d, Canvas.rect(tx - 4.0, ty + 8.0, 9.0, 9.0, dark_col))
-        $d = List.append($d, Canvas.text("B", tx + 1.0, ty + 9.0, Color.rgb(252, 254, 255), Center, 1))
+        # Canonical GAYMBOIII physical Yellow B button cap below target ring
+        $d = Canvas.btn_cap($d, tx - 5.5, ty + 8.0, BtnB)
     } else {
         # Off-screen teammate indicator clamped cleanly inside top or bottom ice edge!
         ey = if ty < 12.0 { 12.0 } else { screen_h - 16.0 }
@@ -3141,8 +3235,7 @@ draw_target_guide = |acc, fx, fy, tx, ty, col, dark_col, tick, is_pass, charge| 
         dir_y = if ty < 12.0 { -1.0 } else { 1.0 }
         $d = List.append($d, Canvas.line(ex, ey + dir_y * 5.0, ex - 5.0, ey, 2.0, dark_col))
         $d = List.append($d, Canvas.line(ex, ey + dir_y * 5.0, ex + 5.0, ey, 2.0, dark_col))
-        $d = List.append($d, Canvas.rect(ex - 4.0, ey - dir_y * 7.0 - 3.0, 9.0, 9.0, dark_col))
-        $d = List.append($d, Canvas.text("B", ex + 1.0, ey - dir_y * 7.0 - 2.0, Color.rgb(252, 254, 255), Center, 1))
+        $d = Canvas.btn_cap($d, ex - 5.5, ey - dir_y * 8.0 - 4.0, BtnB)
     }
     $d
 }
@@ -3777,16 +3870,18 @@ render_hud = |acc, m| {
         }
     }
 
-    # Goal Celebration quick replay hint pill
+    # Goal Celebration quick replay hint pill with canonical Y (Green) & A (Red) button caps
     if m.screen == GoalCeleb and List.len(m.replay_buf) > 4 {
-        $d = List.append($d, Canvas.rect(128.0, 36.0, 128.0, 12.0, Color.rgba(14, 18, 30, 210)))
-        $d = List.append($d, Canvas.text("[Y] REPLAY  [A] FACEOFF", rink_cx, 39.0, Color.rgb(255, 224, 96), Center, 1))
+        $d = List.append($d, Canvas.rect(114.0, 35.0, 156.0, 13.0, Color.rgba(14, 18, 30, 220)))
+        $d = Canvas.btn_prompt($d, 120.0, 37.0, BtnY, "REPLAY", Color.rgb(246, 250, 255))
+        $d = Canvas.btn_prompt($d, 198.0, 37.0, BtnA, "FACEOFF", Color.rgb(246, 250, 255))
     }
 
-    # Faceoff prompt right above center/dot when ready!
+    # Faceoff prompt right above center/dot when ready (canonical Red A cap!)
     if m.screen == Faceoff and m.faceoff_t <= 0.42 {
-        $d = List.append($d, Canvas.rect(152.0, 38.0, 80.0, 13.0, Color.rgb(206, 36, 52)))
-        $d = List.append($d, Canvas.text("DROP!! [A]", rink_cx, 41.0, Color.rgb(255, 248, 212), Center, 1))
+        $d = List.append($d, Canvas.rect(148.0, 37.0, 88.0, 13.0, Color.rgb(186, 28, 42)))
+        $d = Canvas.btn_cap($d, 154.0, 39.0, BtnA)
+        $d = List.append($d, Canvas.text("DROP!!", 170.0, 40.0, Color.rgb(255, 248, 212), Left, 1))
     }
 
     # 2. Compact Line Change / Fatigue Overlay (horizontal green->red stamina bars)
@@ -3831,10 +3926,11 @@ render_hud = |acc, m| {
     clock_txt = "${period_label(m.period)} ${format_clock(m.clock_sec)}"
     $d = List.append($d, Canvas.text(clock_txt, 26.0, 220.0, Color.rgb(246, 250, 255), Left, 1))
 
-    # Manual Goalie badge above clock when active
+    # Manual Goalie badge above clock when active (canonical Blue X button cap!)
     if m.manual_goalie {
-        $d = List.append($d, Canvas.rect(6.0, 198.0, 74.0, 12.0, Color.rgb(168, 120, 14)))
-        $d = List.append($d, Canvas.text("GOALIE [X]", 43.0, 201.0, Color.rgb(255, 250, 220), Center, 1))
+        $d = List.append($d, Canvas.rect(6.0, 196.0, 74.0, 13.0, Color.rgb(22, 46, 86)))
+        $d = List.append($d, Canvas.rect(6.0, 196.0, 74.0, 1.0, Color.btn_x))
+        $d = Canvas.btn_prompt($d, 10.0, 198.0, BtnX, "GOALIE", Color.rgb(244, 248, 255))
     }
 
     # 4. Bottom-Right SCORE BOX (matching beveled box with 3-letter team codes & scores)
@@ -3862,8 +3958,10 @@ render_replay = |m| {
         $d = List.append($d, Canvas.circle(18.0, 17.0, 3.0, Color.rgb(255, 56, 68), True))
     }
     $d = List.append($d, Canvas.text("INSTANT REPLAY", 26.0, 14.0, Color.rgb(248, 250, 255), Left, 1))
-    $d = List.append($d, Canvas.rect(108.0, 220.0, 168.0, 14.0, Color.rgba(14, 18, 30, 220)))
-    $d = List.append($d, Canvas.text("SLOW-MO  [A/B] EXIT REPLAY", rink_cx, 224.0, Color.rgb(255, 224, 96), Center, 1))
+    $d = List.append($d, Canvas.rect(112.0, 219.0, 160.0, 15.0, Color.rgba(14, 18, 30, 224)))
+    $d = List.append($d, Canvas.text("SLOW-MO", 120.0, 223.0, Color.rgb(255, 224, 96), Left, 1))
+    $d = Canvas.btn_cap($d, 174.0, 222.0, BtnA)
+    $d = Canvas.btn_prompt($d, 188.0, 222.0, BtnB, "EXIT", Color.rgb(246, 250, 255))
     $d
 }
 
@@ -3908,22 +4006,33 @@ render_pause_overlay = |acc, m| {
 
     $d = List.append($d, Canvas.rect(52.0, 134.0, 280.0, 1.0, Color.rgb(52, 62, 86)))
 
-    # Menu Actions
+    # Menu Actions (left) + Physical RG35XX Pro 4-Button Diamond Legend (right)
     opts = ["RESUME GAME", "INSTANT REPLAY", "RESTART MATCH", "TEAM SELECT"]
     var $oi = 0.U32
     for opt in opts {
         oy = 142.0 + $oi.to_f32() * 16.0
         sel = m.pause_cursor == $oi
         if sel {
-            $d = List.append($d, Canvas.rect(108.0, oy - 2.0, 168.0, 13.0, Color.rgb(34, 62, 118)))
-            $d = List.append($d, Canvas.text("* ${opt} *", rink_cx, oy + 1.0, Color.rgb(255, 224, 72), Center, 1))
+            $d = List.append($d, Canvas.rect(52.0, oy - 2.0, 144.0, 13.0, Color.rgb(34, 62, 118)))
+            $d = List.append($d, Canvas.text("* ${opt} *", 124.0, oy + 1.0, Color.rgb(255, 224, 72), Center, 1))
         } else {
-            $d = List.append($d, Canvas.text(opt, rink_cx, oy + 1.0, Color.rgb(206, 214, 232), Center, 1))
+            $d = List.append($d, Canvas.text(opt, 124.0, oy + 1.0, Color.rgb(206, 214, 232), Center, 1))
         }
         $oi = $oi + 1
     }
 
-    $d = List.append($d, Canvas.text("[A] SHOT/HIT [B] PASS [Y] BURST [X] G [L/R] LINES", rink_cx, 211.0, Color.rgb(126, 146, 178), Center, 1))
+    # Physical RG35XX Pro Face-Button Diamond (X=Up/Blue, A=Right/Red, B=Down/Yellow, Y=Left/Green)
+    dcx = 266.0
+    dcy = 172.0
+    $d = List.append($d, Canvas.text("GOALIE", dcx, dcy - 27.0, Color.btn_x, Center, 1))
+    $d = Canvas.btn_cap($d, dcx - 5.5, dcy - 18.0, BtnX)
+    $d = List.append($d, Canvas.text("BURST", dcx - 21.0, dcy - 3.0, Color.btn_y, Right, 1))
+    $d = Canvas.btn_cap($d, dcx - 19.0, dcy - 4.5, BtnY)
+    $d = Canvas.btn_cap($d, dcx + 8.0, dcy - 4.5, BtnA)
+    $d = List.append($d, Canvas.text("SHOT", dcx + 21.0, dcy - 3.0, Color.btn_a, Left, 1))
+    $d = Canvas.btn_cap($d, dcx - 5.5, dcy + 9.0, BtnB)
+    $d = List.append($d, Canvas.text("PASS/SW", dcx, dcy + 20.0, Color.btn_b, Center, 1))
+    $d = List.append($d, Canvas.text("L/R: LINES", 124.0, 209.0, Color.rgb(126, 146, 178), Center, 1))
     $d
 }
 
@@ -3942,7 +4051,7 @@ render_period_end = |acc, m| {
     $d = List.append($d, Canvas.text("${home_sp.code} ${U32.to_str(m.home_score)}  -  ${U32.to_str(m.away_score)} ${away_sp.code}", rink_cx, 92.0, Color.rgb(248, 250, 255), Center, 2))
     $d = List.append($d, Canvas.text("SOG: ${U32.to_str(m.stats.home_sog)} - ${U32.to_str(m.stats.away_sog)}   HITS: ${U32.to_str(m.stats.home_hits)} - ${U32.to_str(m.stats.away_hits)}", rink_cx, 124.0, Color.rgb(176, 196, 224), Center, 1))
     $d = List.append($d, Canvas.text("ALL LINES RESTED TO 100%", rink_cx, 142.0, Color.rgb(72, 238, 148), Center, 1))
-    $d = List.append($d, Canvas.text("PRESS [A] TO DROP PUCK", rink_cx, 164.0, Color.rgb(255, 246, 188), Center, 1))
+    $d = Canvas.btn_prompt($d, 134.0, 162.0, BtnA, "DROP PUCK", Color.rgb(255, 246, 188))
     $d
 }
 
@@ -3963,7 +4072,8 @@ render_game_over = |acc, m| {
     $d = List.append($d, Canvas.text("${home_sp.code} ${U32.to_str(m.home_score)}  -  ${U32.to_str(m.away_score)} ${away_sp.code}", rink_cx, 82.0, Color.rgb(248, 250, 255), Center, 2))
     $d = List.append($d, Canvas.text("SOG ${U32.to_str(m.stats.home_sog)}-${U32.to_str(m.stats.away_sog)}   HITS ${U32.to_str(m.stats.home_hits)}-${U32.to_str(m.stats.away_hits)}   1T ${U32.to_str(m.stats.home_1t)}", rink_cx, 114.0, Color.rgb(186, 204, 232), Center, 1))
     $d = List.append($d, Canvas.text("CAREER: ${U32.to_str(m.career_wins)}W - ${U32.to_str(m.career_losses)}L  (${U32.to_str(m.career_goals)} GOALS)", rink_cx, 134.0, Color.rgb(255, 224, 72), Center, 1))
-    $d = List.append($d, Canvas.text("[A] REMATCH      [B] TEAM SELECT", rink_cx, 174.0, Color.rgb(240, 246, 255), Center, 1))
+    $d = Canvas.btn_prompt($d, 102.0, 172.0, BtnA, "REMATCH", Color.rgb(240, 246, 255))
+    $d = Canvas.btn_prompt($d, 198.0, 172.0, BtnB, "TEAM SELECT", Color.rgb(240, 246, 255))
     $d
 }
 
@@ -4053,13 +4163,14 @@ render_menu = |m| {
     $d = List.append($d, Canvas.rect(96.0, 187.0, 192.0, 2.0, if r4_sel { Color.rgb(92, 255, 168) } else { Color.rgb(66, 80, 108) }))
     $d = List.append($d, Canvas.text(if r4_sel { "* DROP PUCK! *" } else { "DROP PUCK!" }, rink_cx, 194.0, Color.rgb(255, 250, 224), Center, 1))
 
-    # Footer controls & career record
-    rec_s = if m.career_wins + m.career_losses > 0 {
-        "W-L ${U32.to_str(m.career_wins)}-${U32.to_str(m.career_losses)} | [A] SHOT [B] PASS [Y] BURST [X] G [L/R] LINES"
-    } else {
-        "[A] SHOOT/HIT [B] PASS [Y] BURST [X] GOALIE [L/R] LINES"
-    }
-    $d = List.append($d, Canvas.text(rec_s, rink_cx, 226.0, Color.rgb(138, 162, 196), Center, 1))
+    # Footer Controls Bar using canonical physical RG35XX Pro button caps (X=Blue, Y=Green, B=Yellow, A=Red)
+    $d = List.append($d, Canvas.rect(0.0, 221.0, screen_w, 19.0, Color.rgb(16, 22, 36)))
+    $d = List.append($d, Canvas.rect(0.0, 221.0, screen_w, 1.0, Color.rgb(44, 58, 86)))
+    $d = Canvas.btn_prompt($d, 8.0, 226.0, BtnA, "SHOT/HIT", Color.rgb(220, 228, 242))
+    $d = Canvas.btn_prompt($d, 78.0, 226.0, BtnB, "PASS/SW", Color.rgb(220, 228, 242))
+    $d = Canvas.btn_prompt($d, 144.0, 226.0, BtnY, "BURST", Color.rgb(220, 228, 242))
+    $d = Canvas.btn_prompt($d, 198.0, 226.0, BtnX, "GOALIE", Color.rgb(220, 228, 242))
+    $d = List.append($d, Canvas.text("L/R:LINES", 376.0, 227.0, Color.rgb(138, 162, 196), Right, 1))
 
     $d
 }

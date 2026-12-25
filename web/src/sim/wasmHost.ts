@@ -141,7 +141,16 @@ export class BrowserWasmHost implements CanvasGameHost {
           host.draws.push(["a", a]);
         },
         play_sfx(ptr: number, len: number) {
-          host.sfx.push(readStr(ptr, len));
+          const cue = readStr(ptr, len);
+          if (!cue) return;
+          if (cue.startsWith("rumble:")) {
+            const ms = Number.parseInt(cue.slice(7), 10);
+            if (Number.isFinite(ms) && ms > 0 && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+              navigator.vibrate(Math.min(350, Math.max(25, ms)));
+            }
+            return;
+          }
+          host.sfx.push(cue);
         },
         set_music(ptr: number, len: number) {
           const track = readStr(ptr, len);

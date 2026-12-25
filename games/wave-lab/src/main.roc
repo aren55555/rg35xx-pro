@@ -110,10 +110,10 @@ col_btn_label : U32
 col_btn_label = Color.rgb(221, 226, 238)
 
 col_btn_bg : U32
-col_btn_bg = Color.rgb(17, 19, 25)
+col_btn_bg = Color.rgb(18, 19, 24)
 
 col_btn_border : U32
-col_btn_border = Color.rgb(78, 85, 105)
+col_btn_border = Color.rgb(94, 98, 112)
 
 # Startup audio: preset 0 (CONSTRUCTIVE: 220Hz Sine + 220Hz Sine, ADD, live ON)
 initial_audio : Audio.Bank
@@ -831,10 +831,11 @@ append_control_rack = |acc, pal, m| {
 
 append_btn_prompt : List(Canvas.Draw), F32, F32, Str, U32, Str -> List(Canvas.Draw)
 append_btn_prompt = |acc, x, y, letter, letter_col, label| {
-    a1 = List.append(acc, Canvas.rect(x, y, 11.0, 11.0, col_btn_bg))
-    a2 = List.append(a1, Canvas.text(letter, x + 6.0, y + 2.0, letter_col, Center, 1))
-    a3 = List.append(a2, Canvas.text(label, x + 14.0, y + 2.0, col_btn_label, Left, 1))
-    append_box_outline(a3, x, y, 11.0, 11.0, col_btn_border)
+    a1 = List.append(acc, Canvas.rect(x + 1.0, y + 1.0, 9.0, 9.0, col_btn_border))
+    a2 = List.append(a1, Canvas.rect(x, y + 2.0, 11.0, 7.0, col_btn_border))
+    a3 = List.append(a2, Canvas.rect(x + 1.0, y + 2.0, 9.0, 7.0, col_btn_bg))
+    a4 = List.append(a3, Canvas.text(letter, x + 3.0, y + 2.0, letter_col, Left, 1))
+    List.append(a4, Canvas.text(label, x + 14.0, y + 2.0, col_btn_label, Left, 1))
 }
 
 append_footer : List(Canvas.Draw), Palette -> List(Canvas.Draw)

@@ -12,6 +12,7 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
+	"github.com/aren55555/rg35xx-pro/internal/haptic"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
 	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
@@ -60,6 +61,7 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 		return false
 	}
 
+	rumbleCount := 0
 	stepHold := func(pad elmhost.PadState, frames int) elmhost.Frame {
 		var last elmhost.Frame
 		if err := host.SendGamepads([4]elmhost.PadState{pad}); err != nil {
@@ -71,6 +73,10 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, cue := range f.SFX {
+				if dur, ok := haptic.ParseCue(cue); ok && dur > 0 {
+					rumbleCount++
+					continue
+				}
 				synth.Play(cue)
 			}
 			if m := host.MusicTrack(); m != "" {
@@ -167,6 +173,13 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 		t.Fatalf("expected player to win faceoff draw on A tap")
 	}
 
+	// Skate directly into the opposing center right off faceoff and tap A for a momentum body check -> triggers haptic rumble!
+	_ = stepHold(elmhost.PadState{Up: true, Y: true}, 4)
+	_ = stepTap(elmhost.PadState{Up: true, A: true})
+	if rumbleCount == 0 {
+		t.Fatalf("expected momentum body check to emit at least one haptic rumble:<ms> cue")
+	}
+
 	// Skate slightly back to pick up the won draw cleanly, then hold B to show Pass Charge-Up Meter + [B] lane!
 	_ = stepHold(elmhost.PadState{Down: true, Right: true}, 16)
 	fPassCharge := stepHold(elmhost.PadState{Up: true, B: true}, 16)
@@ -189,8 +202,8 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 
 	// 4. Manual Goalie Toggle (X) + Lunge Save (A)
 	fGoalie := stepTap(elmhost.PadState{X: true})
-	if !hasText(fGoalie, "GOALIE [X]") {
-		t.Fatalf("expected GOALIE [X] indicator when manual goalie toggled on")
+	if !hasText(fGoalie, "GOALIE") || !hasText(fGoalie, "X") {
+		t.Fatalf("expected GOALIE + X button cap when manual goalie toggled on")
 	}
 	_ = stepHold(elmhost.PadState{}, 30) // let camera pan smoothly down to Home crease
 	_ = stepHold(elmhost.PadState{Left: true, A: true}, 6)

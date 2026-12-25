@@ -110,6 +110,10 @@ Audio := [].{
     sfx : Str, List(SfxStep) -> Sfx
     sfx = |name, steps| { name, steps }
 
+    # Emit a hardware haptic rumble cue (duration in milliseconds, clamped by host to 25..350ms).
+    rumble : U32 -> Str
+    rumble = |ms| "rumble:${U32.to_str(ms)}"
+
     tone : { wave : Str, freq0 : F32, freq1 : F32, dur : F32, vol : F32, delay : F32 } -> SfxStep
     tone = |t| {
         wave: t.wave,
