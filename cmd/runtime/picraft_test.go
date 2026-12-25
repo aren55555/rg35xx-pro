@@ -12,20 +12,21 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
 
-func TestPiCraftElmGameFullQuest(t *testing.T) {
-	bundle := filepath.Join("..", "..", ".build", "games", "pi-craft", "elm.js")
+func TestPiCraftWasmGameFullQuest(t *testing.T) {
+	bundle := filepath.Join("..", "..", ".build", "games", "pi-craft", "game.wasm")
 	if _, err := os.Stat(bundle); err != nil {
-		t.Skipf("compiled PI-CRAFT bundle not found at %s (run `just build-games --offline`)", bundle)
+		t.Skipf("compiled PI-CRAFT WASM bundle not found at %s (run `just build-games --offline`)", bundle)
 	}
 
-	host, err := elmhost.NewFromFile(bundle, elmhost.Config{
-		Seed:       314159,
-		ExtraFlags: map[string]any{"theme": "forest"},
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:  314159,
+		Theme: "forest",
 	})
 	if err != nil {
-		t.Fatalf("NewFromFile(pi-craft): %v", err)
+		t.Fatalf("wasmhost.NewFromFile(pi-craft): %v", err)
 	}
 	defer host.Close()
 
@@ -285,5 +286,17 @@ func TestPiCraftElmGameFullQuest(t *testing.T) {
 	frame, _ = pulse(elmhost.PadState{A: true})
 	if !hasText(frame, "PI-CRAFT WORKSHOP") || !hasText(frame, "STARS: 0/3") {
 		t.Fatalf("expected PLAY AGAIN to reset to Workshop Hub with STARS: 0/3")
+	}
+
+	// Memory soak check (300 frames)
+	_, _, memBefore := host.AllocStats()
+	for range 300 {
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatalf("soak step: %v", err)
+		}
+	}
+	_, _, memAfter := host.AllocStats()
+	if memAfter > memBefore+256*1024 {
+		t.Fatalf("PI-CRAFT WASM memory grew unexpectedly: %d -> %d bytes", memBefore, memAfter)
 	}
 }

@@ -67,8 +67,8 @@ enabled = true
 id = "pi-craft"
 title = "PI-CRAFT"
 path = "games/pi-craft"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]

@@ -1,14 +1,14 @@
 id = "pi-craft"
 title = "PI-CRAFT"
-version = "1.1.0"
-version_code = 2
+version = "1.2.0"
+version_code = 3
 summary = "Hands-on adventure teaching kids what Pi is (3 widths + a tiny bit = 3.14) via rolling circles, Archimedes' pie, and the Ribbon Shop."
 author = "GAYMBOIII"
 category = "educational"
 esrb_rating = "E"
 tags = ["math", "pi", "adventure", "circles", "kids"]
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 cover = "cover.png"
 
 [policy_defaults]
