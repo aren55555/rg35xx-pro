@@ -35,8 +35,8 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 	if sheet, ok := host.SpriteSheet(); ok {
 		rend.BakeSprites(sheet)
 	}
-	if rend.SpriteCount() < 70 {
-		t.Fatalf("expected 6 teams x 2 kits x 7 poses = 84 sprites baked, got %d", rend.SpriteCount())
+	if rend.SpriteCount() < 280 {
+		t.Fatalf("expected 20 kits x 2 sides x 7 poses = 280 sprites baked, got %d", rend.SpriteCount())
 	}
 
 	synth := audio.New(44100)
@@ -131,12 +131,13 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 		t.Fatalf("expected audible arena_organ music on menu, got RMS=%.1f", r)
 	}
 
-	// Verify team switching works cleanly (move up to Home team row, press Right -> DET)
+	// Verify team switching across all 32 2026-27 NHL teams (TOR idx 26 -> Right -> UTA Mammoth idx 27!)
 	_ = stepTap(elmhost.PadState{Down: true}) // wraps 4 -> 0 (Home Team)
 	fSwitched := stepTap(elmhost.PadState{Right: true})
-	if !hasText(fSwitched, "DET") {
-		t.Fatalf("expected Home team to cycle from TOR past MTL to DET")
+	if !hasText(fSwitched, "UTA") || !hasText(fSwitched, "MAMMOTH") {
+		t.Fatalf("expected Home team to cycle from TOR (26) to UTA MAMMOTH (27)")
 	}
+	saveFrame("01b_menu_utah.png", fSwitched)
 	// Switch back to TOR for classic TOR vs MTL matchup
 	_ = stepTap(elmhost.PadState{Left: true})
 	_ = stepTap(elmhost.PadState{Up: true}) // back to row 4 (DROP PUCK!)
@@ -166,11 +167,19 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 		t.Fatalf("expected player to win faceoff draw on A tap")
 	}
 
-	// 3. Skate up-ice into attacking zone (showing top net, crease, goalie, skaters & star)
+	// Skate slightly back to pick up the won draw cleanly, then hold B to show Pass Charge-Up Meter + [B] lane!
+	_ = stepHold(elmhost.PadState{Down: true, Right: true}, 16)
+	fPassCharge := stepHold(elmhost.PadState{Up: true, B: true}, 16)
+	saveFrame("02b_pass_charge.png", fPassCharge)
+	if !hasText(fPassCharge, "B") {
+		t.Fatalf("expected on-ice [B] pass/switch target indicator during live play")
+	}
+
+	// Release B (executes charged pass!), then skate up-ice and hold A to show Shot Charge-Up Meter!
 	_ = stepHold(elmhost.PadState{Up: true, Y: true}, 45)
-	_ = stepHold(elmhost.PadState{Up: true, Left: true}, 25)
-	fAttack := stepHold(elmhost.PadState{Up: true, A: true}, 12) // wind up slap shot!
-	saveFrame("03_gameplay_attack.png", fAttack)
+	_ = stepHold(elmhost.PadState{Up: true, Left: true}, 20)
+	fAttack := stepHold(elmhost.PadState{Up: true, A: true}, 20) // charge up slap shot meter!
+	saveFrame("03_shot_charge.png", fAttack)
 
 	// Release slap shot + play live hockey for 90 frames (builds replay ring buffer!)
 	_ = stepHold(elmhost.PadState{Up: true}, 20)

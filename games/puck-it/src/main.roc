@@ -81,27 +81,38 @@ Role : [LW, C, RW, LD, RD, G]
 
 Pose : [StrideA, StrideB, Windup, Celebrate, Fallen, GoalieStand, GoalieLunge]
 
-TeamSpec : {
-    id : U32,
-    code : Str,
+RosterPlayer : {
+    num : U32,
     name : Str,
-    primary : U32,
-    secondary : U32,
-    accent : U32,
+}
+
+KitSpec : {
     primary_hex : Str,
     dark_hex : Str,
     trim_hex : Str,
     helmet_hex : Str,
     pants_hex : Str,
+}
+
+TeamSpec : {
+    id : U32,
+    code : Str,
+    name : Str,
+    kit : U32,
+    primary : U32,
+    secondary : U32,
+    accent : U32,
     spd_stat : U32,
     sht_stat : U32,
     chk_stat : U32,
     gk_stat : U32,
-}
-
-RosterPlayer : {
-    num : U32,
-    name : Str,
+    c1 : RosterPlayer,
+    w1 : RosterPlayer,
+    d1 : RosterPlayer,
+    g1 : RosterPlayer,
+    c2 : RosterPlayer,
+    w2 : RosterPlayer,
+    d2 : RosterPlayer,
 }
 
 Skater : {
@@ -288,214 +299,204 @@ save_model = |m|
     }
 
 # ==============================================================================
-# 3. TEAMS, ROSTERS & COLOR PALETTE
+# 3. ALL 32 TEAMS OF THE 2026-27 NHL SEASON, ROSTERS & 20 COLORWAY KITS
 # ==============================================================================
 
 team_count : U32
-team_count = 6
+team_count = 32
+
+kit_count : U32
+kit_count = 20
+
+kit_spec : U32 -> KitSpec
+kit_spec = |k| {
+    i = k % kit_count
+    if i == 0 {
+        # Royal Blue / White (TOR, TBL)
+        { primary_hex: "#1448b8", dark_hex: "#0e3080", trim_hex: "#f4f8ff", helmet_hex: "#123fa0", pants_hex: "#0e2c74" }
+    } else if i == 1 {
+        # Habs Red / Royal Blue (MTL)
+        { primary_hex: "#ce1e30", dark_hex: "#8e1422", trim_hex: "#1e4ca8", helmet_hex: "#b6182a", pants_hex: "#1a3c96" }
+    } else if i == 2 {
+        # Scarlet Red / White (DET)
+        { primary_hex: "#d41a2a", dark_hex: "#90121c", trim_hex: "#f6f9ff", helmet_hex: "#bc1624", pants_hex: "#981420" }
+    } else if i == 3 {
+        # Black / Gold (BOS, PIT)
+        { primary_hex: "#1a1d26", dark_hex: "#0f1118", trim_hex: "#f6be1c", helmet_hex: "#161820", pants_hex: "#12151c" }
+    } else if i == 4 {
+        # Red / Black (CHI, CAR, NJD)
+        { primary_hex: "#cc182c", dark_hex: "#86101c", trim_hex: "#1a1d26", helmet_hex: "#181b24", pants_hex: "#161922" }
+    } else if i == 5 {
+        # Royal Blue / Orange (EDM, NYI)
+        { primary_hex: "#163ea2", dark_hex: "#0e286e", trim_hex: "#f26818", helmet_hex: "#163ea2", pants_hex: "#123080" }
+    } else if i == 6 {
+        # Orange / Black (ANA, PHI)
+        { primary_hex: "#f26018", dark_hex: "#a63c0e", trim_hex: "#181a22", helmet_hex: "#181a22", pants_hex: "#181a22" }
+    } else if i == 7 {
+        # Burgundy / Steel Blue (COL)
+        { primary_hex: "#7a1e38", dark_hex: "#501224", trim_hex: "#3882c8", helmet_hex: "#66182e", pants_hex: "#1c3c68" }
+    } else if i == 8 {
+        # Victory Green / Black (DAL)
+        { primary_hex: "#148448", dark_hex: "#0c5830", trim_hex: "#181c22", helmet_hex: "#12723e", pants_hex: "#141820" }
+    } else if i == 9 {
+        # Forest Green / Iron Red (MIN)
+        { primary_hex: "#165234", dark_hex: "#0e3622", trim_hex: "#c42230", helmet_hex: "#14482c", pants_hex: "#103824" }
+    } else if i == 10 {
+        # Black / Silver (LAK)
+        { primary_hex: "#1a1d26", dark_hex: "#0e1016", trim_hex: "#c4ccd8", helmet_hex: "#161820", pants_hex: "#14161e" }
+    } else if i == 11 {
+        # Steel Gray / Gold (VGK)
+        { primary_hex: "#38404e", dark_hex: "#242a34", trim_hex: "#d8ae42", helmet_hex: "#2e3440", pants_hex: "#222630" }
+    } else if i == 12 {
+        # Gold / Navy (NSH)
+        { primary_hex: "#f2b818", dark_hex: "#b4840e", trim_hex: "#14284e", helmet_hex: "#e2a814", pants_hex: "#122244" }
+    } else if i == 13 {
+        # Deep Teal / Ice (SJS, SEA)
+        { primary_hex: "#0e7684", dark_hex: "#084c56", trim_hex: "#5ce0e8", helmet_hex: "#0c5e6a", pants_hex: "#141a24" }
+    } else if i == 14 {
+        # Navy / Red (CBJ, WSH, WPG, NYR)
+        { primary_hex: "#14326e", dark_hex: "#0c204a", trim_hex: "#d42034", helmet_hex: "#122c60", pants_hex: "#10244e" }
+    } else if i == 15 {
+        # Mountain Blue / Rock Black (UTA Mammoth)
+        { primary_hex: "#4694d4", dark_hex: "#2c6698", trim_hex: "#161a24", helmet_hex: "#161a24", pants_hex: "#161a24" }
+    } else if i == 16 {
+        # Red / Gold (CGY, FLA)
+        { primary_hex: "#cc182e", dark_hex: "#8a1020", trim_hex: "#f6be20", helmet_hex: "#b81428", pants_hex: "#162448" }
+    } else if i == 17 {
+        # Royal Blue / Gold (BUF, STL)
+        { primary_hex: "#1246b0", dark_hex: "#0c2e78", trim_hex: "#f6be1c", helmet_hex: "#12409e", pants_hex: "#102c6c" }
+    } else if i == 18 {
+        # Blue / Kelly Green (VAN)
+        { primary_hex: "#1444a2", dark_hex: "#0c2c6e", trim_hex: "#188a48", helmet_hex: "#123a8c", pants_hex: "#0e2c68" }
+    } else {
+        # Black / Red (OTT)
+        { primary_hex: "#181b24", dark_hex: "#0e1016", trim_hex: "#cc1c2c", helmet_hex: "#161922", pants_hex: "#161922" }
+    }
+}
+
+mk_team : U32, Str, Str, U32, U32, U32, U32, U32, U32, U32, U32, RosterPlayer, RosterPlayer, RosterPlayer, RosterPlayer, RosterPlayer, RosterPlayer, RosterPlayer -> TeamSpec
+mk_team = |id, code, name, kit, primary, secondary, accent, spd_stat, sht_stat, chk_stat, gk_stat, c1, w1, d1, g1, c2, w2, d2| {
+    id, code, name, kit, primary, secondary, accent, spd_stat, sht_stat, chk_stat, gk_stat, c1, w1, d1, g1, c2, w2, d2,
+}
+
+rp : U32, Str -> RosterPlayer
+rp = |num, name| { num, name }
 
 team_spec : U32 -> TeamSpec
 team_spec = |idx| {
     i = idx % team_count
     if i == 0 {
-        {
-            id: 0,
-            code: "TOR",
-            name: "TORONTO LEAFS",
-            primary: Color.rgb(24, 78, 198),
-            secondary: Color.rgb(244, 248, 255),
-            accent: Color.rgb(122, 186, 255),
-            primary_hex: "#184ec6",
-            dark_hex: "#103284",
-            trim_hex: "#f4f8ff",
-            helmet_hex: "#1440a8",
-            pants_hex: "#10307a",
-            spd_stat: 4,
-            sht_stat: 5,
-            chk_stat: 4,
-            gk_stat: 4,
-        }
+        mk_team(0, "ANA", "DUCKS", 6, Color.rgb(244, 102, 28), Color.rgb(246, 196, 62), Color.rgb(24, 28, 36), 4, 4, 4, 4, rp(91, "CARLSSON"), rp(61, "GAUTHIER"), rp(51, "ZELLWEGR"), rp(1, "DOSTAL"), rp(23, "MCTAVISH"), rp(19, "TERRY"), rp(34, "MINTYUKV"))
     } else if i == 1 {
-        {
-            id: 1,
-            code: "MTL",
-            name: "MONTREAL HABS",
-            primary: Color.rgb(206, 30, 48),
-            secondary: Color.rgb(246, 248, 255),
-            accent: Color.rgb(34, 82, 194),
-            primary_hex: "#ce1e30",
-            dark_hex: "#8e1422",
-            trim_hex: "#2252c2",
-            helmet_hex: "#b6182a",
-            pants_hex: "#1a3c96",
-            spd_stat: 5,
-            sht_stat: 4,
-            chk_stat: 3,
-            gk_stat: 5,
-        }
+        mk_team(1, "BOS", "BRUINS", 3, Color.rgb(28, 32, 42), Color.rgb(246, 192, 32), Color.rgb(255, 224, 96), 4, 4, 5, 5, rp(28, "LINDHOLM"), rp(88, "PASTA"), rp(73, "MCAVOY"), rp(1, "SWAYMAN"), rp(18, "ZACHA"), rp(39, "GEEKIE"), rp(27, "HAMPUS"))
     } else if i == 2 {
-        {
-            id: 2,
-            code: "DET",
-            name: "DETROIT WINGS",
-            primary: Color.rgb(214, 26, 40),
-            secondary: Color.rgb(248, 250, 255),
-            accent: Color.rgb(255, 196, 196),
-            primary_hex: "#d61a28",
-            dark_hex: "#90121c",
-            trim_hex: "#f8faff",
-            helmet_hex: "#bc1624",
-            pants_hex: "#981420",
-            spd_stat: 5,
-            sht_stat: 5,
-            chk_stat: 4,
-            gk_stat: 4,
-        }
+        mk_team(2, "BUF", "SABRES", 17, Color.rgb(18, 72, 184), Color.rgb(246, 192, 28), Color.rgb(248, 250, 255), 5, 4, 3, 4, rp(72, "THOMPSON"), rp(89, "TUCH"), rp(26, "DAHLIN"), rp(1, "UKKO-P"), rp(19, "KREBS"), rp(77, "PETERKA"), rp(25, "POWER"))
     } else if i == 3 {
-        {
-            id: 3,
-            code: "BOS",
-            name: "BOSTON BEARS",
-            primary: Color.rgb(28, 32, 42),
-            secondary: Color.rgb(246, 192, 32),
-            accent: Color.rgb(255, 224, 96),
-            primary_hex: "#1c202a",
-            dark_hex: "#101218",
-            trim_hex: "#f6c020",
-            helmet_hex: "#181b24",
-            pants_hex: "#141822",
-            spd_stat: 4,
-            sht_stat: 4,
-            chk_stat: 5,
-            gk_stat: 4,
-        }
+        mk_team(3, "CAR", "HURRICANES", 4, Color.rgb(206, 24, 44), Color.rgb(24, 28, 36), Color.rgb(246, 250, 255), 5, 5, 4, 4, rp(20, "AHO"), rp(37, "SVECH"), rp(74, "SLAVIN"), rp(52, "KOCHETKV"), rp(24, "JARVIS"), rp(71, "HALL"), rp(21, "NIKISHIN"))
     } else if i == 4 {
-        {
-            id: 4,
-            code: "CHI",
-            name: "CHICAGO HAWKS",
-            primary: Color.rgb(204, 28, 38),
-            secondary: Color.rgb(246, 186, 36),
-            accent: Color.rgb(246, 248, 255),
-            primary_hex: "#cc1c26",
-            dark_hex: "#86121a",
-            trim_hex: "#1c202a",
-            helmet_hex: "#1c202a",
-            pants_hex: "#181c26",
-            spd_stat: 5,
-            sht_stat: 5,
-            chk_stat: 4,
-            gk_stat: 4,
-        }
+        mk_team(4, "CBJ", "BLUE JACKETS", 14, Color.rgb(20, 48, 108), Color.rgb(206, 30, 52), Color.rgb(246, 250, 255), 4, 4, 4, 3, rp(19, "FANTILLI"), rp(86, "MARCHENK"), rp(8, "WERENSKI"), rp(90, "ELVIS"), rp(23, "MONAHAN"), rp(91, "JOHNSON"), rp(9, "PROVOROV"))
+    } else if i == 5 {
+        mk_team(5, "CGY", "FLAMES", 16, Color.rgb(208, 24, 46), Color.rgb(246, 192, 32), Color.rgb(248, 250, 255), 4, 4, 4, 4, rp(91, "KADRI"), rp(10, "HUBERDEU"), rp(52, "WEEGAR"), rp(32, "WOLF"), rp(11, "BACKLUND"), rp(27, "CORONATO"), rp(4, "ANDERSSN"))
+    } else if i == 6 {
+        mk_team(6, "CHI", "BLACKHAWKS", 4, Color.rgb(204, 28, 38), Color.rgb(246, 186, 36), Color.rgb(246, 248, 255), 5, 4, 3, 4, rp(98, "BEDARD"), rp(86, "TERAVAIN"), rp(72, "VLASIC"), rp(30, "KNIGHT"), rp(91, "NAZAR"), rp(59, "BERTUZZI"), rp(55, "LEVSHUNV"))
+    } else if i == 7 {
+        mk_team(7, "COL", "AVALANCHE", 7, Color.rgb(122, 30, 56), Color.rgb(52, 124, 196), Color.rgb(244, 248, 255), 5, 5, 4, 4, rp(29, "MACKINNN"), rp(88, "NECAS"), rp(8, "MAKAR"), rp(39, "BLACKWD"), rp(62, "LEHKONEN"), rp(13, "NICHUSH"), rp(7, "TOEWS"))
+    } else if i == 8 {
+        mk_team(8, "DAL", "STARS", 8, Color.rgb(20, 132, 72), Color.rgb(246, 250, 255), Color.rgb(24, 28, 36), 5, 5, 4, 5, rp(24, "HINTZ"), rp(96, "RANTANEN"), rp(4, "HEISKAN"), rp(29, "OETTINGR"), rp(53, "JOHNSTON"), rp(21, "ROBERTSN"), rp(55, "HARLEY"))
+    } else if i == 9 {
+        mk_team(9, "DET", "RED WINGS", 2, Color.rgb(214, 26, 40), Color.rgb(248, 250, 255), Color.rgb(255, 196, 196), 4, 5, 4, 4, rp(71, "LARKIN"), rp(23, "RAYMOND"), rp(53, "SEIDER"), rp(33, "TALBOT"), rp(92, "KASPER"), rp(93, "DEBRINCT"), rp(77, "EDVINSSN"))
+    } else if i == 10 {
+        mk_team(10, "EDM", "OILERS", 5, Color.rgb(22, 62, 162), Color.rgb(242, 108, 24), Color.rgb(255, 168, 72), 5, 5, 4, 4, rp(97, "MCDAVID"), rp(29, "DRAISAIT"), rp(2, "BOUCHARD"), rp(74, "SKINNER"), rp(93, "NUGENT-H"), rp(18, "HYMAN"), rp(25, "NURSE"))
+    } else if i == 11 {
+        mk_team(11, "FLA", "PANTHERS", 16, Color.rgb(198, 24, 48), Color.rgb(242, 192, 62), Color.rgb(20, 38, 78), 5, 5, 5, 5, rp(16, "BARKOV"), rp(19, "TKACHUK"), rp(42, "FORSLING"), rp(72, "BOBROVSK"), rp(9, "BENNETT"), rp(13, "REINHART"), rp(5, "EKBLAD"))
+    } else if i == 12 {
+        mk_team(12, "LAK", "KINGS", 10, Color.rgb(26, 30, 38), Color.rgb(194, 202, 214), Color.rgb(246, 250, 255), 4, 4, 5, 4, rp(55, "BYFIELD"), rp(9, "KEMPE"), rp(8, "DOUGHTY"), rp(35, "KUEMPER"), rp(11, "KOPITAR"), rp(22, "FIALA"), rp(92, "CLARKE"))
+    } else if i == 13 {
+        mk_team(13, "MIN", "WILD", 9, Color.rgb(22, 82, 52), Color.rgb(192, 34, 46), Color.rgb(244, 224, 178), 4, 5, 4, 5, rp(14, "ERIKSSON"), rp(97, "KAPRIZOV"), rp(7, "FABER"), rp(32, "GUSTAVSN"), rp(23, "ROSSI"), rp(12, "BOLDY"), rp(46, "SPURGEON"))
+    } else if i == 14 {
+        mk_team(14, "MTL", "CANADIENS", 1, Color.rgb(206, 30, 48), Color.rgb(246, 248, 255), Color.rgb(34, 82, 194), 5, 4, 4, 4, rp(14, "SUZUKI"), rp(13, "CAUFIELD"), rp(48, "HUTSON"), rp(35, "MONTEMBT"), rp(93, "DEMIDOV"), rp(20, "SLAFKOVS"), rp(21, "GUHLE"))
+    } else if i == 15 {
+        mk_team(15, "NJD", "DEVILS", 4, Color.rgb(204, 24, 40), Color.rgb(24, 28, 36), Color.rgb(246, 250, 255), 5, 5, 4, 4, rp(86, "HUGHES"), rp(63, "BRATT"), rp(43, "L.HUGHES"), rp(25, "MARKSTRM"), rp(13, "HISCHIER"), rp(28, "MEIER"), rp(7, "HAMILTON"))
+    } else if i == 16 {
+        mk_team(16, "NSH", "PREDATORS", 12, Color.rgb(242, 184, 24), Color.rgb(20, 40, 78), Color.rgb(255, 228, 108), 4, 4, 4, 5, rp(90, "OREILLY"), rp(9, "FORSBERG"), rp(59, "JOSI"), rp(74, "SAROS"), rp(91, "STAMKOS"), rp(81, "MARCHES"), rp(76, "SKJEI"))
+    } else if i == 17 {
+        mk_team(17, "NYI", "ISLANDERS", 5, Color.rgb(20, 82, 184), Color.rgb(242, 104, 28), Color.rgb(246, 250, 255), 4, 4, 4, 5, rp(13, "BARZAL"), rp(14, "HORVAT"), rp(8, "DOBSON"), rp(30, "SOROKIN"), rp(29, "NELSON"), rp(21, "PALMIERI"), rp(28, "ROMANOV"))
+    } else if i == 18 {
+        mk_team(18, "NYR", "RANGERS", 14, Color.rgb(20, 72, 178), Color.rgb(210, 30, 48), Color.rgb(246, 250, 255), 4, 5, 4, 5, rp(8, "MILLER"), rp(10, "PANARIN"), rp(23, "FOX"), rp(31, "SHESTERK"), rp(16, "TROCHECK"), rp(13, "LAFRENIR"), rp(79, "MILLER"))
+    } else if i == 19 {
+        mk_team(19, "OTT", "SENATORS", 19, Color.rgb(24, 28, 36), Color.rgb(204, 28, 44), Color.rgb(242, 192, 56), 5, 4, 5, 4, rp(18, "STUTZLE"), rp(7, "TKACHUK"), rp(85, "SANDERSN"), rp(35, "ULLMARK"), rp(24, "COZENS"), rp(19, "BATHERSN"), rp(72, "CHABOT"))
+    } else if i == 20 {
+        mk_team(20, "PHI", "FLYERS", 6, Color.rgb(242, 92, 24), Color.rgb(24, 28, 36), Color.rgb(248, 250, 255), 4, 4, 5, 4, rp(14, "COUTURIR"), rp(39, "MICHKOV"), rp(6, "SANHEIM"), rp(33, "ERSSON"), rp(11, "KONECNY"), rp(74, "TIPPETT"), rp(8, "YORK"))
+    } else if i == 21 {
+        mk_team(21, "PIT", "PENGUINS", 3, Color.rgb(26, 30, 38), Color.rgb(246, 190, 28), Color.rgb(255, 224, 96), 4, 5, 4, 4, rp(87, "CROSBY"), rp(67, "RAKELL"), rp(65, "KARLSSON"), rp(39, "NEDELJKV"), rp(71, "MALKIN"), rp(17, "RUST"), rp(58, "LETANG"))
+    } else if i == 22 {
+        mk_team(22, "SEA", "KRAKEN", 13, Color.rgb(16, 46, 68), Color.rgb(88, 212, 220), Color.rgb(228, 56, 68), 4, 4, 4, 4, rp(10, "BENIERS"), rp(19, "MCCANN"), rp(29, "DUNN"), rp(35, "DACCORD"), rp(51, "WRIGHT"), rp(24, "KAKKO"), rp(62, "MONTOUR"))
+    } else if i == 23 {
+        mk_team(23, "SJS", "SHARKS", 13, Color.rgb(12, 114, 128), Color.rgb(242, 128, 36), Color.rgb(24, 28, 36), 5, 4, 3, 4, rp(71, "CELEBRIN"), rp(2, "SMITH"), rp(38, "FERRARO"), rp(30, "ASKAROV"), rp(72, "EKLUND"), rp(73, "TOFFOLI"), rp(3, "MUKHAMAD"))
+    } else if i == 24 {
+        mk_team(24, "STL", "BLUES", 17, Color.rgb(18, 68, 164), Color.rgb(246, 190, 28), Color.rgb(248, 250, 255), 4, 4, 4, 4, rp(18, "THOMAS"), rp(25, "KYROU"), rp(55, "PARAYKO"), rp(50, "BINNINGT"), rp(81, "HOLLOWAY"), rp(89, "BUCHNEV"), rp(6, "BROBERG"))
+    } else if i == 25 {
+        mk_team(25, "TBL", "LIGHTNING", 0, Color.rgb(18, 68, 168), Color.rgb(244, 248, 255), Color.rgb(122, 186, 255), 5, 5, 4, 5, rp(21, "POINT"), rp(86, "KUCHEROV"), rp(77, "HEDMAN"), rp(88, "VASILEVS"), rp(71, "CIRELLI"), rp(59, "GUENTZEL"), rp(27, "MCDONAGH"))
+    } else if i == 26 {
+        mk_team(26, "TOR", "MAPLE LEAFS", 0, Color.rgb(20, 72, 184), Color.rgb(244, 248, 255), Color.rgb(122, 186, 255), 5, 5, 4, 4, rp(34, "MATTHEWS"), rp(88, "NYLANDER"), rp(44, "RIELLY"), rp(41, "STOLARZ"), rp(91, "TAVARES"), rp(23, "KNIES"), rp(8, "TANEV"))
+    } else if i == 27 {
+        mk_team(27, "UTA", "MAMMOTH", 15, Color.rgb(70, 148, 212), Color.rgb(246, 250, 255), Color.rgb(22, 26, 36), 5, 4, 4, 4, rp(92, "COOLEY"), rp(9, "KELLER"), rp(98, "SERGACHV"), rp(70, "VEJMELKA"), rp(27, "HAYTON"), rp(11, "GUENTHER"), rp(50, "DURZI"))
+    } else if i == 28 {
+        mk_team(28, "VAN", "CANUCKS", 18, Color.rgb(20, 68, 162), Color.rgb(24, 138, 72), Color.rgb(244, 248, 255), 5, 4, 4, 5, rp(40, "PETTERSS"), rp(74, "DEBRUSK"), rp(43, "Q.HUGHES"), rp(35, "DEMKO"), rp(72, "CHYTIL"), rp(8, "GARLAND"), rp(17, "HRONEK"))
+    } else if i == 29 {
+        mk_team(29, "VGK", "KNIGHTS", 11, Color.rgb(56, 64, 78), Color.rgb(216, 174, 66), Color.rgb(206, 36, 48), 5, 5, 5, 4, rp(9, "EICHEL"), rp(61, "STONE"), rp(27, "THEODORE"), rp(33, "HILL"), rp(48, "HERTL"), rp(16, "DOROFEYV"), rp(15, "HANIFIN"))
+    } else if i == 30 {
+        mk_team(30, "WPG", "JETS", 14, Color.rgb(20, 44, 88), Color.rgb(50, 120, 196), Color.rgb(210, 32, 48), 5, 5, 4, 5, rp(55, "SCHEIFEL"), rp(81, "CONNOR"), rp(44, "MORRISY"), rp(37, "HELLEYBK"), rp(13, "VILARDI"), rp(27, "EHLERS"), rp(4, "PIONK"))
     } else {
-        {
-            id: 5,
-            code: "EDM",
-            name: "EDMONTON OIL",
-            primary: Color.rgb(22, 62, 162),
-            secondary: Color.rgb(242, 108, 24),
-            accent: Color.rgb(255, 168, 72),
-            primary_hex: "#163ea2",
-            dark_hex: "#0e286e",
-            trim_hex: "#f26c18",
-            helmet_hex: "#163ea2",
-            pants_hex: "#123080",
-            spd_stat: 5,
-            sht_stat: 5,
-            chk_stat: 3,
-            gk_stat: 4,
-        }
+        mk_team(31, "WSH", "CAPITALS", 14, Color.rgb(204, 24, 46), Color.rgb(20, 40, 82), Color.rgb(246, 250, 255), 4, 5, 5, 4, rp(17, "STROME"), rp(8, "OVECHKIN"), rp(74, "CARLSON"), rp(48, "THOMPSON"), rp(80, "DUBOIS"), rp(43, "WILSON"), rp(6, "CHYCHRUN"))
     }
 }
 
 roster_player : U32, U32, Role -> RosterPlayer
 roster_player = |team_id, line_idx, role| {
-    t = team_id % team_count
+    sp = team_spec(team_id)
     l = line_idx % 3
     match role {
-        G =>
-            if t == 0 {
-                { num: 29, name: "POTVIN" }
-            } else if t == 1 {
-                { num: 33, name: "ROY" }
-            } else if t == 2 {
-                { num: 30, name: "OSGOOD" }
-            } else if t == 3 {
-                { num: 35, name: "MOOG" }
-            } else if t == 4 {
-                { num: 30, name: "BELFOUR" }
-            } else {
-                { num: 31, name: "FUHR" }
-            }
+        G => sp.g1
         C =>
-            if t == 0 {
-                if l == 0 { { num: 93, name: "GILMOUR" } } else if l == 1 { { num: 13, name: "SUNDIN" } } else { { num: 34, name: "AUSTON" } }
-            } else if t == 1 {
-                if l == 0 { { num: 11, name: "SAKU" } } else if l == 1 { { num: 25, name: "DAMPHOUS" } } else { { num: 28, name: "CARBO" } }
-            } else if t == 2 {
-                if l == 0 { { num: 19, name: "STEVIE" } } else if l == 1 { { num: 91, name: "SERGEI" } } else { { num: 13, name: "PAVEL" } }
-            } else if t == 3 {
-                if l == 0 { { num: 12, name: "OATES" } } else if l == 1 { { num: 37, name: "BERGY" } } else { { num: 46, name: "KREJCI" } }
-            } else if t == 4 {
-                if l == 0 { { num: 27, name: "ROENICK" } } else if l == 1 { { num: 19, name: "TOEWS" } } else { { num: 18, name: "SAVARD" } }
+            if l == 0 {
+                sp.c1
+            } else if l == 1 {
+                sp.c2
             } else {
-                if l == 0 { { num: 99, name: "GREAT" } } else if l == 1 { { num: 11, name: "MESSIER" } } else { { num: 97, name: "CONNOR" } }
+                { num: 22, name: "${sp.code} C3" }
             }
         LW =>
-            if t == 0 {
-                if l == 0 { { num: 17, name: "CLARK" } } else if l == 1 { { num: 14, name: "ANDREYCH" } } else { { num: 16, name: "MARNER" } }
-            } else if t == 1 {
-                if l == 0 { { num: 9, name: "ROCKET" } } else if l == 1 { { num: 18, name: "BELLOWS" } } else { { num: 22, name: "CAULFLD" } }
-            } else if t == 2 {
-                if l == 0 { { num: 14, name: "SHANNY" } } else if l == 1 { { num: 40, name: "ZETTER" } } else { { num: 25, name: "MCCARTY" } }
-            } else if t == 3 {
-                if l == 0 { { num: 63, name: "MARCHY" } } else if l == 1 { { num: 17, name: "LUCIC" } } else { { num: 19, name: "THORNTON" } }
-            } else if t == 4 {
-                if l == 0 { { num: 10, name: "AMONTE" } } else if l == 1 { { num: 20, name: "SAAD" } } else { { num: 81, name: "HOSSA" } }
+            if l == 0 {
+                sp.w1
+            } else if l == 1 {
+                sp.w2
             } else {
-                if l == 0 { { num: 9, name: "ANDERSON" } } else if l == 1 { { num: 94, name: "SMYTH" } } else { { num: 29, name: "DRAI" } }
+                { num: 15, name: "${sp.code} W3" }
             }
         RW =>
-            if t == 0 {
-                if l == 0 { { num: 32, name: "THOMAS" } } else if l == 1 { { num: 88, name: "WILLY" } } else { { num: 19, name: "SPEZZA" } }
-            } else if t == 1 {
-                if l == 0 { { num: 10, name: "LAFLEUR" } } else if l == 1 { { num: 44, name: "RICHER" } } else { { num: 14, name: "SUZUKI" } }
-            } else if t == 2 {
-                if l == 0 { { num: 9, name: "GORDIE" } } else if l == 1 { { num: 96, name: "HOMER" } } else { { num: 18, name: "MALTBY" } }
-            } else if t == 3 {
-                if l == 0 { { num: 8, name: "NEELY" } } else if l == 1 { { num: 88, name: "PASTA" } } else { { num: 14, name: "SAMSONOV" } }
-            } else if t == 4 {
-                if l == 0 { { num: 28, name: "LARMER" } } else if l == 1 { { num: 88, name: "KANE" } } else { { num: 16, name: "GRAHAM" } }
+            if l == 0 {
+                sp.w1
+            } else if l == 1 {
+                sp.w2
             } else {
-                if l == 0 { { num: 17, name: "KURRI" } } else if l == 1 { { num: 10, name: "TIKKANEN" } } else { { num: 18, name: "HYMAN" } }
+                { num: 15, name: "${sp.code} W3" }
             }
         LD =>
-            if t == 0 {
-                if l == 0 { { num: 21, name: "SALMING" } } else if l == 1 { { num: 44, name: "RIELLY" } } else { { num: 4, name: "ELLET" } }
-            } else if t == 1 {
-                if l == 0 { { num: 19, name: "ROBINSON" } } else if l == 1 { { num: 79, name: "MARKOV" } } else { { num: 24, name: "SCHNEID" } }
-            } else if t == 2 {
-                if l == 0 { { num: 5, name: "LIDSTROM" } } else if l == 1 { { num: 55, name: "KRONWALL" } } else { { num: 2, name: "FETISOV" } }
-            } else if t == 3 {
-                if l == 0 { { num: 77, name: "BOURQUE" } } else if l == 1 { { num: 33, name: "CHARA" } } else { { num: 47, name: "KRUG" } }
-            } else if t == 4 {
-                if l == 0 { { num: 2, name: "KEITH" } } else if l == 1 { { num: 4, name: "HJALMAR" } } else { { num: 24, name: "SMITH" } }
+            if l == 0 {
+                sp.d1
+            } else if l == 1 {
+                sp.d2
             } else {
-                if l == 0 { { num: 7, name: "COFFEY" } } else if l == 1 { { num: 44, name: "PRONGER" } } else { { num: 25, name: "NURSE" } }
+                { num: 4, name: "${sp.code} D3" }
             }
         RD =>
-            if t == 0 {
-                if l == 0 { { num: 33, name: "LEFBY" } } else if l == 1 { { num: 15, name: "KABERLE" } } else { { num: 3, name: "PHANEUF" } }
-            } else if t == 1 {
-                if l == 0 { { num: 76, name: "SUBBAN" } } else if l == 1 { { num: 28, name: "DESJARD" } } else { { num: 6, name: "WEBER" } }
-            } else if t == 2 {
-                if l == 0 { { num: 16, name: "VLADDY" } } else if l == 1 { { num: 24, name: "CHELIOS" } } else { { num: 28, name: "RAFALSKI" } }
-            } else if t == 3 {
-                if l == 0 { { num: 4, name: "ORR" } } else if l == 1 { { num: 73, name: "MCAVOY" } } else { { num: 21, name: "SWEENEY" } }
-            } else if t == 4 {
-                if l == 0 { { num: 7, name: "CHELIOS" } } else if l == 1 { { num: 7, name: "SEABROOK" } } else { { num: 5, name: "MURPHY" } }
+            if l == 0 {
+                sp.d1
+            } else if l == 1 {
+                sp.d2
             } else {
-                if l == 0 { { num: 4, name: "LOWE" } } else if l == 1 { { num: 2, name: "BOUCHARD" } } else { { num: 22, name: "HUDDY" } }
+                { num: 4, name: "${sp.code} D3" }
             }
     }
 }
@@ -627,33 +628,39 @@ goalie_lunge = [
 ]
 
 kit_pal : U32, Bool -> List(Sprite.Swatch)
-kit_pal = |team_id, is_away| {
-    sp = team_spec(team_id)
+kit_pal = |kit_id, is_away| {
+    ks = kit_spec(kit_id)
     if is_away {
         # Crisp white road jersey with team primary stripes, shoulders & socks
         [
             Sprite.swatch("j", "#f2f6fc"),
             Sprite.swatch("d", "#c8d4e4"),
-            Sprite.swatch("t", sp.primary_hex),
-            Sprite.swatch("h", sp.helmet_hex),
-            Sprite.swatch("p", sp.pants_hex),
+            Sprite.swatch("t", ks.primary_hex),
+            Sprite.swatch("h", ks.helmet_hex),
+            Sprite.swatch("p", ks.pants_hex),
         ]
     } else {
         # Bold dark/primary home jersey with crisp contrast stripes
         [
-            Sprite.swatch("j", sp.primary_hex),
-            Sprite.swatch("d", sp.dark_hex),
-            Sprite.swatch("t", sp.trim_hex),
-            Sprite.swatch("h", sp.helmet_hex),
-            Sprite.swatch("p", sp.pants_hex),
+            Sprite.swatch("j", ks.primary_hex),
+            Sprite.swatch("d", ks.dark_hex),
+            Sprite.swatch("t", ks.trim_hex),
+            Sprite.swatch("h", ks.helmet_hex),
+            Sprite.swatch("p", ks.pants_hex),
         ]
     }
 }
 
+kit_sprite_id : U32, Bool, Str -> Str
+kit_sprite_id = |kit_id, is_away, pose_suffix| {
+    side = if is_away { "a" } else { "h" }
+    "k${U32.to_str(kit_id % kit_count)}_${side}_${pose_suffix}"
+}
+
 sprite_id : U32, Bool, Str -> Str
 sprite_id = |team_id, is_away, pose_suffix| {
-    side = if is_away { "a" } else { "h" }
-    "t${U32.to_str(team_id % team_count)}_${side}_${pose_suffix}"
+    sp = team_spec(team_id)
+    kit_sprite_id(sp.kit, is_away, pose_suffix)
 }
 
 hockey_sprites : Sprite.Sheet
@@ -665,19 +672,19 @@ hockey_sprites = {
         Sprite.swatch("s", "#d2e4f4"),
     ]
     var $defs = []
-    var $t = 0.U32
-    while $t < team_count {
+    var $k = 0.U32
+    while $k < kit_count {
         for is_away in [False, True] {
-            pal = kit_pal($t, is_away)
-            $defs = List.append($defs, Sprite.define_with_pal(sprite_id($t, is_away, "sa"), skater_stride_a, pal))
-            $defs = List.append($defs, Sprite.define_with_pal(sprite_id($t, is_away, "sb"), skater_stride_b, pal))
-            $defs = List.append($defs, Sprite.define_with_pal(sprite_id($t, is_away, "wu"), skater_windup, pal))
-            $defs = List.append($defs, Sprite.define_with_pal(sprite_id($t, is_away, "cl"), skater_celeb, pal))
-            $defs = List.append($defs, Sprite.define_with_pal(sprite_id($t, is_away, "fl"), skater_fallen, pal))
-            $defs = List.append($defs, Sprite.define_with_pal(sprite_id($t, is_away, "gs"), goalie_stand, pal))
-            $defs = List.append($defs, Sprite.define_with_pal(sprite_id($t, is_away, "gl"), goalie_lunge, pal))
+            pal = kit_pal($k, is_away)
+            $defs = List.append($defs, Sprite.define_with_pal(kit_sprite_id($k, is_away, "sa"), skater_stride_a, pal))
+            $defs = List.append($defs, Sprite.define_with_pal(kit_sprite_id($k, is_away, "sb"), skater_stride_b, pal))
+            $defs = List.append($defs, Sprite.define_with_pal(kit_sprite_id($k, is_away, "wu"), skater_windup, pal))
+            $defs = List.append($defs, Sprite.define_with_pal(kit_sprite_id($k, is_away, "cl"), skater_celeb, pal))
+            $defs = List.append($defs, Sprite.define_with_pal(kit_sprite_id($k, is_away, "fl"), skater_fallen, pal))
+            $defs = List.append($defs, Sprite.define_with_pal(kit_sprite_id($k, is_away, "gs"), goalie_stand, pal))
+            $defs = List.append($defs, Sprite.define_with_pal(kit_sprite_id($k, is_away, "gl"), goalie_lunge, pal))
         }
-        $t = $t + 1
+        $k = $k + 1
     }
     Sprite.sheet(base_pal, $defs)
 }
@@ -710,21 +717,52 @@ i32_to_u32 = |x|
 hockey_audio : Audio.Bank
 hockey_audio = Audio.full_bank({
     songs: [
-        # Classic bouncy 16-bit hockey arena organ for menus & intermissions!
+        # High-energy 140 BPM Euro-electro stadium rave anthem (Kernkraft-style!)
+        # 64 x 16th-note steps (bpm=280 -> step=107ms), off-beat pumping octave bass + stadium synth chant
         Audio.song(
-            "arena_organ",
-            144,
-            [48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 55, 0, 62, 0, 48, 0, 55, 0, 52, 0, 55, 0, 50, 0, 55, 0, 48, 0, 0, 0],
-            [72, 0, 76, 79, 84, 0, 79, 0, 77, 0, 81, 84, 79, 0, 0, 0, 76, 79, 84, 0, 83, 81, 79, 0, 74, 77, 79, 83, 84, 0, 0, 0],
+            "stadium_rave",
+            280,
+            [
+                40, 0, 52, 0, 40, 0, 52, 0, 40, 0, 52, 0, 40, 0, 52, 0,
+                40, 0, 52, 0, 40, 0, 52, 0, 43, 0, 55, 0, 43, 0, 55, 0,
+                36, 0, 48, 0, 36, 0, 48, 0, 36, 0, 48, 0, 36, 0, 48, 0,
+                38, 0, 50, 0, 38, 0, 50, 0, 35, 0, 47, 0, 35, 0, 47, 50,
+            ],
+            [
+                76, 0, 76, 79, 0, 76, 0, 74, 76, 0, 79, 0, 83, 0, 79, 0,
+                76, 0, 76, 79, 0, 76, 0, 74, 79, 0, 83, 0, 86, 0, 83, 0,
+                84, 0, 84, 83, 0, 79, 0, 76, 79, 0, 83, 0, 84, 0, 83, 0,
+                86, 0, 86, 83, 0, 81, 0, 79, 83, 0, 79, 0, 78, 0, 74, 0,
+            ],
             4,
         ),
-        # Classic stadium "CHARGE!" organ fanfare for goal celebrations!
+        # Explosive 144 BPM stadium goal chant ("OH-OH-OH-OH-OH!!") over driving techno bass
         Audio.song(
-            "goal_organ",
-            168,
-            [48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 55, 0, 62, 0],
-            [67, 72, 76, 79, 0, 76, 79, 0, 84, 0, 84, 0, 84, 0, 0, 0],
+            "goal_chant",
+            288,
+            [
+                40, 0, 52, 0, 40, 0, 52, 0, 36, 0, 48, 0, 38, 0, 50, 0,
+                40, 0, 52, 0, 43, 0, 55, 0, 38, 0, 50, 0, 40, 52, 40, 52,
+            ],
+            [
+                76, 76, 0, 79, 79, 0, 83, 83, 84, 84, 0, 83, 86, 86, 83, 0,
+                76, 76, 0, 79, 83, 83, 0, 86, 88, 88, 0, 86, 83, 0, 88, 0,
+            ],
             2,
+        ),
+        # Driving 138 BPM live on-ice stadium groove (punchy off-beat bass + spacious synth stabs)
+        Audio.song(
+            "ice_drive",
+            276,
+            [
+                40, 0, 52, 0, 40, 0, 52, 0, 40, 0, 52, 0, 43, 0, 55, 0,
+                36, 0, 48, 0, 36, 0, 48, 0, 38, 0, 50, 0, 35, 0, 47, 0,
+            ],
+            [
+                76, 0, 0, 79, 0, 0, 76, 0, 0, 0, 74, 0, 79, 0, 0, 0,
+                72, 0, 0, 76, 0, 0, 79, 0, 74, 0, 78, 0, 71, 0, 0, 0,
+            ],
+            4,
         ),
     ],
     sfx: [
@@ -1153,15 +1191,15 @@ build_skaters_for_faceoff = |home_team, away_team, home_line, home_stam, fx, fy|
         role = role_for_slot(slot)
         tid = if team == 0 { home_team } else { away_team }
         line = if team == 0 { home_line } else { 0 }
-        rp = roster_player(tid, line, role)
+        pl = roster_player(tid, line, role)
         pos = faceoff_pos(team, role, fx, fy)
         stam = if team == 0 { home_stam } else { 0.92 }
         $list = List.append($list, {
             id: $id,
             team: team,
             role: role,
-            num: rp.num,
-            name: rp.name,
+            num: pl.num,
+            name: pl.name,
             x: pos.x,
             y: pos.y,
             vx: 0.0,
@@ -1219,8 +1257,8 @@ empty_puck = |x, y| {
 init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
 init = |flags| {
     sd = Save.parse(flags.saved)
-    saved_home = Save.get_u32(sd, "home", 0) % team_count
-    saved_away_raw = Save.get_u32(sd, "away", 1) % team_count
+    saved_home = Save.get_u32(sd, "home", 26) % team_count
+    saved_away_raw = Save.get_u32(sd, "away", 14) % team_count
     saved_away = if saved_away_raw == saved_home { (saved_home + 1) % team_count } else { saved_away_raw }
     saved_diff = Save.get_u32(sd, "diff", 1) % 3
     skaters = build_skaters_for_faceoff(saved_home, saved_away, 0, 1.0, rink_cx, rink_cy)
@@ -1488,6 +1526,17 @@ find_closest_skater = |skaters, team, tx, ty, exclude_id| {
     $best_id
 }
 
+# Shared defense switch target: closest skater to puck, or next-closest if already controlling closest
+next_switch_target : List(Skater), U32, F32, F32 -> U32
+next_switch_target = |skaters, controlled_id, px, py| {
+    closest = find_closest_skater(skaters, 0, px, py, -1)
+    if closest != controlled_id {
+        closest
+    } else {
+        find_closest_skater(skaters, 0, px, py, u32_to_i32(controlled_id))
+    }
+}
+
 # Pick best pass target teammate in held aim direction
 find_pass_target : List(Skater), Skater, F32, F32 -> I32
 find_pass_target = |skaters, passer, aim_x, aim_y| {
@@ -1574,8 +1623,8 @@ apply_line_change_live = |skaters, home_team, new_line, new_stam| {
     var $out = []
     for s in skaters {
         if s.team == 0 and !is_goalie(s.role) {
-            rp = roster_player(home_team, new_line, s.role)
-            $out = List.append($out, { ..s, num: rp.num, name: rp.name, stamina: new_stam, flash_t: 0.0 })
+            pl = roster_player(home_team, new_line, s.role)
+            $out = List.append($out, { ..s, num: pl.num, name: pl.name, stamina: new_stam, flash_t: 0.0 })
         } else {
             $out = List.append($out, s)
         }
@@ -1764,19 +1813,19 @@ update = |m, pad, dt_ms| {
                 $sfx = List.append($sfx, "ui_move")
             }
 
-            if left_edge or right_edge {
-                dir = if right_edge { 1 } else { 5 }
+            if left_edge or right_edge or l_edge or r_edge {
+                step_fwd = if r_edge { 5.U32 } else if l_edge { team_count - 5 } else if right_edge { 1.U32 } else { team_count - 1 }
                 if $m.menu_row == 0 {
-                    var $nh = ($m.home_team + dir) % team_count
-                    if $nh == $m.away_team { $nh = ($nh + dir) % team_count }
+                    var $nh = ($m.home_team + step_fwd) % team_count
+                    if $nh == $m.away_team { $nh = ($nh + (if right_edge or r_edge { 1 } else { team_count - 1 })) % team_count }
                     $m = { ..$m, home_team: $nh }
                     $sfx = List.append($sfx, "ui_tick")
                 } else if $m.menu_row == 1 {
-                    var $na = ($m.away_team + dir) % team_count
-                    if $na == $m.home_team { $na = ($na + dir) % team_count }
+                    var $na = ($m.away_team + step_fwd) % team_count
+                    if $na == $m.home_team { $na = ($na + (if right_edge or r_edge { 1 } else { team_count - 1 })) % team_count }
                     $m = { ..$m, away_team: $na }
                     $sfx = List.append($sfx, "ui_tick")
-                } else if $m.menu_row == 2 {
+                } else if $m.menu_row == 2 and (left_edge or right_edge) {
                     np = if $m.period_mins == 2 {
                         if right_edge { 3 } else { 5 }
                     } else if $m.period_mins == 3 {
@@ -1786,7 +1835,7 @@ update = |m, pad, dt_ms| {
                     }
                     $m = { ..$m, period_mins: np }
                     $sfx = List.append($sfx, "ui_tick")
-                } else if $m.menu_row == 3 {
+                } else if $m.menu_row == 3 and (left_edge or right_edge) {
                     nd = if right_edge { ($m.difficulty + 1) % 3 } else { ($m.difficulty + 2) % 3 }
                     $m = { ..$m, difficulty: nd }
                     $sfx = List.append($sfx, "ui_tick")
@@ -1798,7 +1847,7 @@ update = |m, pad, dt_ms| {
                 $sfx = List.append($sfx, "whistle")
             }
 
-            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "arena_organ" }
+            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "stadium_rave" }
         }
 
         Pause => {
@@ -1911,7 +1960,7 @@ update = |m, pad, dt_ms| {
                     $sfx = List.append($sfx, "pass")
                 }
             }
-            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "none" }
+            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "ice_drive" }
         }
 
         GoalCeleb => {
@@ -1957,7 +2006,7 @@ update = |m, pad, dt_ms| {
                     $sfx = List.append($sfx, "whistle")
                 }
             }
-            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "goal_organ" }
+            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "goal_chant" }
         }
 
         PeriodEnd => {
@@ -1978,7 +2027,7 @@ update = |m, pad, dt_ms| {
                 $m = setup_faceoff(rested, rink_cx, rink_cy, title, sub, Color.rgb(255, 214, 72))
                 $sfx = List.append($sfx, "whistle")
             }
-            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "arena_organ" }
+            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "stadium_rave" }
         }
 
         GameOver => {
@@ -1989,7 +2038,7 @@ update = |m, pad, dt_ms| {
                 $m = { ..$m, screen: Menu, menu_row: 4 }
                 $sfx = List.append($sfx, "ui_back")
             }
-            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "arena_organ" }
+            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "stadium_rave" }
         }
 
         Playing => {
@@ -1999,7 +2048,7 @@ update = |m, pad, dt_ms| {
                 { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "none" }
             } else {
                 res = update_playing($m, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge, select_edge)
-                { model: { ..res.model, prev_pad: pad }, sfx: List.concat($sfx, res.sfx), music: "none" }
+                { model: { ..res.model, prev_pad: pad }, sfx: List.concat($sfx, res.sfx), music: "ice_drive" }
             }
         }
     }
@@ -2151,10 +2200,11 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 $m = { ..$m, skaters: set_skater($m.skaters, ctrl.id, { ..ctrl, windup_t: min_f32(0.7, ctrl.windup_t + dt) }) }
             }
 
-            # Release A -> Wrist Shot (tap) or Slap Shot (held >= 0.16s)!
+            # Release A -> Charged Shot (scaled smoothly from quick wrist snap to blazing slap bomb!)
             if a_released {
-                is_slap = prev_a_hold >= 0.16
-                power = if is_slap { clamp_f32(0.65, 1.0, 0.55 + prev_a_hold * 0.8) } else { 0.52 }
+                charge = clamp_f32(0.0, 1.0, prev_a_hold / 0.55)
+                is_slap = charge >= 0.25
+                power = 0.30 + charge * 0.70
                 # Aim toward top net corners using D-pad left/right!
                 aim_corner_x = rink_cx + move.x * (goal_half_w - 3.5)
                 aim_y = if is_goalie(ctrl.role) { rink_cy } else { top_goal_y - 6.0 }
@@ -2163,7 +2213,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
                 sp = team_spec($m.home_team)
                 shot_bonus = 1.0 + (sp.sht_stat.to_f32() - 3.0) * 0.05
-                spd = (if is_slap { 335.0 + power * 85.0 } else { 295.0 }) * shot_bonus * (0.85 + active_stam * 0.15)
+                spd = (255.0 + charge * 185.0) * shot_bonus * (0.85 + active_stam * 0.15)
                 p = $m.puck
                 st = $m.stats
                 $m = {
@@ -2185,24 +2235,24 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     },
                     skaters: set_skater($m.skaters, ctrl.id, { ..ctrl, windup_t: 0.0, shoot_anim_t: 0.24, dir_x: dx / d, dir_y: dy / d }),
                     stats: if !is_goalie(ctrl.role) and ctrl.y < bot_blue_y { { ..st, home_sog: st.home_sog + 1 } } else { st },
-                    shake_t: if is_slap { 0.10 } else { $m.shake_t },
-                    shake_mag: if is_slap { 2.0 } else { $m.shake_mag },
+                    shake_t: if charge >= 0.65 { 0.12 } else { $m.shake_t },
+                    shake_mag: if charge >= 0.65 { 2.4 } else { $m.shake_mag },
                 }
                 $sfx = List.append($sfx, if is_slap { "slap_shot" } else { "wrist_shot" })
             } else if b_released {
-                # Pass / Flip to teammate closest to held direction
+                # Charged Pass / Flip to teammate closest to held direction (soft touch -> blazing bullet!)
                 tgt_i = find_pass_target($m.skaters, ctrl, move.x, move.y)
-                is_flip = prev_b_hold >= 0.18
+                p_charge = clamp_f32(0.0, 1.0, prev_b_hold / 0.45)
                 p = $m.puck
                 if tgt_i >= 0 {
                     tgt = get_skater($m.skaters, i32_to_u32(tgt_i))
                     # Lead the receiver slightly!
-                    lead_x = tgt.x + tgt.vx * 0.20
-                    lead_y = tgt.y + tgt.vy * 0.20
+                    lead_x = tgt.x + tgt.vx * (0.16 + p_charge * 0.08)
+                    lead_y = tgt.y + tgt.vy * (0.16 + p_charge * 0.08)
                     dx = lead_x - ctrl.x
                     dy = lead_y - ctrl.y
                     d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
-                    spd = if is_flip { 275.0 } else { 235.0 }
+                    spd = 195.0 + p_charge * 145.0
                     st = $m.stats
                     $m = {
                         ..$m,
@@ -2218,7 +2268,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                             pickup_cd: 0.14,
                             pass_target_id: tgt_i,
                             pass_timer: 0.95,
-                            shot_power: 0.45,
+                            shot_power: 0.25 + p_charge * 0.55,
                             is_one_timer_shot: False,
                         },
                         controlled_id: i32_to_u32(tgt_i),
@@ -2228,12 +2278,13 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     }
                     $sfx = List.append($sfx, "pass")
                 } else {
-                    # Dump puck up the boards
+                    # Dump puck up the boards scaled by charge
                     ux = if move.x.abs() + move.y.abs() > 0.2 { move.x } else { 0.0 }
                     uy = if move.x.abs() + move.y.abs() > 0.2 { move.y } else { -1.0 }
+                    spd = 195.0 + p_charge * 135.0
                     $m = {
                         ..$m,
-                        puck: { ..p, vx: ux * 230.0, vy: uy * 230.0, owner_id: -1, pickup_cd: 0.18, shot_power: 0.35 },
+                        puck: { ..p, vx: ux * spd, vy: uy * spd, owner_id: -1, pickup_cd: 0.18, shot_power: 0.25 + p_charge * 0.50 },
                     }
                     $sfx = List.append($sfx, "pass")
                 }
@@ -2255,8 +2306,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
         } else {
             # DEFENSE / LOOSE PUCK CONTROLS
             if b_edge and !$m.manual_goalie {
-                # Switch active star to skater closest to the puck!
-                near = find_closest_skater($m.skaters, 0, $m.puck.x, $m.puck.y, -1)
+                # Switch active star to closest skater to puck (or next-closest if already closest)!
+                near = next_switch_target($m.skaters, $m.controlled_id, $m.puck.x, $m.puck.y)
                 if near != $m.controlled_id {
                     $m = { ..$m, controlled_id: near }
                     $sfx = List.append($sfx, "ui_tick")
@@ -2980,6 +3031,122 @@ draw_ice_star = |acc, cx, cy, col, rim, filled| {
     $d
 }
 
+# Crisp floating Shot / Pass charge-up power meter above the puck carrier!
+draw_charge_bar : List(Canvas.Draw), F32, F32, F32, Bool, U32 -> List(Canvas.Draw)
+draw_charge_bar = |acc, cx, cy, charge, is_shot, tick| {
+    var $d = acc
+    c = clamp_f32(0.06, 1.0, charge)
+    bw = 28.0
+    bh = 6.0
+    bx = cx - bw * 0.5
+    by = cy - 19.0
+    if by >= 2.0 and by <= screen_h - 10.0 {
+        is_max = c >= 0.92
+        bdr_col = if is_max and ((tick // 3) % 2 == 0) { Color.rgb(255, 250, 200) } else { Color.rgb(12, 16, 28) }
+        fill_col =
+            if is_shot {
+                if c < 0.42 {
+                    Color.rgb(52, 232, 255)
+                } else if c < 0.78 {
+                    Color.rgb(255, 212, 56)
+                } else {
+                    Color.rgb(255, 68, 82)
+                }
+            } else {
+                if c < 0.45 {
+                    Color.rgb(54, 234, 146)
+                } else if c < 0.80 {
+                    Color.rgb(168, 252, 72)
+                } else {
+                    Color.rgb(255, 224, 62)
+                }
+            }
+        # Label tag ("SHT" or "PAS") cleanly above bar
+        lbl = if is_shot { "SHT" } else { "PAS" }
+        $d = List.append($d, Canvas.text(lbl, cx, by - 8.0, Color.rgb(16, 22, 36), Center, 1))
+        # Outer dark border & track
+        $d = List.append($d, Canvas.rect(bx - 1.0, by - 1.0, bw + 2.0, bh + 2.0, bdr_col))
+        $d = List.append($d, Canvas.rect(bx, by, bw, bh, Color.rgb(28, 34, 50)))
+        # Charged fill + bright specular top highlight
+        fw = bw * c
+        $d = List.append($d, Canvas.rect(bx, by, fw, bh, fill_col))
+        $d = List.append($d, Canvas.rect(bx, by, fw, 1.5, Color.rgb(255, 255, 255)))
+    }
+    $d
+}
+
+# Directional pass-lane / switch-target indicator drawn flat on the ice
+draw_target_guide : List(Canvas.Draw), F32, F32, F32, F32, U32, U32, U32, Bool, F32 -> List(Canvas.Draw)
+draw_target_guide = |acc, fx, fy, tx, ty, col, dark_col, tick, is_pass, charge| {
+    var $d = acc
+    dx = tx - fx
+    dy = ty - fy
+    len = (dx * dx + dy * dy).sqrt()
+
+    if len > 20.0 {
+        ux = dx / len
+        uy = dy / len
+        # Perpendicular vector for arrowhead wings
+        px = -uy
+        py = ux
+
+        if is_pass {
+            # Marching dashed passing lane line + arrowhead pointing at pass receiver (thickens as B charges!)
+            $d = List.append($d, Canvas.alpha(0.62 + charge * 0.30))
+            line_w = 1.5 + charge * 1.3
+            phase = ((tick % 12).to_f32() / 12.0) * 10.0
+            var $dist_s = 13.0 + phase
+            end_s = len - 13.0
+            while $dist_s < end_s {
+                seg_e = min_f32(end_s, $dist_s + 5.0)
+                if seg_e > $dist_s + 1.0 {
+                    $d = List.append($d, Canvas.line(fx + ux * $dist_s, fy + uy * $dist_s, fx + ux * seg_e, fy + uy * seg_e, line_w, dark_col))
+                }
+                $dist_s = $dist_s + 10.0
+            }
+            # Crisp directional arrowhead near receiver (or edge of screen if offscreen)
+            tip_dist = min_f32(len - 11.0, 96.0)
+            ax = fx + ux * tip_dist
+            ay = fy + uy * tip_dist
+            $d = List.append($d, Canvas.alpha(0.92))
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 + px * 4.5, ay - uy * 6.0 + py * 4.5, 2.0, dark_col))
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 - px * 4.5, ay - uy * 6.0 - py * 4.5, 2.0, dark_col))
+            $d = List.append($d, Canvas.alpha(1.0))
+        } else {
+            # Compact directional pointer chevron near active skater pointing toward next switch target
+            $d = List.append($d, Canvas.alpha(0.75))
+            ax = fx + ux * 16.0
+            ay = fy + uy * 16.0
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 4.5 + px * 3.5, ay - uy * 4.5 + py * 3.5, 1.5, dark_col))
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 4.5 - px * 3.5, ay - uy * 4.5 - py * 3.5, 1.5, dark_col))
+            $d = List.append($d, Canvas.alpha(1.0))
+        }
+    }
+
+    # Target skater on-ice ring + [B] marker (or clamped top/bottom edge chevron if off-screen!)
+    pulse = if (tick // 10) % 2 == 0 { 9.5 } else { 8.0 }
+    if ty >= 12.0 and ty <= screen_h - 14.0 {
+        $d = List.append($d, Canvas.circle(tx, ty, pulse, dark_col, False))
+        $d = List.append($d, Canvas.circle(tx, ty, pulse - 1.0, col, False))
+        # Tiny corner reticle ticks around target ring
+        $d = List.append($d, Canvas.line(tx - pulse - 2.0, ty, tx - pulse + 1.0, ty, 1.5, dark_col))
+        $d = List.append($d, Canvas.line(tx + pulse - 1.0, ty, tx + pulse + 2.0, ty, 1.5, dark_col))
+        # Crisp "B" badge below target ring
+        $d = List.append($d, Canvas.rect(tx - 4.0, ty + 8.0, 9.0, 9.0, dark_col))
+        $d = List.append($d, Canvas.text("B", tx + 1.0, ty + 9.0, Color.rgb(252, 254, 255), Center, 1))
+    } else {
+        # Off-screen teammate indicator clamped cleanly inside top or bottom ice edge!
+        ey = if ty < 12.0 { 12.0 } else { screen_h - 16.0 }
+        ex = clamp_f32(rink_left + 14.0, rink_right - 14.0, tx)
+        dir_y = if ty < 12.0 { -1.0 } else { 1.0 }
+        $d = List.append($d, Canvas.line(ex, ey + dir_y * 5.0, ex - 5.0, ey, 2.0, dark_col))
+        $d = List.append($d, Canvas.line(ex, ey + dir_y * 5.0, ex + 5.0, ey, 2.0, dark_col))
+        $d = List.append($d, Canvas.rect(ex - 4.0, ey - dir_y * 7.0 - 3.0, 9.0, 9.0, dark_col))
+        $d = List.append($d, Canvas.text("B", ex + 1.0, ey - dir_y * 7.0 - 2.0, Color.rgb(252, 254, 255), Center, 1))
+    }
+    $d
+}
+
 draw_net : List(Canvas.Draw), F32, Bool, Bool, U32 -> List(Canvas.Draw)
 draw_net = |acc, cam_y, is_top, light_on, tick| {
     var $d = acc
@@ -3419,6 +3586,48 @@ render_arena_world = |m, is_replay| {
             $d = List.append($d, Canvas.text(U32.to_str(ctrl.num), csx, csy + 8.0, Color.rgb(16, 26, 44), Center, 1))
         }
 
+        # Live Pass Target (Offense) or Player-Switch Target (Defense) Directional Indicator!
+        if m.screen == Playing {
+            home_owns = m.puck.owner_id >= 0 and m.puck.owner_id < 4
+            if home_owns and ctrl.knockdown_t <= 0.0 {
+                aim = read_move_vec(m.prev_pad)
+                tgt_i = find_pass_target(m.skaters, ctrl, aim.x, aim.y)
+                if tgt_i >= 0 {
+                    ptgt = get_skater(m.skaters, i32_to_u32(tgt_i))
+                    p_charge = clamp_f32(0.0, 1.0, m.b_hold_t / 0.45)
+                    $d = draw_target_guide(
+                        $d,
+                        csx,
+                        csy,
+                        ptgt.x + sh_x,
+                        ptgt.y - cam_y + 4.0,
+                        Color.rgb(66, 240, 148),
+                        Color.rgb(16, 138, 82),
+                        m.tick,
+                        True,
+                        p_charge,
+                    )
+                }
+            } else if !home_owns and !m.manual_goalie and !(m.puck.pass_target_id >= 0 and m.puck.pass_target_id < 3 and m.puck.pass_timer > 0.0) {
+                sw_id = next_switch_target(m.skaters, m.controlled_id, m.puck.x, m.puck.y)
+                if sw_id != m.controlled_id {
+                    sw = get_skater(m.skaters, sw_id)
+                    $d = draw_target_guide(
+                        $d,
+                        csx,
+                        csy,
+                        sw.x + sh_x,
+                        sw.y - cam_y + 4.0,
+                        Color.rgb(255, 214, 58),
+                        Color.rgb(176, 118, 12),
+                        m.tick,
+                        False,
+                        0.0,
+                    )
+                }
+            }
+        }
+
         # Primed One-Timer receiver star!
         if m.puck.pass_target_id >= 0 and m.puck.pass_target_id < 3 and m.puck.pass_timer > 0.0 {
             rec = get_skater(m.skaters, i32_to_u32(m.puck.pass_target_id))
@@ -3457,6 +3666,16 @@ render_arena_world = |m, is_replay| {
                 skater_pose(sk)
             }
             $d = draw_skater_with_stick($d, tid, sk.team == 1, sk.x + sh_x, sk.y - cam_y, sk.dir_x, sk.dir_y, pose_to_code(pose), is_goalie(sk.role), sk.flash_t > 0.0, sk.windup_t, sk.poke_t)
+        }
+
+        # Live Shot (A) or Pass (B) Charge-Up Meter floating cleanly above puck carrier!
+        if m.screen == Playing and m.puck.owner_id >= 0 and m.puck.owner_id < 4 {
+            carrier = get_skater(m.skaters, i32_to_u32(m.puck.owner_id))
+            if m.a_hold_t > 0.02 {
+                $d = draw_charge_bar($d, carrier.x + sh_x, carrier.y - cam_y, m.a_hold_t / 0.55, True, m.tick)
+            } else if m.b_hold_t > 0.02 {
+                $d = draw_charge_bar($d, carrier.x + sh_x, carrier.y - cam_y, m.b_hold_t / 0.45, False, m.tick)
+            }
         }
     }
 
@@ -3779,36 +3998,38 @@ render_menu = |m| {
     $d = draw_ice_star($d, 96.0, 20.0, Color.rgb(54, 232, 255), Color.rgb(20, 118, 168), True)
     $d = draw_ice_star($d, 288.0, 20.0, Color.rgb(255, 214, 66), Color.rgb(176, 120, 16), True)
     $d = List.append($d, Canvas.text("PUCK IT", rink_cx, 9.0, Color.rgb(248, 252, 255), Center, 2))
-    $d = List.append($d, Canvas.text("CLASSIC 16-BIT 3-ON-3 HOCKEY", rink_cx, 28.0, Color.rgb(138, 214, 252), Center, 1))
+    $d = List.append($d, Canvas.text("2026-27 NHL 3-ON-3 HOCKEY", rink_cx, 28.0, Color.rgb(138, 214, 252), Center, 1))
 
     # Home Team Card (Left)
     h_border = if m.menu_row == 0 { Color.rgb(56, 236, 255) } else { home_sp.primary }
     $d = draw_bevel_box($d, 14.0, 52.0, 170.0, 88.0, Color.rgb(18, 24, 40), h_border)
-    h_tag = if m.menu_row == 0 { "< HOME (YOU) >" } else { "HOME (YOU)" }
+    h_tag = if m.menu_row == 0 { "< HOME ${U32.to_str(m.home_team + 1)}/32 >" } else { "HOME ${U32.to_str(m.home_team + 1)}/32" }
     $d = List.append($d, Canvas.text(h_tag, 99.0, 58.0, if m.menu_row == 0 { Color.rgb(56, 236, 255) } else { Color.rgb(166, 184, 212) }, Center, 1))
     # Mini ice patch + skater sprite preview
     $d = List.append($d, Canvas.rect(24.0, 72.0, 42.0, 44.0, Color.rgb(206, 232, 248)))
     $d = draw_ice_star($d, 45.0, 102.0, Color.rgb(34, 238, 255), Color.rgb(16, 120, 168), True)
     $d = List.append($d, Canvas.sprite(sprite_id(m.home_team, False, "sa"), 45.0, 92.0, Center, False, False, 1.5))
-    $d = List.append($d, Canvas.text(home_sp.code, 76.0, 72.0, Color.rgb(255, 224, 72), Left, 2))
-    $d = draw_rating_bars($d, 76.0, 92.0, "SPD", home_sp.spd_stat, Color.rgb(66, 232, 255))
-    $d = draw_rating_bars($d, 76.0, 102.0, "SHT", home_sp.sht_stat, Color.rgb(255, 198, 62))
-    $d = draw_rating_bars($d, 76.0, 112.0, "CHK", home_sp.chk_stat, Color.rgb(255, 96, 116))
-    $d = draw_rating_bars($d, 76.0, 122.0, "G  ", home_sp.gk_stat, Color.rgb(82, 236, 148))
+    $d = List.append($d, Canvas.text(home_sp.code, 76.0, 70.0, Color.rgb(255, 224, 72), Left, 2))
+    $d = List.append($d, Canvas.text(home_sp.name, 76.0, 86.0, Color.rgb(188, 212, 244), Left, 1))
+    $d = draw_rating_bars($d, 76.0, 96.0, "SPD", home_sp.spd_stat, Color.rgb(66, 232, 255))
+    $d = draw_rating_bars($d, 76.0, 105.0, "SHT", home_sp.sht_stat, Color.rgb(255, 198, 62))
+    $d = draw_rating_bars($d, 76.0, 114.0, "CHK", home_sp.chk_stat, Color.rgb(255, 96, 116))
+    $d = draw_rating_bars($d, 76.0, 123.0, "G  ", home_sp.gk_stat, Color.rgb(82, 236, 148))
 
     # Away Team Card (Right)
     a_border = if m.menu_row == 1 { Color.rgb(255, 96, 118) } else { away_sp.primary }
     $d = draw_bevel_box($d, 200.0, 52.0, 170.0, 88.0, Color.rgb(18, 24, 40), a_border)
-    a_tag = if m.menu_row == 1 { "< AWAY (CPU) >" } else { "AWAY (CPU)" }
+    a_tag = if m.menu_row == 1 { "< AWAY ${U32.to_str(m.away_team + 1)}/32 >" } else { "AWAY ${U32.to_str(m.away_team + 1)}/32" }
     $d = List.append($d, Canvas.text(a_tag, 285.0, 58.0, if m.menu_row == 1 { Color.rgb(255, 116, 134) } else { Color.rgb(166, 184, 212) }, Center, 1))
     $d = List.append($d, Canvas.rect(210.0, 72.0, 42.0, 44.0, Color.rgb(206, 232, 248)))
     $d = draw_ice_star($d, 231.0, 102.0, Color.rgb(232, 62, 82), Color.rgb(156, 24, 40), False)
     $d = List.append($d, Canvas.sprite(sprite_id(m.away_team, True, "sa"), 231.0, 92.0, Center, True, False, 1.5))
-    $d = List.append($d, Canvas.text(away_sp.code, 262.0, 72.0, Color.rgb(255, 224, 72), Left, 2))
-    $d = draw_rating_bars($d, 262.0, 92.0, "SPD", away_sp.spd_stat, Color.rgb(66, 232, 255))
-    $d = draw_rating_bars($d, 262.0, 102.0, "SHT", away_sp.sht_stat, Color.rgb(255, 198, 62))
-    $d = draw_rating_bars($d, 262.0, 112.0, "CHK", away_sp.chk_stat, Color.rgb(255, 96, 116))
-    $d = draw_rating_bars($d, 262.0, 122.0, "G  ", away_sp.gk_stat, Color.rgb(82, 236, 148))
+    $d = List.append($d, Canvas.text(away_sp.code, 262.0, 70.0, Color.rgb(255, 224, 72), Left, 2))
+    $d = List.append($d, Canvas.text(away_sp.name, 262.0, 86.0, Color.rgb(188, 212, 244), Left, 1))
+    $d = draw_rating_bars($d, 262.0, 96.0, "SPD", away_sp.spd_stat, Color.rgb(66, 232, 255))
+    $d = draw_rating_bars($d, 262.0, 105.0, "SHT", away_sp.sht_stat, Color.rgb(255, 198, 62))
+    $d = draw_rating_bars($d, 262.0, 114.0, "CHK", away_sp.chk_stat, Color.rgb(255, 96, 116))
+    $d = draw_rating_bars($d, 262.0, 123.0, "G  ", away_sp.gk_stat, Color.rgb(82, 236, 148))
 
     # Match Options Panel (Period Length, Difficulty, Drop Puck!)
     $d = draw_bevel_box($d, 14.0, 146.0, 356.0, 72.0, Color.rgb(16, 22, 36), Color.rgb(62, 84, 124))
