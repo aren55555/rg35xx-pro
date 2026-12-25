@@ -35,8 +35,8 @@ enabled = true
 id = "hodl-clicker"
 title = "HODL Clicker"
 path = "games/hodl-clicker"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]

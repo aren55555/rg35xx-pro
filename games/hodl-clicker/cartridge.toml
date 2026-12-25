@@ -1,15 +1,15 @@
 id = "hodl-clicker"
 title = "HODL Clicker"
-version = "1.0.0"
-version_code = 1
+version = "1.1.0"
+version_code = 2
 summary = "Absurdist Bitcoin clicker: mash A to mine, build meme rigs, catch golden memes, and hard fork to the moon."
 author = "GAYMBOIII"
 category = "arcade"
 esrb_rating = "E"
 content_descriptors = ["Comic Mischief"]
 tags = ["clicker", "idle", "bitcoin", "memes"]
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 cover = "cover.png"
 
 [policy_defaults]
