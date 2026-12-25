@@ -119,7 +119,7 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 
 	// 1. Menu / Team Select screen
 	fMenu := stepHold(elmhost.PadState{}, 4)
-	for _, want := range []string{"PUCK IT", "TOR", "MTL", "DROP PUCK!"} {
+	for _, want := range []string{"PUCK IT", "3-ON-3", "TOR", "MTL", "DROP PUCK!"} {
 		if !hasText(fMenu, want) {
 			t.Fatalf("missing expected Menu text %q", want)
 		}
@@ -141,12 +141,21 @@ func TestPuckItWasmGameFullGameplayAndUI(t *testing.T) {
 	_ = stepTap(elmhost.PadState{Left: true})
 	_ = stepTap(elmhost.PadState{Up: true}) // back to row 4 (DROP PUCK!)
 
-	// 2. Drop Puck -> Center Ice Faceoff!
+	// 2. Drop Puck -> Center Ice Faceoff (3-on-3: 6 visible skaters at center ice)
 	fFaceoff := stepTap(elmhost.PadState{A: true})
 	for _, want := range []string{"1ST PERIOD FACEOFF", "1ST 2:00", "TOR", "MTL"} {
 		if !hasText(fFaceoff, want) {
 			t.Fatalf("missing expected Faceoff HUD text %q", want)
 		}
+	}
+	spriteCount := 0
+	for _, d := range fFaceoff.Draws {
+		if d.Kind == elmhost.CmdSprite {
+			spriteCount++
+		}
+	}
+	if spriteCount != 6 {
+		t.Fatalf("expected 6 visible skaters (3-on-3) at center-ice faceoff, got %d", spriteCount)
 	}
 	saveFrame("02_faceoff.png", fFaceoff)
 

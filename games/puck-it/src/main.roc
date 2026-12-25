@@ -105,7 +105,7 @@ RosterPlayer : {
 }
 
 Skater : {
-    id : U32, # 0..5 Home (5=G), 6..11 Away (11=G)
+    id : U32, # 0..3 Home (3=G), 4..7 Away (7=G) — fast 3-on-3 + Goalies!
     team : U32, # 0 = Home (attacks UP), 1 = Away (attacks DOWN)
     role : Role,
     num : U32,
@@ -207,7 +207,7 @@ Model : {
     away_score : U32,
     skaters : List(Skater),
     puck : Puck,
-    controlled_id : U32, # 0..5 (5 = manual goalie)
+    controlled_id : U32, # 0..3 (3 = manual goalie)
     manual_goalie : Bool,
     cam_y : F32,
     shake_t : F32,
@@ -1123,10 +1123,6 @@ role_for_slot = |slot|
     } else if slot == 1 {
         LW
     } else if slot == 2 {
-        RW
-    } else if slot == 3 {
-        LD
-    } else if slot == 4 {
         RD
     } else {
         G
@@ -1134,15 +1130,16 @@ role_for_slot = |slot|
 
 faceoff_pos : U32, Role, F32, F32 -> { x : F32, y : F32 }
 faceoff_pos = |team, role, fx, fy| {
+    # 3-on-3 + Goalies: C at dot, LW on left wing, RD trailing behind dot for crisp breakout!
     # Home (team 0) faces UP (stands below dot); Away (team 1) faces DOWN (stands above dot)
     s = if team == 0 { 1.0 } else { -1.0 }
     match role {
         G => { x: rink_cx, y: if team == 0 { bot_goal_y - 16.0 } else { top_goal_y + 16.0 } }
         C => { x: fx, y: fy + s * 13.0 }
-        LW => { x: clamp_f32(rink_left + 26.0, rink_right - 26.0, fx - 44.0), y: clamp_f32(top_goal_y + 24.0, bot_goal_y - 24.0, fy + s * 20.0) }
-        RW => { x: clamp_f32(rink_left + 26.0, rink_right - 26.0, fx + 44.0), y: clamp_f32(top_goal_y + 24.0, bot_goal_y - 24.0, fy + s * 20.0) }
-        LD => { x: clamp_f32(rink_left + 32.0, rink_right - 32.0, fx - 38.0), y: clamp_f32(top_goal_y + 30.0, bot_goal_y - 30.0, fy + s * 54.0) }
-        RD => { x: clamp_f32(rink_left + 32.0, rink_right - 32.0, fx + 38.0), y: clamp_f32(top_goal_y + 30.0, bot_goal_y - 30.0, fy + s * 54.0) }
+        LW => { x: clamp_f32(rink_left + 28.0, rink_right - 28.0, fx - 54.0), y: clamp_f32(top_goal_y + 24.0, bot_goal_y - 24.0, fy + s * 20.0) }
+        RW => { x: clamp_f32(rink_left + 28.0, rink_right - 28.0, fx + 54.0), y: clamp_f32(top_goal_y + 24.0, bot_goal_y - 24.0, fy + s * 20.0) }
+        LD => { x: clamp_f32(rink_left + 32.0, rink_right - 32.0, fx - 24.0), y: clamp_f32(top_goal_y + 30.0, bot_goal_y - 30.0, fy + s * 48.0) }
+        RD => { x: clamp_f32(rink_left + 32.0, rink_right - 32.0, fx + 22.0), y: clamp_f32(top_goal_y + 30.0, bot_goal_y - 30.0, fy + s * 48.0) }
     }
 }
 
@@ -1150,9 +1147,9 @@ build_skaters_for_faceoff : U32, U32, U32, F32, F32, F32 -> List(Skater)
 build_skaters_for_faceoff = |home_team, away_team, home_line, home_stam, fx, fy| {
     var $list = []
     var $id = 0.U32
-    while $id < 12 {
-        team = if $id < 6 { 0 } else { 1 }
-        slot = $id % 6
+    while $id < 8 {
+        team = if $id < 4 { 0 } else { 1 }
+        slot = $id % 4
         role = role_for_slot(slot)
         tid = if team == 0 { home_team } else { away_team }
         line = if team == 0 { home_line } else { 0 }
@@ -1475,7 +1472,7 @@ code_to_suffix = |c|
 
 find_closest_skater : List(Skater), U32, F32, F32, I32 -> U32
 find_closest_skater = |skaters, team, tx, ty, exclude_id| {
-    var $best_id = if team == 0 { 0 } else { 6 }
+    var $best_id = if team == 0 { 0 } else { 4 }
     var $best_d2 = 9999999.0
     for s in skaters {
         if s.team == team and !is_goalie(s.role) and u32_to_i32(s.id) != exclude_id {
@@ -1646,49 +1643,50 @@ ai_home_target = |s, puck, team_has_puck| {
         }
 
     if team_has_puck {
-        # Offensive support! Wingers drive into crisp one-timer backdoor lanes!
+        # Wide-open 3-on-3 offensive spacing! Teammates streak into opposite-side one-timer lanes!
         match s.role {
             LW => {
-                tx = if puck.x > rink_cx { rink_cx - 56.0 } else { rink_cx - 82.0 }
+                tx = if puck.x > rink_cx { rink_cx - 66.0 } else { rink_cx + 52.0 }
                 ty = clamp_f32(top_goal_y + 22.0, bot_goal_y - 22.0, puck.y + atk_dir * 42.0)
                 { x: tx, y: ty }
             }
             RW => {
-                tx = if puck.x < rink_cx { rink_cx + 56.0 } else { rink_cx + 82.0 }
+                tx = if puck.x < rink_cx { rink_cx + 66.0 } else { rink_cx - 52.0 }
                 ty = clamp_f32(top_goal_y + 22.0, bot_goal_y - 22.0, puck.y + atk_dir * 42.0)
                 { x: tx, y: ty }
             }
             C => {
-                # Drive high slot for one-timer!
-                ty = clamp_f32(top_goal_y + 34.0, bot_goal_y - 34.0, puck.y + atk_dir * 32.0)
-                tx = rink_cx + clamp_f32(-36.0, 36.0, (rink_cx - puck.x) * 0.4)
+                # Drive far-side slot / backdoor for explosive cross-ice one-timers!
+                tx = if puck.x < rink_cx { rink_cx + 62.0 } else { rink_cx - 62.0 }
+                ty = clamp_f32(top_goal_y + 26.0, bot_goal_y - 26.0, puck.y + atk_dir * 38.0)
                 { x: tx, y: ty }
             }
             LD => {
-                # Hold offensive blue line for point bombs
-                ty = clamp_f32(top_goal_y + 85.0, bot_goal_y - 85.0, puck.y - atk_dir * 72.0)
-                { x: rink_cx - 58.0, y: ty }
+                ty = clamp_f32(top_goal_y + 76.0, bot_goal_y - 76.0, puck.y - atk_dir * 58.0)
+                { x: rink_cx - 42.0, y: ty }
             }
             RD => {
-                ty = clamp_f32(top_goal_y + 85.0, bot_goal_y - 85.0, puck.y - atk_dir * 72.0)
-                { x: rink_cx + 58.0, y: ty }
+                # Trail cleanly in high slot / opposite point for bombs or quick backcheck!
+                tx = rink_cx + clamp_f32(-52.0, 52.0, (rink_cx - puck.x) * 0.45)
+                ty = clamp_f32(top_goal_y + 72.0, bot_goal_y - 72.0, puck.y - atk_dir * 54.0)
+                { x: tx, y: ty }
             }
             G => { x: rink_cx, y: own_goal_y + atk_dir * 16.0 }
         }
     } else {
-        # Defensive zone coverage
+        # Crisp 3-on-3 defensive coverage: RD guards the middle slot, forwards cover wings!
         match s.role {
             LD => {
-                ty = clamp_f32(top_goal_y + 28.0, bot_goal_y - 28.0, own_goal_y + atk_dir * 72.0 + (puck.y - own_goal_y) * 0.30)
-                { x: clamp_f32(rink_left + 32.0, rink_cx - 12.0, lane_x + (puck.x - rink_cx) * 0.25), y: ty }
+                ty = clamp_f32(top_goal_y + 28.0, bot_goal_y - 28.0, own_goal_y + atk_dir * 66.0 + (puck.y - own_goal_y) * 0.28)
+                { x: clamp_f32(rink_left + 32.0, rink_right - 32.0, rink_cx + (puck.x - rink_cx) * 0.42), y: ty }
             }
             RD => {
-                ty = clamp_f32(top_goal_y + 28.0, bot_goal_y - 28.0, own_goal_y + atk_dir * 72.0 + (puck.y - own_goal_y) * 0.30)
-                { x: clamp_f32(rink_cx + 12.0, rink_right - 32.0, lane_x + (puck.x - rink_cx) * 0.25), y: ty }
+                ty = clamp_f32(top_goal_y + 28.0, bot_goal_y - 28.0, own_goal_y + atk_dir * 66.0 + (puck.y - own_goal_y) * 0.28)
+                { x: clamp_f32(rink_left + 32.0, rink_right - 32.0, rink_cx + (puck.x - rink_cx) * 0.42), y: ty }
             }
             _ => {
-                ty = clamp_f32(top_goal_y + 34.0, bot_goal_y - 34.0, puck.y - atk_dir * 26.0)
-                { x: clamp_f32(rink_left + 26.0, rink_right - 26.0, lane_x + (puck.x - rink_cx) * 0.32), y: ty }
+                ty = clamp_f32(top_goal_y + 34.0, bot_goal_y - 34.0, puck.y - atk_dir * 24.0)
+                { x: clamp_f32(rink_left + 26.0, rink_right - 26.0, lane_x + (puck.x - rink_cx) * 0.34), y: ty }
             }
         }
     }
@@ -2105,15 +2103,15 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 $m = { ..$m, manual_goalie: False, controlled_id: near }
                 $sfx = List.append($sfx, "ui_back")
             } else {
-                $m = { ..$m, manual_goalie: True, controlled_id: 5 }
+                $m = { ..$m, manual_goalie: True, controlled_id: 3 }
                 $sfx = List.append($sfx, "ui_open")
             }
         }
 
         # Auto-assign controlled skater if a Home skater owns the puck
-        if $m.puck.owner_id >= 0 and $m.puck.owner_id < 6 {
+        if $m.puck.owner_id >= 0 and $m.puck.owner_id < 4 {
             oid = i32_to_u32($m.puck.owner_id)
-            $m = { ..$m, controlled_id: oid, manual_goalie: oid == 5 }
+            $m = { ..$m, controlled_id: oid, manual_goalie: oid == 3 }
         }
 
         # ------------------------------------------------------------------
@@ -2121,7 +2119,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
         # ------------------------------------------------------------------
         move = read_move_vec(pad)
         puck_owner = $m.puck.owner_id
-        home_has_puck = puck_owner >= 0 and puck_owner < 6
+        home_has_puck = puck_owner >= 0 and puck_owner < 4
         ctrl = get_skater($m.skaters, $m.controlled_id)
 
         # Track A/B button holds for wrist vs slap shot and flip pass
@@ -2136,7 +2134,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
         }
 
         # ONE-TIMER PRIMING: Holding/pressing A while a Home pass is in flight!
-        if !home_has_puck and $m.puck.pass_target_id >= 0 and $m.puck.pass_target_id < 5 and $m.puck.pass_timer > 0.0 {
+        if !home_has_puck and $m.puck.pass_target_id >= 0 and $m.puck.pass_target_id < 3 and $m.puck.pass_timer > 0.0 {
             tid = i32_to_u32($m.puck.pass_target_id)
             if pad.a {
                 tgt = get_skater($m.skaters, tid)
@@ -2270,7 +2268,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 ldir = if move.x < -0.15 { -1.0 } else if move.x > 0.15 { 1.0 } else if $m.puck.x < ctrl.x { -1.0 } else { 1.0 }
                 $m = {
                     ..$m,
-                    skaters: set_skater($m.skaters, 5, { ..ctrl, lunge_t: 0.36, lunge_dir: ldir, vx: ldir * 165.0 }),
+                    skaters: set_skater($m.skaters, 3, { ..ctrl, lunge_t: 0.36, lunge_dir: ldir, vx: ldir * 165.0 }),
                 }
                 $sfx = List.append($sfx, "save")
             }
@@ -2336,7 +2334,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     uy = dy / d
                     upd_ctrl = { ..ctrl, poke_t: 0.22, check_cd: 0.35, dir_x: ux, dir_y: uy, vx: ctrl.vx + ux * 45.0, vy: ctrl.vy + uy * 45.0 }
                     var $np = $m.puck
-                    if d <= 42.0 and $np.owner_id >= 6 {
+                    if d <= 42.0 and $np.owner_id >= 4 {
                         $np = { ..$np, owner_id: -1, pickup_cd: 0.24, vx: ux * 115.0, vy: uy * 115.0 }
                         $sfx = List.append($sfx, "pass")
                     }
@@ -2461,7 +2459,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
             } else {
                 # AI SKATER (Teammates & CPU Opponents)
                 is_owner = $puck.owner_id == u32_to_i32($sk.id)
-                team_owns = if $sk.team == 0 { $puck.owner_id >= 0 and $puck.owner_id < 6 } else { $puck.owner_id >= 6 }
+                team_owns = if $sk.team == 0 { $puck.owner_id >= 0 and $puck.owner_id < 4 } else { $puck.owner_id >= 4 }
                 sp_stat = if $sk.team == 0 { home_sp.spd_stat.to_f32() } else { away_sp.spd_stat.to_f32() }
                 ai_max = (108.0 + sp_stat * 5.0) * (if $sk.team == 1 { diff_scale } else { 0.96 })
 
@@ -2584,7 +2582,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     }
 
                     # CPU Body Check against Home puck carrier!
-                    if $sk.team == 1 and $sk.check_cd <= 0.0 and $puck.owner_id >= 0 and $puck.owner_id < 5 {
+                    if $sk.team == 1 and $sk.check_cd <= 0.0 and $puck.owner_id >= 0 and $puck.owner_id < 3 {
                         carrier = get_skater($m.skaters, i32_to_u32($puck.owner_id))
                         cd = dist($sk.x, $sk.y, carrier.x, carrier.y)
                         chk_prob = if $m.difficulty == 0 { 0.012 } else if $m.difficulty == 1 { 0.025 } else { 0.045 }
@@ -2892,7 +2890,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
 
         # Handle Goal Scored!
         if $scored_team >= 0 {
-            scorer_id = if $puck.last_touch_id >= 0 { i32_to_u32($puck.last_touch_id) } else if $scored_team == 0 { 0 } else { 6 }
+            scorer_id = if $puck.last_touch_id >= 0 { i32_to_u32($puck.last_touch_id) } else if $scored_team == 0 { 0 } else { 4 }
             scorer = get_skater($sep_skaters, scorer_id)
             scorer_team_code = if $scored_team == 0 { home_sp.code } else { away_sp.code }
             tag = if $puck.is_one_timer_shot { " ONE-TIMER!" } else { "" }
@@ -3182,8 +3180,8 @@ render_arena_world = |m, is_replay| {
         $d = List.append($d, Canvas.rect(12.0, hb_y, 22.0, 76.0, Color.rgb(28, 34, 48)))
         $d = List.append($d, Canvas.rect(14.0, hb_y + 2.0, 6.0, 72.0, Color.rgb(112, 78, 46)))
         var $bi = 0.U32
-        while $bi < 4 {
-            py = hb_y + 10.0 + $bi.to_f32() * 17.0
+        while $bi < 3 {
+            py = hb_y + 14.0 + $bi.to_f32() * 21.0
             bob = if (m.tick // 20 + $bi) % 2 == 0 { 0.0 } else { 1.0 }
             $d = List.append($d, Canvas.rect(17.0 + bob, py, 8.0, 9.0, home_sp.primary))
             $d = List.append($d, Canvas.rect(19.0 + bob, py - 3.0, 5.0, 4.0, Color.rgb(242, 200, 168)))
@@ -3197,8 +3195,8 @@ render_arena_world = |m, is_replay| {
         $d = List.append($d, Canvas.rect(12.0, ab_y, 22.0, 76.0, Color.rgb(28, 34, 48)))
         $d = List.append($d, Canvas.rect(14.0, ab_y + 2.0, 6.0, 72.0, Color.rgb(112, 78, 46)))
         var $bi = 0.U32
-        while $bi < 4 {
-            py = ab_y + 10.0 + $bi.to_f32() * 17.0
+        while $bi < 3 {
+            py = ab_y + 14.0 + $bi.to_f32() * 21.0
             bob = if (m.tick // 22 + $bi) % 2 == 0 { 0.0 } else { 1.0 }
             $d = List.append($d, Canvas.rect(17.0 + bob, py, 8.0, 9.0, Color.rgb(242, 246, 252)))
             $d = List.append($d, Canvas.rect(17.0 + bob, py + 4.0, 8.0, 2.0, away_sp.primary))
@@ -3422,7 +3420,7 @@ render_arena_world = |m, is_replay| {
         }
 
         # Primed One-Timer receiver star!
-        if m.puck.pass_target_id >= 0 and m.puck.pass_target_id < 5 and m.puck.pass_timer > 0.0 {
+        if m.puck.pass_target_id >= 0 and m.puck.pass_target_id < 3 and m.puck.pass_timer > 0.0 {
             rec = get_skater(m.skaters, i32_to_u32(m.puck.pass_target_id))
             if rec.id != m.controlled_id {
                 rsy = rec.y - cam_y + 4.0
@@ -3432,7 +3430,7 @@ render_arena_world = |m, is_replay| {
         }
 
         # Subtle crimson outline star under CPU puck carrier (or nearest defender)
-        cpu_star_id = if m.puck.owner_id >= 6 { i32_to_u32(m.puck.owner_id) } else { find_closest_skater(m.skaters, 1, m.puck.x, m.puck.y, -1) }
+        cpu_star_id = if m.puck.owner_id >= 4 { i32_to_u32(m.puck.owner_id) } else { find_closest_skater(m.skaters, 1, m.puck.x, m.puck.y, -1) }
         csk = get_skater(m.skaters, cpu_star_id)
         $d = draw_ice_star($d, csk.x + sh_x, csk.y - cam_y + 4.0, Color.rgb(232, 62, 82), Color.rgb(156, 24, 40), False)
     }
@@ -3781,7 +3779,7 @@ render_menu = |m| {
     $d = draw_ice_star($d, 96.0, 20.0, Color.rgb(54, 232, 255), Color.rgb(20, 118, 168), True)
     $d = draw_ice_star($d, 288.0, 20.0, Color.rgb(255, 214, 66), Color.rgb(176, 120, 16), True)
     $d = List.append($d, Canvas.text("PUCK IT", rink_cx, 9.0, Color.rgb(248, 252, 255), Center, 2))
-    $d = List.append($d, Canvas.text("CLASSIC 16-BIT PRO HOCKEY", rink_cx, 28.0, Color.rgb(138, 214, 252), Center, 1))
+    $d = List.append($d, Canvas.text("CLASSIC 16-BIT 3-ON-3 HOCKEY", rink_cx, 28.0, Color.rgb(138, 214, 252), Center, 1))
 
     # Home Team Card (Left)
     h_border = if m.menu_row == 0 { Color.rgb(56, 236, 255) } else { home_sp.primary }
