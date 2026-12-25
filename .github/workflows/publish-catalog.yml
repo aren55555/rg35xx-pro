@@ -36,10 +36,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Go, Node, Elm, and Roc via mise
+      - name: Install Go, Node (web storefront build), and Roc via mise
         uses: jdx/mise-action@v2
         with:
-          install_args: "go node npm:@lydell/elm http:roc"
+          install_args: "go node http:roc"
 
       - name: Write Ed25519 signing key from secret
         env:

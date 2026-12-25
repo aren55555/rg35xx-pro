@@ -7,6 +7,7 @@ import (
 
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
 
 func TestRendererPrimitivesAndSprites(t *testing.T) {
@@ -54,14 +55,14 @@ func TestRendererPrimitivesAndSprites(t *testing.T) {
 }
 
 func TestRenderRealMountDiabloTitleFrame(t *testing.T) {
-	bundle := filepath.Join("..", "..", ".build", "games", "mount-diablo", "elm.js")
+	bundle := filepath.Join("..", "..", ".build", "games", "mount-diablo", "game.wasm")
 	if _, err := os.Stat(bundle); err != nil {
-		t.Skip("Mount Diablo elm.js not built")
+		t.Skip("Mount Diablo game.wasm not built")
 	}
 
-	host, err := elmhost.NewFromFile(bundle, elmhost.Config{TitleBoss: 1})
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{Seed: 1})
 	if err != nil {
-		t.Fatalf("NewFromFile: %v", err)
+		t.Fatalf("wasmhost.NewFromFile: %v", err)
 	}
 	defer host.Close()
 

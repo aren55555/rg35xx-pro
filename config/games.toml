@@ -3,8 +3,8 @@ id = "mount-diablo"
 title = "Mt. Diablo"
 repo = "https://github.com/aren55555/diablo-game.git"
 ref = "main"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]

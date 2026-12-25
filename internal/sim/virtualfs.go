@@ -31,11 +31,11 @@ func EnsureVirtualSD(sdRoot string) error {
 	return nil
 }
 
-// DefaultGameRelPath is the default compiled Elm game bundle relative to the repo root.
-const DefaultGameRelPath = ".build/games/mount-diablo/elm.js"
+// DefaultGameRelPath is the default compiled WASM cartridge relative to the repo root.
+const DefaultGameRelPath = ".build/games/mount-diablo/game.wasm"
 
-// VirtualGameRelPath is the game-agnostic Elm bundle path inside a virtual SD application directory.
-const VirtualGameRelPath = "game/elm.js"
+// VirtualGameRelPath is the game-agnostic cartridge path inside a virtual SD application directory.
+const VirtualGameRelPath = "game/game.wasm"
 
 // DeployToVirtualSD installs the linux/arm64 runtime binary, mux_launch.sh, and compiled Elm bundle
 // (plus optional sibling manifest.json) onto the virtual SD card while never deleting /MUOS/save.
@@ -61,30 +61,18 @@ func DeployToVirtualSD(repoRoot, sdRoot, appName, gamePath string) error {
 		return fmt.Errorf("copy mux_launch.sh to virtual SD: %w", err)
 	}
 
-	// Copy linux/arm64 Node.js V8 JIT runtime if built so --mode=elm executes at full speed.
-	nodeSrc := filepath.Join(repoRoot, ".build", "bin", "node-linux-arm64")
-	if _, err := os.Stat(nodeSrc); err == nil {
-		nodeDir := filepath.Join(appDir, "bin")
-		if err := os.MkdirAll(nodeDir, 0o755); err != nil {
-			return fmt.Errorf("create virtual bin dir: %w", err)
-		}
-		if err := copyFile(nodeSrc, filepath.Join(nodeDir, "node"), 0o755); err != nil {
-			return fmt.Errorf("copy node-linux-arm64 to virtual SD: %w", err)
-		}
-	}
-
 	explicitGame := gamePath != ""
-	elmSrc := resolveGamePath(repoRoot, gamePath)
-	info, err := os.Stat(elmSrc)
+	gameSrc := resolveGamePath(repoRoot, gamePath)
+	info, err := os.Stat(gameSrc)
 	if err != nil {
 		if explicitGame {
-			return fmt.Errorf("game bundle %s not found: %w", elmSrc, err)
+			return fmt.Errorf("game bundle %s not found: %w", gameSrc, err)
 		}
 		return nil
 	}
 	if info.IsDir() {
 		if explicitGame {
-			return fmt.Errorf("game bundle %s is a directory, expected elm.js file", elmSrc)
+			return fmt.Errorf("game bundle %s is a directory, expected game.wasm file", gameSrc)
 		}
 		return nil
 	}
@@ -93,11 +81,11 @@ func DeployToVirtualSD(repoRoot, sdRoot, appName, gamePath string) error {
 	if err := os.MkdirAll(gameDstDir, 0o755); err != nil {
 		return fmt.Errorf("create virtual game dir: %w", err)
 	}
-	if err := copyFile(elmSrc, filepath.Join(gameDstDir, "elm.js"), 0o644); err != nil {
-		return fmt.Errorf("copy elm.js to virtual SD: %w", err)
+	if err := copyFile(gameSrc, filepath.Join(gameDstDir, "game.wasm"), 0o644); err != nil {
+		return fmt.Errorf("copy game.wasm to virtual SD: %w", err)
 	}
 
-	manifestSrc := filepath.Join(filepath.Dir(elmSrc), "manifest.json")
+	manifestSrc := filepath.Join(filepath.Dir(gameSrc), "manifest.json")
 	manifestDst := filepath.Join(gameDstDir, "manifest.json")
 	if mInfo, statErr := os.Stat(manifestSrc); statErr == nil && !mInfo.IsDir() {
 		if err := copyFile(manifestSrc, manifestDst, 0o644); err != nil {

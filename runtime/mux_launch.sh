@@ -13,10 +13,10 @@ fi
 LOG_FILE="$APP_DIR/runtime.log"
 if [ -n "${RG_GAME_BUNDLE:-}" ]; then
     GAME_BUNDLE="$RG_GAME_BUNDLE"
-elif [ -f "$APP_DIR/game/elm.js" ]; then
-    GAME_BUNDLE="$APP_DIR/game/elm.js"
+elif [ -f "$APP_DIR/game/game.wasm" ]; then
+    GAME_BUNDLE="$APP_DIR/game/game.wasm"
 else
-    GAME_BUNDLE="$APP_DIR/games/mount-diablo/elm.js"
+    GAME_BUNDLE="$APP_DIR/games/mount-diablo/game.wasm"
 fi
 
 # When invoked interactively from muOS (no extra CLI flags), log everything from line 1.
@@ -37,9 +37,6 @@ fi
 
 if [ -z "${SDL_GAMECONTROLLERCONFIG_FILE:-}" ] && [ -r /usr/lib/gamecontrollerdb.txt ]; then
     export SDL_GAMECONTROLLERCONFIG_FILE="/usr/lib/gamecontrollerdb.txt"
-fi
-if [ -z "${RG_NODE_BIN:-}" ] && [ -x "$APP_DIR/bin/node" ]; then
-    export RG_NODE_BIN="$APP_DIR/bin/node"
 fi
 export HOME="$APP_DIR"
 

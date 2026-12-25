@@ -402,7 +402,7 @@ sprite_sheet = Sprite.sheet(
         Sprite.swatch("F", "#1E9868"),
         Sprite.swatch("S", "#060C14"),
     ],
-    List.concat(emblem_sprites, Outlines.sprites),
+    List.concat(emblem_sprites, List.map(Outlines.sprites, |s| Sprite.define(s.id, s.rows))),
 )
 
 # ── GAME MODE & PRNG / SMART DISTRACTOR GENERATION ─────────────────────────

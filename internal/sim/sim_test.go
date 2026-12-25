@@ -136,8 +136,8 @@ func TestDeployToVirtualSDWithCustomGamePath(t *testing.T) {
 	if err := os.MkdirAll(extDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	extBundle := filepath.Join(extDir, "elm.js")
-	if err := os.WriteFile(extBundle, []byte("var Elm = {}; // custom"), 0o644); err != nil {
+	extBundle := filepath.Join(extDir, "game.wasm")
+	if err := os.WriteFile(extBundle, []byte("\x00asm\x01\x00\x00\x00 // custom"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{"title":"Freight Highway"}`), 0o644); err != nil {
@@ -148,9 +148,9 @@ func TestDeployToVirtualSDWithCustomGamePath(t *testing.T) {
 		t.Fatalf("DeployToVirtualSD custom game: %v", err)
 	}
 
-	gotElm, err := os.ReadFile(filepath.Join(sdRoot, "MUOS", "application", "Freight Highway", "game", "elm.js"))
-	if err != nil || string(gotElm) != "var Elm = {}; // custom" {
-		t.Fatalf("deployed elm.js mismatch: %q err=%v", string(gotElm), err)
+	gotWasm, err := os.ReadFile(filepath.Join(sdRoot, "MUOS", "application", "Freight Highway", "game", "game.wasm"))
+	if err != nil || string(gotWasm) != "\x00asm\x01\x00\x00\x00 // custom" {
+		t.Fatalf("deployed game.wasm mismatch: %q err=%v", string(gotWasm), err)
 	}
 	gotManifest, err := os.ReadFile(filepath.Join(sdRoot, "MUOS", "application", "Freight Highway", "game", "manifest.json"))
 	if err != nil || string(gotManifest) != `{"title":"Freight Highway"}` {
@@ -162,8 +162,8 @@ func TestDeployToVirtualSDWithCustomGamePath(t *testing.T) {
 	if err := os.MkdirAll(noManifestDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	noManifestBundle := filepath.Join(noManifestDir, "elm.js")
-	if err := os.WriteFile(noManifestBundle, []byte("var Elm = {}; // second"), 0o644); err != nil {
+	noManifestBundle := filepath.Join(noManifestDir, "game.wasm")
+	if err := os.WriteFile(noManifestBundle, []byte("\x00asm\x01\x00\x00\x00 // second"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := DeployToVirtualSD(repoRoot, sdRoot, "Freight Highway", noManifestBundle); err != nil {
@@ -242,8 +242,8 @@ func TestSupervisorConfigGamePathAndModeAutoSelect(t *testing.T) {
 	if err := os.MkdirAll(mdDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	mdElm := filepath.Join(mdDir, "elm.js")
-	if err := os.WriteFile(mdElm, []byte("var Elm = {};"), 0o644); err != nil {
+	mdWasm := filepath.Join(mdDir, "game.wasm")
+	if err := os.WriteFile(mdWasm, []byte("\x00asm\x01\x00\x00\x00"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	supMD, err := NewSupervisor(Config{RepoRoot: repoRoot})
@@ -251,7 +251,7 @@ func TestSupervisorConfigGamePathAndModeAutoSelect(t *testing.T) {
 		t.Fatalf("NewSupervisor default Mount Diablo: %v", err)
 	}
 	defer supMD.Close()
-	if st := supMD.Status(); st.Mode != "elm" || st.AppName != "Mount Diablo" || st.GamePath != mdElm {
+	if st := supMD.Status(); st.Mode != "elm" || st.AppName != "Mount Diablo" || st.GamePath != mdWasm {
 		t.Fatalf("unexpected Mount Diablo default status: %+v", st)
 	}
 }

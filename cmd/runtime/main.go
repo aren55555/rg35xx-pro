@@ -85,7 +85,7 @@ func run() error {
 	mode := flag.String("mode", "elm", "runtime mode: launcher | elm | smoke | audio-ab")
 	dataDir := flag.String("data-dir", "", "GAYMBOIII data directory containing cartridges/, saves/, config/ (default: /mnt/mmc/MUOS/gaymboiii on device or .build/gaymboiii locally)")
 	gamesDir := flag.String("games-dir", ".build/games", "legacy fallback directory containing unpacked game subfolders (for --mode=launcher)")
-	gamePath := flag.String("game", ".build/games/mount-diablo/elm.js", "path to compiled Elm JS bundle (for --mode=elm or fallback)")
+	gamePath := flag.String("game", ".build/games/mount-diablo/game.wasm", "path to compiled wasm-canvas-v1 cartridge (.wasm)")
 	titleBoss := flag.Int("title-boss", 0, "optional title boss override 1..11 (0 = random)")
 	seed := flag.Int("seed", 0, "optional positive integer seed flag passed to Elm init")
 	flagsJSON := flag.String("flags-json", "", "optional JSON object of extra Elm init flags (merged with {debug, titleBoss})")
@@ -432,22 +432,17 @@ func runElmSession(
 	_ = host.PollInput()
 
 	bootGame := func() (canvasHost, *audio.Synth, error) {
-		var (
-			gh  canvasHost
-			err error
-		)
-		if strings.HasSuffix(strings.ToLower(gamePath), ".wasm") {
-			themeStr := "purple"
-			if t, ok := elmCfg.ExtraFlags["theme"].(string); ok && t != "" {
-				themeStr = t
-			}
-			gh, err = wasmhost.NewFromFile(gamePath, wasmhost.Config{
-				Seed:  uint32(max(elmCfg.Seed, 0)),
-				Theme: themeStr,
-			})
-		} else {
-			gh, err = elmhost.NewFromFile(gamePath, elmCfg)
+		if !strings.HasSuffix(strings.ToLower(gamePath), ".wasm") {
+			return nil, nil, fmt.Errorf("unsupported cartridge %q: rg-runtime only executes sandboxed wasm-canvas-v1 (.wasm) cartridges", gamePath)
 		}
+		themeStr := "purple"
+		if t, ok := elmCfg.ExtraFlags["theme"].(string); ok && t != "" {
+			themeStr = t
+		}
+		gh, err := wasmhost.NewFromFile(gamePath, wasmhost.Config{
+			Seed:  uint32(max(elmCfg.Seed, 0)),
+			Theme: themeStr,
+		})
 		if err != nil {
 			return nil, nil, err
 		}

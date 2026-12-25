@@ -135,28 +135,12 @@ build-runtime-arm64: vm-up
     fi
     file .build/bin/rg-runtime-linux-arm64
 
-# Fetch and verify the pinned linux/arm64 Node.js 22.22.1 (V8 JIT) binary for RG35XX Pro
-build-node-arm64:
-    mkdir -p .build/cache .build/bin
-    if [ ! -f .build/cache/node-v22.22.1-linux-arm64.tar.xz ]; then \
-        curl -fL --retry 3 -o .build/cache/node-v22.22.1-linux-arm64.tar.xz.tmp \
-            https://nodejs.org/dist/v22.22.1/node-v22.22.1-linux-arm64.tar.xz && \
-        mv .build/cache/node-v22.22.1-linux-arm64.tar.xz.tmp .build/cache/node-v22.22.1-linux-arm64.tar.xz; \
-    fi
-    echo "0f3550d58d45e5d3cf7103d9e3f69937f09fe82fb5dd474c66a5d816fa58c9ee  .build/cache/node-v22.22.1-linux-arm64.tar.xz" | shasum -a 256 -c -
-    if [ ! -x .build/bin/node-linux-arm64 ]; then \
-        tar -xJf .build/cache/node-v22.22.1-linux-arm64.tar.xz -O node-v22.22.1-linux-arm64/bin/node > .build/bin/node-linux-arm64.tmp && \
-        chmod +x .build/bin/node-linux-arm64.tmp && \
-        mv .build/bin/node-linux-arm64.tmp .build/bin/node-linux-arm64; \
-    fi
-    file .build/bin/node-linux-arm64
-
 # Launch the interactive cross-platform RG35XX Pro Simulator (Native Go + Linux ARM64 + muOS 2606.0)
 sim *ARGS: setup
-    case " {{ARGS}} " in *" --game="*|*" --game "*|*" -game="*|*" -game "*) ;; *) test -f .build/games/mount-diablo/elm.js || just build-games --offline ;; esac
+    case " {{ARGS}} " in *" --game="*|*" --game "*|*" -game="*|*" -game "*) ;; *) test -f .build/games/mount-diablo/game.wasm || just build-games --offline ;; esac
     CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim {{ARGS}}
 
-# Launch the RG35XX Pro Simulator directly with any compiled Elm game bundle (elm.js)
+# Launch the RG35XX Pro Simulator directly with any compiled WASM cartridge (game.wasm)
 sim-game game_path *ARGS: setup
     CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --game="{{game_path}}" {{ARGS}}
 
@@ -169,17 +153,17 @@ sim-build-muos *ARGS: vm-up
     ./scripts/build-muos-rootfs.sh {{ARGS}}
 
 # Launch the RG35XX Pro Simulator booted directly into the real muOS 2606.0 rootfs via libSDL2 shim
-sim-muos *ARGS: build-runtime-arm64 build-node-arm64 sim-build-muos sim-build-shim
-    case " {{ARGS}} " in *" --game="*|*" --game "*|*" -game="*|*" -game "*) ;; *) test -f .build/games/mount-diablo/elm.js || just build-games --offline ;; esac
+sim-muos *ARGS: build-runtime-arm64 sim-build-muos sim-build-shim
+    case " {{ARGS}} " in *" --game="*|*" --game "*|*" -game="*|*" -game "*) ;; *) test -f .build/games/mount-diablo/game.wasm || just build-games --offline ;; esac
     CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --backend=muos-rootfs {{ARGS}}
 
 # Run the unmodified C SDL2 demo app inside the real muOS 2606.0 rootfs via LD_PRELOAD libSDL2 shim
 sim-sdl2-demo *ARGS: sim-build-muos sim-build-shim
     CGO_ENABLED=0 {{mise}} go run ./cmd/rgsim --backend=muos-rootfs --cmd="/opt/rgsim/sdl2-demo" {{ARGS}}
 
-# Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped container
-sim-linux: build-runtime-arm64 build-node-arm64
-    test -f .build/games/mount-diablo/elm.js || just build-games --offline
+# Headless linux/arm64 Mount Diablo simulation inside a 1GB RAM-capped container (zero Node.js!)
+sim-linux: build-runtime-arm64
+    test -f .build/games/mount-diablo/game.wasm || just build-games --offline
     {{container_cli}} run --rm \
         --platform linux/arm64 \
         --cpus=4 \
@@ -188,20 +172,20 @@ sim-linux: build-runtime-arm64 build-node-arm64
         -e SDL_VIDEODRIVER=dummy \
         -e SDL_AUDIODRIVER=dummy \
         rg35xx-pro-arm64-builder:local \
-        sh -eu -c 'mkdir -p /tmp/app/bin /tmp/app/games/mount-diablo && cp /src/.build/bin/rg-runtime-linux-arm64 /tmp/app/rg-runtime && cp /src/.build/bin/node-linux-arm64 /tmp/app/bin/node && cp /src/runtime/mux_launch.sh /tmp/app/mux_launch.sh && cp /src/.build/games/mount-diablo/elm.js /tmp/app/games/mount-diablo/elm.js && chmod +x /tmp/app/rg-runtime /tmp/app/bin/node /tmp/app/mux_launch.sh && ldd /tmp/app/rg-runtime && sh /tmp/app/mux_launch.sh /tmp/app --frames=120'
+        sh -eu -c 'mkdir -p /tmp/app/games/mount-diablo && cp /src/.build/bin/rg-runtime-linux-arm64 /tmp/app/rg-runtime && cp /src/runtime/mux_launch.sh /tmp/app/mux_launch.sh && cp /src/.build/games/mount-diablo/game.wasm /tmp/app/games/mount-diablo/game.wasm && chmod +x /tmp/app/rg-runtime /tmp/app/mux_launch.sh && ldd /tmp/app/rg-runtime && sh /tmp/app/mux_launch.sh /tmp/app --frames=120'
 
-# Deploy runtime + Node V8 JIT + signed cartridges to a mounted muOS MustardOS card (never deletes saves/)
-deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64 build-node-arm64
+# Deploy zero-Node WASM runtime + signed cartridges to a mounted muOS MustardOS card (never deletes saves/)
+deploy volume="/Volumes/MustardOS" app_name="Mount Diablo": build-runtime-arm64
     just build-games --offline
     just pack-cartridges
     test -d "{{volume}}/MUOS" || (echo "error: {{volume}}/MUOS not found — finish muOS first-boot Install and mount Kingston card first" >&2 && exit 1)
-    mkdir -p "{{volume}}/MUOS/application/{{app_name}}/bin" "{{volume}}/MUOS/gaymboiii/cartridges" "{{volume}}/MUOS/gaymboiii/saves" "{{volume}}/MUOS/gaymboiii/config"
+    mkdir -p "{{volume}}/MUOS/application/{{app_name}}" "{{volume}}/MUOS/gaymboiii/cartridges" "{{volume}}/MUOS/gaymboiii/saves" "{{volume}}/MUOS/gaymboiii/config"
     COPYFILE_DISABLE=1 cp .build/bin/rg-runtime-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/rg-runtime"
-    COPYFILE_DISABLE=1 cp .build/bin/node-linux-arm64 "{{volume}}/MUOS/application/{{app_name}}/bin/node"
     COPYFILE_DISABLE=1 cp runtime/mux_launch.sh "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
+    rm -rf "{{volume}}/MUOS/application/{{app_name}}/bin"
     {{mise}} go run ./cmd/gaymboiii-tool cartridge install --data-dir="{{volume}}/MUOS/gaymboiii" .build/cartridges/*.gbcart.tar.gz
-    chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/bin/node" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
-    rm -f "{{volume}}/MUOS/application/{{app_name}}"/._* "{{volume}}/MUOS/application/{{app_name}}/bin"/._*
+    chmod +x "{{volume}}/MUOS/application/{{app_name}}/rg-runtime" "{{volume}}/MUOS/application/{{app_name}}/mux_launch.sh"
+    rm -f "{{volume}}/MUOS/application/{{app_name}}"/._*
     ls -la "{{volume}}/MUOS/application/{{app_name}}/" "{{volume}}/MUOS/gaymboiii/cartridges/"
 
 # Generate 640x480 Silkscreen boot screen artwork (BMP + PNG preview) via cmd/artwork
