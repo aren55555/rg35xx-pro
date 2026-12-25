@@ -14,20 +14,21 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/fb"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
 	"github.com/aren55555/rg35xx-pro/internal/simproto"
+	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
 )
 
-func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
-	bundle := filepath.Join("..", "..", ".build", "games", "flag-quiz", "elm.js")
+func TestFlagQuizWasmGameBootsAndPlays(t *testing.T) {
+	bundle := filepath.Join("..", "..", ".build", "games", "flag-quiz", "game.wasm")
 	if _, err := os.Stat(bundle); err != nil {
-		t.Skipf("compiled Flag Quiz bundle not found at %s (run `just build-games --offline`)", bundle)
+		t.Skipf("compiled Flag Quiz WASM bundle not found at %s (run `just build-games --offline`)", bundle)
 	}
 
-	host, err := elmhost.NewFromFile(bundle, elmhost.Config{
-		Seed:       2026,
-		ExtraFlags: map[string]any{"theme": "teal"},
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:  2026,
+		Theme: "teal",
 	})
 	if err != nil {
-		t.Fatalf("NewFromFile(flag-quiz): %v", err)
+		t.Fatalf("wasmhost.NewFromFile(flag-quiz): %v", err)
 	}
 	defer host.Close()
 
@@ -209,6 +210,18 @@ func TestFlagQuizElmGameBootsAndPlays(t *testing.T) {
 		assertNoFrameBleed("flag", rend.Canvas)
 		_ = stepBtn(elmhost.PadState{A: true})     // answer
 		_ = stepBtn(elmhost.PadState{Start: true}) // skip reveal
+	}
+
+	// Memory soak check (300 frames)
+	_, _, memBefore := host.AllocStats()
+	for range 300 {
+		if _, err := host.Step(16.666); err != nil {
+			t.Fatalf("soak step: %v", err)
+		}
+	}
+	_, _, memAfter := host.AllocStats()
+	if memAfter > memBefore+256*1024 {
+		t.Fatalf("Worldle WASM memory grew unexpectedly: %d -> %d bytes", memBefore, memAfter)
 	}
 
 	if previewDir == "" {

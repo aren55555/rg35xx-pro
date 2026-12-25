@@ -19,8 +19,8 @@ enabled = true
 id = "flag-quiz"
 title = "Worldle"
 path = "games/flag-quiz"
-runtime = "elm-canvas-v1"
-entrypoint = "elm.js"
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
 enabled = true
 
 [[games]]
