@@ -2,11 +2,16 @@
 package audio
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
 	"math/rand/v2"
 	"strings"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
 type waveKind uint8
@@ -36,11 +41,14 @@ const (
 	envLinear
 )
 
-// SongDef defines a looping chiptune background track (MIDI note numbers; 0 = rest).
+// SongDef defines a looping chiptune or space-synth background track (MIDI note numbers; 0 = rest).
 type SongDef struct {
 	BPM       float64 `json:"bpm"`
 	Bass      []int   `json:"bass"`
 	Lead      []int   `json:"lead"`
+	Pad       []int   `json:"pad,omitempty"`
+	Arp       []int   `json:"arp,omitempty"`
+	Style     string  `json:"style,omitempty"` // "" (chiptune) | "space" (ethereal synth + dotted-8th echo)
 	HiHatStep int     `json:"hihat_step,omitempty"`
 }
 
@@ -229,6 +237,7 @@ func (s *Synth) RegisterSong(name string, def SongDef) {
 	}
 	cp := SongDef{
 		BPM:       def.BPM,
+		Style:     strings.ToLower(strings.TrimSpace(def.Style)),
 		HiHatStep: def.HiHatStep,
 	}
 	if len(def.Bass) > 0 {
@@ -236,6 +245,12 @@ func (s *Synth) RegisterSong(name string, def SongDef) {
 	}
 	if len(def.Lead) > 0 {
 		cp.Lead = append([]int(nil), def.Lead...)
+	}
+	if len(def.Pad) > 0 {
+		cp.Pad = append([]int(nil), def.Pad...)
+	}
+	if len(def.Arp) > 0 {
+		cp.Arp = append([]int(nil), def.Arp...)
 	}
 	s.customSongs[name] = cp
 }
@@ -314,8 +329,112 @@ func (s *Synth) RegisterBank(bank Bank) error {
 	return firstErr
 }
 
-// RegisterBankJSON decodes a JSON Bank payload (such as from Elm's Ports.audio) and registers it.
+// RegisterBankPB decodes a binary gaymboiii.v1.AudioBank protobuf payload and registers it.
+func (s *Synth) RegisterBankPB(raw []byte) error {
+	var pb settingspb.AudioBank
+	if err := proto.Unmarshal(raw, &pb); err != nil {
+		return fmt.Errorf("decode audio bank protobuf: %w", err)
+	}
+	bank := Bank{}
+	if len(pb.GetSongs()) > 0 {
+		bank.Songs = make(map[string]SongDef, len(pb.GetSongs()))
+		for _, sg := range pb.GetSongs() {
+			toInts := func(in []uint32) []int {
+				if len(in) == 0 {
+					return nil
+				}
+				out := make([]int, len(in))
+				for i, v := range in {
+					out[i] = int(v)
+				}
+				return out
+			}
+			bank.Songs[sg.GetName()] = SongDef{
+				BPM:       float64(sg.GetBpm()),
+				Bass:      toInts(sg.GetBass()),
+				Lead:      toInts(sg.GetLead()),
+				Pad:       toInts(sg.GetPad()),
+				Arp:       toInts(sg.GetArp()),
+				Style:     sg.GetStyle(),
+				HiHatStep: int(sg.GetHihatStep()),
+			}
+		}
+	}
+	if len(pb.GetSfx()) > 0 {
+		bank.SFX = make(map[string][]SFXStep, len(pb.GetSfx()))
+		for _, fx := range pb.GetSfx() {
+			steps := make([]SFXStep, 0, len(fx.GetSteps()))
+			for _, st := range fx.GetSteps() {
+				var notes []int
+				if len(st.GetNotes()) > 0 {
+					notes = make([]int, len(st.GetNotes()))
+					for i, n := range st.GetNotes() {
+						notes[i] = int(n)
+					}
+				}
+				steps = append(steps, SFXStep{
+					Wave:  st.GetWave(),
+					Freq0: float64(st.GetFreq0()),
+					Freq1: float64(st.GetFreq1()),
+					Dur:   float64(st.GetDur()),
+					Vol:   float64(st.GetVol()),
+					Delay: float64(st.GetDelay()),
+					Notes: notes,
+					Gap:   float64(st.GetGap()),
+				})
+			}
+			bank.SFX[fx.GetName()] = steps
+		}
+	}
+	if len(pb.GetSamples()) > 0 {
+		bank.Samples = make(map[string]SampleDef, len(pb.GetSamples()))
+		for _, smp := range pb.GetSamples() {
+			bank.Samples[smp.GetName()] = SampleDef{
+				Path:      smp.GetPath(),
+				StartMs:   float64(smp.GetStartMs()),
+				EndMs:     float64(smp.GetEndMs()),
+				Gain:      float64(smp.GetGain()),
+				Exclusive: smp.GetExclusive(),
+				Loop:      smp.GetLoop(),
+			}
+		}
+	}
+	if lab := pb.GetSynthLab(); lab != nil {
+		bank.SynthLab = &SynthLabSpec{
+			Enabled: lab.GetEnabled(),
+			Wave1:   lab.GetWave1(),
+			Freq1:   float64(lab.GetFreq1()),
+			Wave2:   lab.GetWave2(),
+			Freq2:   float64(lab.GetFreq2()),
+			Phase2:  float64(lab.GetPhase2()),
+			Op:      lab.GetOp(),
+			Gain:    float64(lab.GetGain()),
+		}
+	}
+	if eng := pb.GetEngineSynth(); eng != nil {
+		bank.EngineSynth = &EngineSynthSpec{
+			Enabled:  eng.GetEnabled(),
+			Engine:   eng.GetEngine(),
+			RPM:      float64(eng.GetRpm()),
+			Throttle: float64(eng.GetThrottle()),
+			Boost:    float64(eng.GetBoost()),
+			BOV:      float64(eng.GetBov()),
+			Pop:      float64(eng.GetPop()),
+			Limiter:  eng.GetLimiter(),
+			Cranking: eng.GetCranking(),
+			Gain:     float64(eng.GetGain()),
+		}
+	}
+	return s.RegisterBank(bank)
+}
+
+// RegisterBankJSON decodes either a JSON Bank payload (legacy elm-canvas-v1 / tests)
+// or a binary gaymboiii.v1.AudioBank protobuf payload (wasm-canvas-v1) and registers it.
 func (s *Synth) RegisterBankJSON(raw []byte) error {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) > 0 && trimmed[0] != '{' {
+		return s.RegisterBankPB(raw)
+	}
 	var bank Bank
 	if err := json.Unmarshal(raw, &bank); err != nil {
 		return fmt.Errorf("decode audio bank: %w", err)
@@ -662,7 +781,7 @@ func (s *Synth) scheduleMusic(horizonSec float64) {
 		return
 	}
 	sg, ok := s.lookupSong(s.track)
-	if !ok || (len(sg.Lead) == 0 && len(sg.Bass) == 0) {
+	if !ok || (len(sg.Lead) == 0 && len(sg.Bass) == 0 && len(sg.Pad) == 0 && len(sg.Arp) == 0) {
 		return
 	}
 	bpm := sg.BPM
@@ -671,49 +790,190 @@ func (s *Synth) scheduleMusic(horizonSec float64) {
 	}
 	stepDur := 60.0 / bpm / 2.0
 	const musicGain = 0.50
+	isSpace := sg.Style == "space"
 
 	if s.nextNote < s.nowSec-stepDur {
 		s.nextNote = s.nowSec
 	}
 	for s.nextNote < horizonSec {
-		if len(sg.Lead) > 0 {
-			if lead := sg.Lead[s.step%len(sg.Lead)]; lead > 0 {
+		if isSpace {
+			s.scheduleSpaceStep(sg, stepDur, musicGain)
+		} else {
+			if len(sg.Lead) > 0 {
+				if lead := sg.Lead[s.step%len(sg.Lead)]; lead > 0 {
+					s.pushVoice(voice{
+						wave:     waveSquare,
+						env:      envNote,
+						startSec: s.nextNote,
+						durSec:   stepDur * 0.90,
+						f0:       midiHz(lead),
+						vol:      0.05 * musicGain,
+					})
+				}
+			}
+			if len(sg.Bass) > 0 {
+				if bass := sg.Bass[s.step%len(sg.Bass)]; bass > 0 {
+					s.pushVoice(voice{
+						wave:     waveTriangle,
+						env:      envNote,
+						startSec: s.nextNote,
+						durSec:   stepDur * 0.95,
+						f0:       midiHz(bass),
+						vol:      0.12 * musicGain,
+					})
+				}
+			}
+			if sg.HiHatStep > 0 && s.step%sg.HiHatStep == 0 {
 				s.pushVoice(voice{
-					wave:     waveSquare,
-					env:      envNote,
+					wave:     waveNoise,
+					env:      envExpDecay,
+					filter:   filterLowpass,
 					startSec: s.nextNote,
-					durSec:   stepDur * 0.90,
-					f0:       midiHz(lead),
+					durSec:   0.04,
 					vol:      0.05 * musicGain,
+					filt0:    6000,
+					noiseIdx: rand.IntN(len(s.noiseBuf)), //nolint:gosec // non-cryptographic noise offset for hi-hat synthesis
 				})
 			}
-		}
-		if len(sg.Bass) > 0 {
-			if bass := sg.Bass[s.step%len(sg.Bass)]; bass > 0 {
-				s.pushVoice(voice{
-					wave:     waveTriangle,
-					env:      envNote,
-					startSec: s.nextNote,
-					durSec:   stepDur * 0.95,
-					f0:       midiHz(bass),
-					vol:      0.12 * musicGain,
-				})
-			}
-		}
-		if sg.HiHatStep > 0 && s.step%sg.HiHatStep == 0 {
-			s.pushVoice(voice{
-				wave:     waveNoise,
-				env:      envExpDecay,
-				filter:   filterLowpass,
-				startSec: s.nextNote,
-				durSec:   0.04,
-				vol:      0.05 * musicGain,
-				filt0:    6000,
-				noiseIdx: rand.IntN(len(s.noiseBuf)), //nolint:gosec // non-cryptographic noise offset for hi-hat synthesis
-			})
 		}
 		s.nextNote += stepDur
 		s.step++
+	}
+}
+
+func (s *Synth) scheduleSpaceStep(sg SongDef, stepDur, musicGain float64) {
+	if len(sg.Lead) > 0 {
+		if lead := sg.Lead[s.step%len(sg.Lead)]; lead > 0 {
+			f := midiHz(lead)
+			// Shimmering cosmic triangle lead with gentle 5.2 Hz vibrato + octave stardust overtone.
+			s.pushVoice(voice{
+				wave:     waveTriangle,
+				env:      envWobble,
+				filter:   filterLowpass,
+				startSec: s.nextNote,
+				durSec:   stepDur * 1.55,
+				f0:       f,
+				lfoHz:    5.2,
+				lfoDepth: f * 0.007,
+				filt0:    3400,
+				vol:      0.11 * musicGain,
+			})
+			s.pushVoice(voice{
+				wave:     waveSine,
+				env:      envExpDecay,
+				startSec: s.nextNote,
+				durSec:   stepDur * 1.25,
+				f0:       f * 2.0,
+				vol:      0.032 * musicGain,
+			})
+			// Dotted-eighth space tape-echo taps (+1.5x and +3.0x step)!
+			s.pushVoice(voice{
+				wave:     waveSine,
+				env:      envWobble,
+				filter:   filterLowpass,
+				startSec: s.nextNote + stepDur*1.5,
+				durSec:   stepDur * 1.35,
+				f0:       f,
+				filt0:    2200,
+				vol:      0.048 * musicGain,
+			})
+			s.pushVoice(voice{
+				wave:     waveSine,
+				env:      envWobble,
+				filter:   filterLowpass,
+				startSec: s.nextNote + stepDur*3.0,
+				durSec:   stepDur * 1.15,
+				f0:       f,
+				filt0:    1400,
+				vol:      0.022 * musicGain,
+			})
+		}
+	}
+	if len(sg.Bass) > 0 {
+		if bass := sg.Bass[s.step%len(sg.Bass)]; bass > 0 {
+			f := midiHz(bass)
+			// Warm lowpass-swept analog synth bass + clean sine sub foundation.
+			s.pushVoice(voice{
+				wave:     waveSawtooth,
+				env:      envNote,
+				filter:   filterLowpass,
+				startSec: s.nextNote,
+				durSec:   stepDur * 1.15,
+				f0:       f,
+				filt0:    680,
+				filt1:    210,
+				vol:      0.095 * musicGain,
+			})
+			s.pushVoice(voice{
+				wave:     waveSine,
+				env:      envNote,
+				startSec: s.nextNote,
+				durSec:   stepDur * 1.10,
+				f0:       f,
+				vol:      0.11 * musicGain,
+			})
+		}
+	}
+	if len(sg.Pad) > 0 {
+		if pad := sg.Pad[s.step%len(sg.Pad)]; pad > 0 {
+			f := midiHz(pad)
+			// Lush, slow-breathing chorused nebula pad chord (root + gentle detuned 5th/shimmer).
+			s.pushVoice(voice{
+				wave:     waveSine,
+				env:      envWobble,
+				startSec: s.nextNote,
+				durSec:   stepDur * 4.2,
+				f0:       f,
+				lfoHz:    1.4,
+				lfoDepth: f * 0.004,
+				vol:      0.068 * musicGain,
+			})
+			s.pushVoice(voice{
+				wave:     waveTriangle,
+				env:      envWobble,
+				filter:   filterLowpass,
+				startSec: s.nextNote,
+				durSec:   stepDur * 4.2,
+				f0:       f * 1.0045,
+				filt0:    1350,
+				vol:      0.042 * musicGain,
+			})
+		}
+	}
+	if len(sg.Arp) > 0 {
+		if arp := sg.Arp[s.step%len(sg.Arp)]; arp > 0 {
+			f := midiHz(arp)
+			// Twinkling starlight crystal arpeggio with subtle space echo.
+			s.pushVoice(voice{
+				wave:     waveSine,
+				env:      envExpDecay,
+				startSec: s.nextNote,
+				durSec:   stepDur * 1.15,
+				f0:       f,
+				vol:      0.044 * musicGain,
+			})
+			s.pushVoice(voice{
+				wave:     waveSine,
+				env:      envExpDecay,
+				startSec: s.nextNote + stepDur*1.5,
+				durSec:   stepDur * 0.95,
+				f0:       f,
+				vol:      0.018 * musicGain,
+			})
+		}
+	}
+	if sg.HiHatStep > 0 && s.step%sg.HiHatStep == 0 {
+		s.pushVoice(voice{
+			wave:     waveNoise,
+			env:      envExpDecay,
+			filter:   filterLowpass,
+			startSec: s.nextNote,
+			durSec:   0.032,
+			vol:      0.026 * musicGain,
+			filt0:    7200,
+			filt1:    2800,
+			noiseIdx: rand.IntN(len(s.noiseBuf)), //nolint:gosec // non-cryptographic noise offset for cosmic shaker
+		})
 	}
 }
 

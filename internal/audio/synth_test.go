@@ -3,6 +3,10 @@ package audio
 import (
 	"math"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
 func TestSynthMusicAndAllSFX(t *testing.T) {
@@ -80,6 +84,15 @@ func TestSynthCustomAudioBankRegistration(t *testing.T) {
 				"bass": [36, 0, 43, 0],
 				"lead": [72, 76, 79, 84],
 				"hihat_step": 2
+			},
+			"nebula": {
+				"bpm": 118,
+				"style": "space",
+				"bass": [41, 0, 53, 0],
+				"lead": [76, 0, 83, 0],
+				"pad": [57, 0, 0, 0],
+				"arp": [65, 69, 72, 76],
+				"hihat_step": 4
 			}
 		},
 		"sfx": {
@@ -96,15 +109,17 @@ func TestSynthCustomAudioBankRegistration(t *testing.T) {
 		t.Fatalf("RegisterBankJSON: %v", err)
 	}
 
-	s.SetTrack("hyperdrive")
-	gotMusic := false
-	for range 10 {
-		if hasSignal(s.RenderFrame(735)) {
-			gotMusic = true
+	for _, trk := range []string{"hyperdrive", "nebula"} {
+		s.SetTrack(trk)
+		gotMusic := false
+		for range 12 {
+			if hasSignal(s.RenderFrame(735)) {
+				gotMusic = true
+			}
 		}
-	}
-	if !gotMusic {
-		t.Fatal("expected non-zero PCM for custom registered track 'hyperdrive'")
+		if !gotMusic {
+			t.Fatalf("expected non-zero PCM for custom registered track %q", trk)
+		}
 	}
 
 	for _, cue := range []string{"warp", "arpeggio"} {
@@ -271,4 +286,80 @@ func hasSignal(pcm []int16) bool {
 		}
 	}
 	return false
+}
+
+func TestSynthProtobufAudioBankRegistration(t *testing.T) {
+	raw, err := proto.Marshal(&settingspb.AudioBank{
+		Songs: []*settingspb.SongDef{
+			{
+				Name:      "nebula_pb",
+				Bpm:       118,
+				Bass:      []uint32{41, 0, 53, 0},
+				Lead:      []uint32{76, 0, 83, 0},
+				Pad:       []uint32{57, 0, 64, 0},
+				Arp:       []uint32{65, 69, 72, 76},
+				Style:     "space",
+				HihatStep: 4,
+			},
+		},
+		Sfx: []*settingspb.SfxDef{
+			{
+				Name: "warp_pb",
+				Steps: []*settingspb.SfxStep{
+					{Wave: "sawtooth", Freq0: 220, Freq1: 880, Dur: 0.12, Vol: 0.18},
+				},
+			},
+		},
+		EngineSynth: &settingspb.EngineSynthSpec{
+			Enabled:  true,
+			Engine:   "f1",
+			Rpm:      12500,
+			Throttle: 0.9,
+			Boost:    0.8,
+			Gain:     0.5,
+		},
+	})
+	if err != nil {
+		t.Fatalf("proto.Marshal AudioBank: %v", err)
+	}
+
+	s := New(44100)
+	if err := s.RegisterBankPB(raw); err != nil {
+		t.Fatalf("RegisterBankPB: %v", err)
+	}
+	_ = s.RenderFrame(1200)
+	if !hasSignal(s.RenderFrame(2205)) {
+		t.Fatal("expected audible signal from protobuf-registered F1 EngineSynth")
+	}
+
+	// Disable engine synth via empty proto3 submessage (presence preserved) and verify song + SFX play.
+	offRaw, err := proto.Marshal(&settingspb.AudioBank{
+		EngineSynth: &settingspb.EngineSynthSpec{Enabled: false},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RegisterBankJSON(offRaw); err != nil {
+		t.Fatalf("RegisterBankJSON auto-dispatch PB: %v", err)
+	}
+	_ = s.RenderFrame(1200)
+	if hasSignal(s.RenderFrame(2205)) {
+		t.Fatal("expected silence after disabling EngineSynth via protobuf")
+	}
+
+	s.SetTrack("nebula_pb")
+	gotSpace := false
+	for range 12 {
+		if hasSignal(s.RenderFrame(735)) {
+			gotSpace = true
+		}
+	}
+	if !gotSpace {
+		t.Fatal("expected audible space music from protobuf-registered nebula_pb track")
+	}
+	s.SetTrack("none")
+	s.Play("warp_pb")
+	if !hasSignal(s.RenderFrame(4410)) {
+		t.Fatal("expected audible custom SFX from protobuf-registered warp_pb")
+	}
 }

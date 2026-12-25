@@ -1,4 +1,7 @@
+import Pb
+
 Sprite := [].{
+
     Swatch : { key : Str, hex : Str }
 
     SpriteDef : { id : Str, rows : List(Str), pal : List(Swatch) }
@@ -20,35 +23,36 @@ Sprite := [].{
     empty : Sheet
     empty = { palette: [], sprites: [] }
 
-    encode_palette : List(Swatch) -> Str
-    encode_palette = |swatches|
-        Str.join_with(
-            List.map(swatches, |sw| "\"${sw.key}\":\"${sw.hex}\""),
-            ",",
-        )
+    encode_swatch : Swatch -> List(U8)
+    encode_swatch = |sw| {
+        b0 = Pb.field_str([], 1, sw.key)
+        Pb.field_str(b0, 2, sw.hex)
+    }
 
-    encode_rows : List(Str) -> Str
-    encode_rows = |rows|
-        Str.join_with(
-            List.map(rows, |row| "\"${row}\""),
-            ",",
-        )
-
-    encode_sprite : SpriteDef -> Str
+    encode_sprite : SpriteDef -> List(U8)
     encode_sprite = |def| {
-        rows_json = encode_rows(def.rows)
-        if List.is_empty(def.pal) {
-            "{\"id\":\"${def.id}\",\"rows\":[${rows_json}]}"
-        } else {
-            pal_json = encode_palette(def.pal)
-            "{\"id\":\"${def.id}\",\"rows\":[${rows_json}],\"pal\":{${pal_json}}}"
+        var $b = Pb.field_str([], 1, def.id)
+        for row in def.rows {
+            $b = Pb.field_str($b, 2, row)
         }
+        for sw in def.pal {
+            $b = Pb.field_bytes($b, 3, encode_swatch(sw))
+        }
+        $b
     }
 
-    to_json : Sheet -> Str
-    to_json = |s| {
-        pal = encode_palette(s.palette)
-        sprs = Str.join_with(List.map(s.sprites, encode_sprite), ",")
-        "{\"palette\":{${pal}},\"sprites\":[${sprs}]}"
-    }
+    to_pb : Sheet -> List(U8)
+    to_pb = |s|
+        if List.is_empty(s.palette) and List.is_empty(s.sprites) {
+            []
+        } else {
+            var $b = []
+            for sw in s.palette {
+                $b = Pb.field_bytes($b, 1, encode_swatch(sw))
+            }
+            for sp in s.sprites {
+                $b = Pb.field_bytes($b, 2, encode_sprite(sp))
+            }
+            $b
+        }
 }

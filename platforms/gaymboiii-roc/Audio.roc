@@ -1,9 +1,15 @@
+import Pb
+
 Audio := [].{
+
     Song : {
         name : Str,
         bpm : U32,
         bass : List(U32),
         lead : List(U32),
+        pad : List(U32),
+        arp : List(U32),
+        style : Str,
         hihat_step : U32,
     }
 
@@ -61,70 +67,45 @@ Audio := [].{
         songs : List(Song),
         sfx : List(Sfx),
         samples : List(Sample),
-        raw_json : Str,
+        synth_lab : [None, Some(SynthLab)],
+        engine_synth : [None, Some(EngineSynth)],
     }
 
     none : Bank
-    none = { songs: [], sfx: [], samples: [], raw_json: "" }
+    none = { songs: [], sfx: [], samples: [], synth_lab: None, engine_synth: None }
 
     bank : List(Song) -> Bank
-    bank = |songs| { songs: songs, sfx: [], samples: [], raw_json: "" }
+    bank = |songs| { songs: songs, sfx: [], samples: [], synth_lab: None, engine_synth: None }
 
     samples : List(Sample) -> Bank
-    samples = |s| { songs: [], sfx: [], samples: s, raw_json: "" }
+    samples = |s| { songs: [], sfx: [], samples: s, synth_lab: None, engine_synth: None }
 
     bank_with : List(Song), List(Sample) -> Bank
-    bank_with = |songs, s| { songs: songs, sfx: [], samples: s, raw_json: "" }
+    bank_with = |songs, s| { songs: songs, sfx: [], samples: s, synth_lab: None, engine_synth: None }
 
     full_bank : { songs : List(Song), sfx : List(Sfx), samples : List(Sample) } -> Bank
-    full_bank = |cfg| { songs: cfg.songs, sfx: cfg.sfx, samples: cfg.samples, raw_json: "" }
-
-    raw : Str -> Bank
-    raw = |json| { songs: [], sfx: [], samples: [], raw_json: json }
+    full_bank = |cfg| { songs: cfg.songs, sfx: cfg.sfx, samples: cfg.samples, synth_lab: None, engine_synth: None }
 
     synth_lab : SynthLab -> Bank
-    synth_lab = |cfg| {
-        songs: [],
-        sfx: [],
-        samples: [],
-        raw_json: "{\"synth_lab\":{\"enabled\":${bool_json(cfg.enabled)},\"wave1\":\"${cfg.wave1}\",\"freq1\":${cfg.freq1.to_str()},\"wave2\":\"${cfg.wave2}\",\"freq2\":${cfg.freq2.to_str()},\"phase2\":${cfg.phase2.to_str()},\"op\":\"${cfg.op}\",\"gain\":${cfg.gain.to_str()}}}",
-    }
-
-    round_i32 : F32 -> I32
-    round_i32 = |x|
-        if x >= 0.0 {
-            match (x + 0.5).to_i32_try() {
-                Ok(n) => n
-                Err(_) => 0
-            }
-        } else {
-            0
-        }
-
-    unit_json : F32 -> Str
-    unit_json = |v| {
-        pct = round_i32(v * 100.0)
-        if pct <= 0 {
-            "0"
-        } else if pct >= 100 {
-            "1"
-        } else if pct < 10 {
-            "0.0${I32.to_str(pct)}"
-        } else {
-            "0.${I32.to_str(pct)}"
-        }
-    }
+    synth_lab = |cfg| { songs: [], sfx: [], samples: [], synth_lab: Some(cfg), engine_synth: None }
 
     engine_synth : EngineSynth -> Bank
-    engine_synth = |cfg| {
-        songs: [],
-        sfx: [],
-        samples: [],
-        raw_json: "{\"engine_synth\":{\"enabled\":${bool_json(cfg.enabled)},\"engine\":\"${cfg.engine}\",\"rpm\":${I32.to_str(round_i32(cfg.rpm))},\"throttle\":${unit_json(cfg.throttle)},\"boost\":${unit_json(cfg.boost)},\"bov\":${unit_json(cfg.bov)},\"pop\":${unit_json(cfg.pop)},\"limiter\":${bool_json(cfg.limiter)},\"cranking\":${bool_json(cfg.cranking)},\"gain\":${unit_json(cfg.gain)}}}",
-    }
+    engine_synth = |cfg| { songs: [], sfx: [], samples: [], synth_lab: None, engine_synth: Some(cfg) }
 
     song : Str, U32, List(U32), List(U32), U32 -> Song
-    song = |name, bpm, bass, lead, hihat_step| { name, bpm, bass, lead, hihat_step }
+    song = |name, bpm, bass, lead, hihat_step| { name, bpm, bass, lead, pad: [], arp: [], style: "", hihat_step }
+
+    space_song : { name : Str, bpm : U32, bass : List(U32), lead : List(U32), pad : List(U32), arp : List(U32), hihat_step : U32 } -> Song
+    space_song = |cfg| {
+        name: cfg.name,
+        bpm: cfg.bpm,
+        bass: cfg.bass,
+        lead: cfg.lead,
+        pad: cfg.pad,
+        arp: cfg.arp,
+        style: "space",
+        hihat_step: cfg.hihat_step,
+    }
 
     sfx : Str, List(SfxStep) -> Sfx
     sfx = |name, steps| { name, steps }
@@ -186,112 +167,96 @@ Audio := [].{
         loop,
     }
 
-    bool_json : Bool -> Str
-    bool_json = |b| if b { "true" } else { "false" }
+    encode_song : Song -> List(U8)
+    encode_song = |s| {
+        b1 = Pb.field_str([], 1, s.name)
+        b2 = Pb.field_u32(b1, 2, s.bpm)
+        b3 = Pb.field_packed_u32(b2, 3, s.bass)
+        b4 = Pb.field_packed_u32(b3, 4, s.lead)
+        b5 = Pb.field_packed_u32(b4, 5, s.pad)
+        b6 = Pb.field_packed_u32(b5, 6, s.arp)
+        b7 = Pb.field_str(b6, 7, s.style)
+        Pb.field_u32(b7, 8, s.hihat_step)
+    }
 
-    encode_u32_list : List(U32), U64, Str -> Str
-    encode_u32_list = |nums, idx, acc|
-        match List.get(nums, idx) {
-            Ok(n) => {
-                s = U32.to_str(n)
-                next = if idx == 0 { s } else { "${acc},${s}" }
-                encode_u32_list(nums, idx + 1, next)
-            }
-            Err(_) => acc
-        }
+    encode_sfx_step : SfxStep -> List(U8)
+    encode_sfx_step = |st| {
+        b1 = Pb.field_str([], 1, st.wave)
+        b2 = Pb.field_f32(b1, 2, st.freq0)
+        b3 = Pb.field_f32(b2, 3, st.freq1)
+        b4 = Pb.field_f32(b3, 4, st.dur)
+        b5 = Pb.field_f32(b4, 5, st.vol)
+        b6 = Pb.field_f32(b5, 6, st.delay)
+        b7 = Pb.field_packed_u32(b6, 7, st.notes)
+        Pb.field_f32(b7, 8, st.gap)
+    }
 
-    encode_songs : List(Song), U64, Str -> Str
-    encode_songs = |songs, idx, acc|
-        match List.get(songs, idx) {
-            Ok(s) => {
-                bass_json = encode_u32_list(s.bass, 0, "")
-                lead_json = encode_u32_list(s.lead, 0, "")
-                entry = "\"${s.name}\":{\"bpm\":${U32.to_str(s.bpm)},\"bass\":[${bass_json}],\"lead\":[${lead_json}],\"hihat_step\":${U32.to_str(s.hihat_step)}}"
-                next = if idx == 0 { entry } else { "${acc},${entry}" }
-                encode_songs(songs, idx + 1, next)
-            }
-            Err(_) => acc
+    encode_sfx : Sfx -> List(U8)
+    encode_sfx = |item| {
+        var $b = Pb.field_str([], 1, item.name)
+        for st in item.steps {
+            $b = Pb.field_bytes($b, 2, encode_sfx_step(st))
         }
+        $b
+    }
 
-    encode_sfx_steps : List(SfxStep), U64, Str -> Str
-    encode_sfx_steps = |steps, idx, acc|
-        match List.get(steps, idx) {
-            Ok(st) => {
-                entry =
-                    if List.len(st.notes) > 0 {
-                        notes_json = encode_u32_list(st.notes, 0, "")
-                        "{\"wave\":\"${st.wave}\",\"notes\":[${notes_json}],\"gap\":${st.gap.to_str()},\"dur\":${st.dur.to_str()},\"vol\":${st.vol.to_str()},\"delay\":${st.delay.to_str()}}"
-                    } else {
-                        "{\"wave\":\"${st.wave}\",\"freq0\":${st.freq0.to_str()},\"freq1\":${st.freq1.to_str()},\"dur\":${st.dur.to_str()},\"vol\":${st.vol.to_str()},\"delay\":${st.delay.to_str()}}"
-                    }
-                next = if idx == 0 { entry } else { "${acc},${entry}" }
-                encode_sfx_steps(steps, idx + 1, next)
-            }
-            Err(_) => acc
-        }
+    encode_sample : Sample -> List(U8)
+    encode_sample = |s| {
+        b1 = Pb.field_str([], 1, s.name)
+        b2 = Pb.field_str(b1, 2, s.path)
+        b3 = Pb.field_f32(b2, 3, s.start_ms)
+        b4 = Pb.field_f32(b3, 4, s.end_ms)
+        b5 = Pb.field_f32(b4, 5, s.gain)
+        b6 = Pb.field_bool(b5, 6, s.exclusive)
+        Pb.field_bool(b6, 7, s.loop)
+    }
 
-    encode_sfx : List(Sfx), U64, Str -> Str
-    encode_sfx = |items, idx, acc|
-        match List.get(items, idx) {
-            Ok(item) => {
-                steps_json = encode_sfx_steps(item.steps, 0, "")
-                entry = "\"${item.name}\":[${steps_json}]"
-                next = if idx == 0 { entry } else { "${acc},${entry}" }
-                encode_sfx(items, idx + 1, next)
-            }
-            Err(_) => acc
-        }
+    encode_synth_lab : SynthLab -> List(U8)
+    encode_synth_lab = |cfg| {
+        b1 = Pb.field_bool([], 1, cfg.enabled)
+        b2 = Pb.field_str(b1, 2, cfg.wave1)
+        b3 = Pb.field_f32(b2, 3, cfg.freq1)
+        b4 = Pb.field_str(b3, 4, cfg.wave2)
+        b5 = Pb.field_f32(b4, 5, cfg.freq2)
+        b6 = Pb.field_f32(b5, 6, cfg.phase2)
+        b7 = Pb.field_str(b6, 7, cfg.op)
+        Pb.field_f32(b7, 8, cfg.gain)
+    }
 
-    encode_samples : List(Sample), U64, Str -> Str
-    encode_samples = |items, idx, acc|
-        match List.get(items, idx) {
-            Ok(s) => {
-                entry = "\"${s.name}\":{\"path\":\"${s.path}\",\"start_ms\":${s.start_ms.to_str()},\"end_ms\":${s.end_ms.to_str()},\"gain\":${s.gain.to_str()},\"exclusive\":${bool_json(s.exclusive)},\"loop\":${bool_json(s.loop)}}"
-                next = if idx == 0 { entry } else { "${acc},${entry}" }
-                encode_samples(items, idx + 1, next)
-            }
-            Err(_) => acc
-        }
+    encode_engine_synth : EngineSynth -> List(U8)
+    encode_engine_synth = |cfg| {
+        b1 = Pb.field_bool([], 1, cfg.enabled)
+        b2 = Pb.field_str(b1, 2, cfg.engine)
+        b3 = Pb.field_f32(b2, 3, cfg.rpm)
+        b4 = Pb.field_f32(b3, 4, cfg.throttle)
+        b5 = Pb.field_f32(b4, 5, cfg.boost)
+        b6 = Pb.field_f32(b5, 6, cfg.bov)
+        b7 = Pb.field_f32(b6, 7, cfg.pop)
+        b8 = Pb.field_bool(b7, 8, cfg.limiter)
+        b9 = Pb.field_bool(b8, 9, cfg.cranking)
+        Pb.field_f32(b9, 10, cfg.gain)
+    }
 
-    join_sections : List(Str), U64, Str -> Str
-    join_sections = |parts, idx, acc|
-        match List.get(parts, idx) {
-            Ok(p) => {
-                next = if idx == 0 { p } else { "${acc},${p}" }
-                join_sections(parts, idx + 1, next)
-            }
-            Err(_) => acc
+    to_pb : Bank -> List(U8)
+    to_pb = |b| {
+        var $out = []
+        for s in b.songs {
+            $out = Pb.field_bytes($out, 1, encode_song(s))
         }
-
-    to_json : Bank -> Str
-    to_json = |b|
-        if !Str.is_empty(b.raw_json) {
-            b.raw_json
-        } else {
-            p0 : List(Str)
-            p0 = []
-            p1 =
-                if List.len(b.songs) > 0 {
-                    List.append(p0, "\"songs\":{${encode_songs(b.songs, 0, "")}}")
-                } else {
-                    p0
-                }
-            p2 =
-                if List.len(b.sfx) > 0 {
-                    List.append(p1, "\"sfx\":{${encode_sfx(b.sfx, 0, "")}}")
-                } else {
-                    p1
-                }
-            p3 =
-                if List.len(b.samples) > 0 {
-                    List.append(p2, "\"samples\":{${encode_samples(b.samples, 0, "")}}")
-                } else {
-                    p2
-                }
-            if List.len(p3) == 0 {
-                ""
-            } else {
-                "{${join_sections(p3, 0, "")}}"
-            }
+        for fx in b.sfx {
+            $out = Pb.field_bytes($out, 2, encode_sfx(fx))
         }
+        for smp in b.samples {
+            $out = Pb.field_bytes($out, 3, encode_sample(smp))
+        }
+        $out =
+            match b.synth_lab {
+                Some(cfg) => Pb.field_msg_present($out, 4, encode_synth_lab(cfg))
+                None => $out
+            }
+        match b.engine_synth {
+            Some(cfg) => Pb.field_msg_present($out, 5, encode_engine_synth(cfg))
+            None => $out
+        }
+    }
 }

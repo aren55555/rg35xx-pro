@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package gaymboiii.v1;
+
+option go_package = "github.com/aren55555/rg35xx-pro/internal/settingspb;settingspb";
+
+// AudioBank is the binary protobuf payload sent by wasm-canvas-v1 cartridges
+// via gb.register_audio_pb to register songs, custom SFX, WAV sample slices,
+// SynthLab dual-oscillator parameters, and EngineSynth parameters.
+message AudioBank {
+  repeated SongDef songs = 1;
+  repeated SfxDef sfx = 2;
+  repeated SampleDef samples = 3;
+  SynthLabSpec synth_lab = 4;
+  EngineSynthSpec engine_synth = 5;
+}
+
+// SongDef defines a looping chiptune or space-synth track (MIDI notes; 0 = rest).
+message SongDef {
+  string name = 1;
+  uint32 bpm = 2;
+  repeated uint32 bass = 3;
+  repeated uint32 lead = 4;
+  repeated uint32 pad = 5;
+  repeated uint32 arp = 6;
+  string style = 7;
+  uint32 hihat_step = 8;
+}
+
+// SfxDef registers a named multi-step procedural SFX cue.
+message SfxDef {
+  string name = 1;
+  repeated SfxStep steps = 2;
+}
+
+// SfxStep defines one tone, arpeggio sequence, or filtered noise burst.
+message SfxStep {
+  string wave = 1;
+  float freq0 = 2;
+  float freq1 = 3;
+  float dur = 4;
+  float vol = 5;
+  float delay = 6;
+  repeated uint32 notes = 7;
+  float gap = 8;
+}
+
+// SampleDef registers a WAV clip or sub-range slice bundled under cartridge assets/.
+message SampleDef {
+  string name = 1;
+  string path = 2;
+  float start_ms = 3;
+  float end_ms = 4;
+  float gain = 5;
+  bool exclusive = 6;
+  bool loop = 7;
+}
+
+// SynthLabSpec drives the continuous dual-oscillator wave-interference synthesizer.
+message SynthLabSpec {
+  bool enabled = 1;
+  string wave1 = 2;
+  float freq1 = 3;
+  string wave2 = 4;
+  float freq2 = 5;
+  float phase2 = 6;
+  string op = 7;
+  float gain = 8;
+}
+
+// EngineSynthSpec drives the continuous physically-modeled multi-engine synthesizer.
+message EngineSynthSpec {
+  bool enabled = 1;
+  string engine = 2;
+  float rpm = 3;
+  float throttle = 4;
+  float boost = 5;
+  float bov = 6;
+  float pop = 7;
+  bool limiter = 8;
+  bool cranking = 9;
+  float gain = 10;
+}
+
+// SpriteSheet is the binary protobuf payload sent by wasm-canvas-v1 cartridges
+// via gb.register_sprites_pb at startup.
+message SpriteSheet {
+  repeated ColorSwatch palette = 1;
+  repeated SpriteDef sprites = 2;
+}
+
+// ColorSwatch maps a single-character sprite pixel symbol to a #rrggbb hex color.
+message ColorSwatch {
+  string key = 1;
+  string hex = 2;
+}
+
+// SpriteDef defines one ASCII pixel-art sprite and optional per-sprite palette overrides.
+message SpriteDef {
+  string id = 1;
+  repeated string rows = 2;
+  repeated ColorSwatch pal = 3;
+}

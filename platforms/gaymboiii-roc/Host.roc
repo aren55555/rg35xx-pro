@@ -7,7 +7,7 @@ Host := [].{
     set_alpha! : F32 => {}
     play_sfx! : Str => {}
     set_music! : Str => {}
-    register_sprites! : Str => {}
-    register_audio! : Str => {}
+    register_sprites_pb! : List(U8) => {}
+    register_audio_pb! : List(U8) => {}
     save_state! : Str => {}
 }

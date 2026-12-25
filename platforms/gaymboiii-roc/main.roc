@@ -25,8 +25,8 @@ platform ""
         "roc_gb_set_alpha": Host.set_alpha!,
         "roc_gb_play_sfx": Host.play_sfx!,
         "roc_gb_set_music": Host.set_music!,
-        "roc_gb_register_sprites": Host.register_sprites!,
-        "roc_gb_register_audio": Host.register_audio!,
+        "roc_gb_register_sprites_pb": Host.register_sprites_pb!,
+        "roc_gb_register_audio_pb": Host.register_audio_pb!,
         "roc_gb_save_state": Host.save_state!,
     }
     targets: {
@@ -88,10 +88,13 @@ emit_sfx! = |cues| {
 
 init_for_host! : U32, U32, I64, Str => Box(Model)
 init_for_host! = |seed, theme_id, epoch_ms, saved| {
-    Host.register_sprites!(Sprite.to_json(game.sprites))
-    audio_json = Audio.to_json(game.audio)
-    if !Str.is_empty(audio_json) {
-        Host.register_audio!(audio_json)
+    sprites_pb = Sprite.to_pb(game.sprites)
+    if !List.is_empty(sprites_pb) {
+        Host.register_sprites_pb!(sprites_pb)
+    }
+    audio_pb = Audio.to_pb(game.audio)
+    if !List.is_empty(audio_pb) {
+        Host.register_audio_pb!(audio_pb)
     }
     initial = (game.init)({ seed, theme: Color.theme_from_id(theme_id), epoch_ms, saved })
     emit_draws!((game.render)(initial))
@@ -103,9 +106,9 @@ step_for_host! = |boxed, dt_ms, pad_mask, lx, ly, rx, ry| {
     model = Box.unbox(boxed)
     pad = Input.decode_pad(pad_mask, lx, ly, rx, ry)
     res = (game.update)(model, pad, dt_ms)
-    live_json = Audio.to_json((game.live_audio)(res.model))
-    if !Str.is_empty(live_json) {
-        Host.register_audio!(live_json)
+    live_pb = Audio.to_pb((game.live_audio)(res.model))
+    if !List.is_empty(live_pb) {
+        Host.register_audio_pb!(live_pb)
     }
     saved = (game.save)(res.model)
     if !Str.is_empty(saved) {

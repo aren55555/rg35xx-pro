@@ -1,5 +1,6 @@
 import type { AudioBank } from "./audio";
 import type { ElmFrame, ElmHostCallbacks, PadState } from "./elmHost";
+import { decodeAudioBankPB, decodeSpriteSheetPB } from "./pb";
 import type { RawDrawCmd, RawSpriteSheet } from "./renderer";
 
 export interface CanvasGameHost {
@@ -100,10 +101,14 @@ export class BrowserWasmHost implements CanvasGameHost {
       }
     }
 
+    const readBytes = (ptr: number, len: number): Uint8Array => {
+      if (!host.memory || len <= 0) return new Uint8Array(0);
+      return new Uint8Array(host.memory.buffer, ptr >>> 0, len >>> 0);
+    };
+
     const readStr = (ptr: number, len: number): string => {
       if (!host.memory || len <= 0) return "";
-      const view = new Uint8Array(host.memory.buffer, ptr >>> 0, len >>> 0);
-      return decoder.decode(view);
+      return decoder.decode(readBytes(ptr, len));
     };
 
     const imports: WebAssembly.Imports = {
@@ -148,11 +153,21 @@ export class BrowserWasmHost implements CanvasGameHost {
           const sheet = JSON.parse(raw) as RawSpriteSheet;
           opts.callbacks?.onSprites?.(sheet);
         },
+        register_sprites_pb(ptr: number, len: number) {
+          const raw = readBytes(ptr, len);
+          if (raw.byteLength === 0) return;
+          opts.callbacks?.onSprites?.(decodeSpriteSheetPB(raw));
+        },
         register_audio_json(ptr: number, len: number) {
           const raw = readStr(ptr, len);
           if (!raw) return;
           const bank = JSON.parse(raw) as AudioBank;
           opts.callbacks?.onAudioBank?.(bank);
+        },
+        register_audio_pb(ptr: number, len: number) {
+          const raw = readBytes(ptr, len);
+          if (raw.byteLength === 0) return;
+          opts.callbacks?.onAudioBank?.(decodeAudioBankPB(raw));
         },
         epoch_ms(): bigint {
           return BigInt(Math.trunc(opts.epochMs ?? Date.now()));

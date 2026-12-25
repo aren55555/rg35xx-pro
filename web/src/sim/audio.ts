@@ -7,6 +7,9 @@ export interface SongDef {
   bpm: number;
   bass?: number[];
   lead?: number[];
+  pad?: number[];
+  arp?: number[];
+  style?: string;
   hihat_step?: number;
 }
 
@@ -416,10 +419,13 @@ export class WebChiptuneSynth {
     if (!song) return;
     const lead = song.lead ?? [];
     const bass = song.bass ?? [];
-    if (lead.length === 0 && bass.length === 0) return;
+    const pad = song.pad ?? [];
+    const arp = song.arp ?? [];
+    if (lead.length === 0 && bass.length === 0 && pad.length === 0 && arp.length === 0) return;
 
     const bpm = song.bpm > 0 ? song.bpm : 120;
     const stepDur = 60 / bpm / 2;
+    const isSpace = (song.style ?? "").toLowerCase().trim() === "space";
     const horizon = this.ctx.currentTime + 0.14;
     if (this.nextNoteTime < this.ctx.currentTime - stepDur) {
       this.nextNoteTime = this.ctx.currentTime + 0.02;
@@ -427,19 +433,116 @@ export class WebChiptuneSynth {
 
     while (this.nextNoteTime < horizon) {
       const t = this.nextNoteTime;
-      if (lead.length > 0) {
-        const n = lead[this.step % lead.length];
-        if (n > 0) this.scheduleNote(midiHz(n), stepDur * 0.88, "square", 0.05 * 0.5, t);
-      }
-      if (bass.length > 0) {
-        const n = bass[this.step % bass.length];
-        if (n > 0) this.scheduleNote(midiHz(n), stepDur * 0.92, "triangle", 0.12 * 0.5, t);
-      }
-      if (song.hihat_step && song.hihat_step > 0 && this.step % song.hihat_step === 0) {
-        this.scheduleNoise(0.04, 0.05 * 0.5, 6000, 0, t);
+      if (isSpace) {
+        this.scheduleSpaceStep(lead, bass, pad, arp, song.hihat_step ?? 0, stepDur, t);
+      } else {
+        if (lead.length > 0) {
+          const n = lead[this.step % lead.length];
+          if (n > 0) this.scheduleNote(midiHz(n), stepDur * 0.88, "square", 0.05 * 0.5, t);
+        }
+        if (bass.length > 0) {
+          const n = bass[this.step % bass.length];
+          if (n > 0) this.scheduleNote(midiHz(n), stepDur * 0.92, "triangle", 0.12 * 0.5, t);
+        }
+        if (song.hihat_step && song.hihat_step > 0 && this.step % song.hihat_step === 0) {
+          this.scheduleNoise(0.04, 0.05 * 0.5, 6000, 0, t);
+        }
       }
       this.nextNoteTime += stepDur;
       this.step++;
+    }
+  }
+
+  private scheduleSpaceVoice(
+    freq: number,
+    dur: number,
+    type: OscillatorType,
+    vol: number,
+    startTime: number,
+    filt0 = 0,
+    filt1 = 0,
+    softAttack = false
+  ) {
+    if (!this.ctx || !this.master) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, freq), startTime);
+
+    const g = this.ctx.createGain();
+    if (softAttack) {
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), startTime + Math.min(0.04, dur * 0.25));
+      g.gain.setValueAtTime(Math.max(0.0002, vol), startTime + dur * 0.7);
+      g.gain.linearRampToValueAtTime(0.0001, startTime + dur);
+    } else {
+      g.gain.setValueAtTime(Math.max(0.0002, vol), startTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+    }
+
+    if (filt0 > 0) {
+      const f = this.ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(Math.max(60, filt0), startTime);
+      if (filt1 > 0) {
+        f.frequency.exponentialRampToValueAtTime(Math.max(60, filt1), startTime + dur);
+      }
+      osc.connect(f);
+      f.connect(g);
+    } else {
+      osc.connect(g);
+    }
+    g.connect(this.master);
+    osc.start(startTime);
+    osc.stop(startTime + dur + 0.015);
+  }
+
+  private scheduleSpaceStep(
+    lead: number[],
+    bass: number[],
+    pad: number[],
+    arp: number[],
+    hihatStep: number,
+    stepDur: number,
+    t: number
+  ) {
+    const mg = 0.5;
+    if (lead.length > 0) {
+      const n = lead[this.step % lead.length];
+      if (n > 0) {
+        const f = midiHz(n);
+        this.scheduleSpaceVoice(f, stepDur * 1.55, "triangle", 0.11 * mg, t, 3400, 0, true);
+        this.scheduleSpaceVoice(f * 2, stepDur * 1.25, "sine", 0.032 * mg, t);
+        // Dotted-eighth space tape-echo taps
+        this.scheduleSpaceVoice(f, stepDur * 1.35, "sine", 0.048 * mg, t + stepDur * 1.5, 2200, 0, true);
+        this.scheduleSpaceVoice(f, stepDur * 1.15, "sine", 0.022 * mg, t + stepDur * 3.0, 1400, 0, true);
+      }
+    }
+    if (bass.length > 0) {
+      const n = bass[this.step % bass.length];
+      if (n > 0) {
+        const f = midiHz(n);
+        this.scheduleSpaceVoice(f, stepDur * 1.15, "sawtooth", 0.095 * mg, t, 680, 210, false);
+        this.scheduleSpaceVoice(f, stepDur * 1.1, "sine", 0.11 * mg, t, 0, 0, true);
+      }
+    }
+    if (pad.length > 0) {
+      const n = pad[this.step % pad.length];
+      if (n > 0) {
+        const f = midiHz(n);
+        this.scheduleSpaceVoice(f, stepDur * 4.2, "sine", 0.068 * mg, t, 0, 0, true);
+        this.scheduleSpaceVoice(f * 1.0045, stepDur * 4.2, "triangle", 0.042 * mg, t, 1350, 0, true);
+      }
+    }
+    if (arp.length > 0) {
+      const n = arp[this.step % arp.length];
+      if (n > 0) {
+        const f = midiHz(n);
+        this.scheduleSpaceVoice(f, stepDur * 1.15, "sine", 0.044 * mg, t);
+        this.scheduleSpaceVoice(f, stepDur * 0.95, "sine", 0.018 * mg, t + stepDur * 1.5);
+      }
+    }
+    if (hihatStep > 0 && this.step % hihatStep === 0) {
+      this.scheduleNoise(0.032, 0.026 * mg, 7200, 2800, t);
     }
   }
 

@@ -36,11 +36,11 @@ extern void gb_play_sfx(const uint8_t *ptr, uint32_t len);
 __attribute__((import_module("gb"), import_name("set_music")))
 extern void gb_set_music(const uint8_t *ptr, uint32_t len);
 
-__attribute__((import_module("gb"), import_name("register_sprites_json")))
-extern void gb_register_sprites_json(const uint8_t *ptr, uint32_t len);
+__attribute__((import_module("gb"), import_name("register_sprites_pb")))
+extern void gb_register_sprites_pb(const uint8_t *ptr, uint32_t len);
 
-__attribute__((import_module("gb"), import_name("register_audio_json")))
-extern void gb_register_audio_json(const uint8_t *ptr, uint32_t len);
+__attribute__((import_module("gb"), import_name("register_audio_pb")))
+extern void gb_register_audio_pb(const uint8_t *ptr, uint32_t len);
 
 __attribute__((import_module("gb"), import_name("epoch_ms")))
 extern int64_t gb_epoch_ms(void);
@@ -183,13 +183,39 @@ void roc_crashed(const uint8_t *bytes, size_t len) {
     __builtin_trap();
 }
 
-/* ---- RocStr (wasm32 12-byte layout) unpacking & RC release ---- */
+/* ---- RocStr & RocList (wasm32 12-byte layout) unpacking & RC release ---- */
 
 typedef struct {
     uint32_t bytes_ptr;
     uint32_t cap_or_alloc;
     uint32_t length;
 } RocStr;
+
+typedef struct {
+    uint32_t bytes_ptr;
+    uint32_t length;
+    uint32_t cap_or_alloc;
+} RocList;
+
+static void roc_list_decref(const RocList *l) {
+    if (l->bytes_ptr == 0) return;
+    uint32_t alloc_data_ptr;
+    if ((l->cap_or_alloc & 1u) != 0) {
+        alloc_data_ptr = (l->cap_or_alloc & ~1u);
+    } else {
+        alloc_data_ptr = l->bytes_ptr;
+    }
+    if (alloc_data_ptr < 4u) return;
+
+    int32_t *rc_ptr = (int32_t *)(uintptr_t)(alloc_data_ptr - 4u);
+    int32_t rc = *rc_ptr;
+    if (rc == 0) return; /* static constant */
+    if (rc == (int32_t)0x80000000u) {
+        roc_dealloc((void *)rc_ptr, 4);
+    } else if (rc < 0) {
+        *rc_ptr = rc - 1;
+    }
+}
 
 static void roc_str_view(const RocStr *s, const uint8_t **out_ptr, uint32_t *out_len) {
     const uint8_t *raw = (const uint8_t *)s;
@@ -276,22 +302,18 @@ void roc_gb_set_music(RocStr track) {
     roc_str_decref(&track);
 }
 
-void roc_gb_register_sprites(RocStr json_str) {
-    const uint8_t *ptr;
-    uint32_t len;
-    roc_str_view(&json_str, &ptr, &len);
-    gb_register_sprites_json(ptr, len);
-    roc_str_decref(&json_str);
+void roc_gb_register_sprites_pb(RocList pb_bytes) {
+    if (pb_bytes.length > 0 && pb_bytes.bytes_ptr != 0) {
+        gb_register_sprites_pb((const uint8_t *)(uintptr_t)pb_bytes.bytes_ptr, pb_bytes.length);
+    }
+    roc_list_decref(&pb_bytes);
 }
 
-void roc_gb_register_audio(RocStr json_str) {
-    const uint8_t *ptr;
-    uint32_t len;
-    roc_str_view(&json_str, &ptr, &len);
-    if (len > 0) {
-        gb_register_audio_json(ptr, len);
+void roc_gb_register_audio_pb(RocList pb_bytes) {
+    if (pb_bytes.length > 0 && pb_bytes.bytes_ptr != 0) {
+        gb_register_audio_pb((const uint8_t *)(uintptr_t)pb_bytes.bytes_ptr, pb_bytes.length);
     }
-    roc_str_decref(&json_str);
+    roc_list_decref(&pb_bytes);
 }
 
 void roc_gb_save_state(RocStr state_str) {

@@ -1,7 +1,7 @@
 id = "star-catcher"
 title = "Star Catcher"
-version = "1.0.0"
-version_code = 1
+version = "1.1.0"
+version_code = 2
 summary = "Silky 60 FPS cosmic arcade game built in pure Roc and running in a zero-Node WebAssembly sandbox."
 author = "GAYMBOIII"
 category = "arcade"

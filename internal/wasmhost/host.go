@@ -16,8 +16,10 @@ import (
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
+	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
 const (
@@ -304,6 +306,12 @@ func (h *Host) registerHostModule(ctx context.Context) error {
 		NewFunctionBuilder().
 		WithFunc(func(_ context.Context, m api.Module, ptr, length uint32) {
 			raw := readGuestBytes(m, ptr, length)
+			h.decodeSpriteSheetPB(raw)
+		}).
+		Export("register_sprites_pb").
+		NewFunctionBuilder().
+		WithFunc(func(_ context.Context, m api.Module, ptr, length uint32) {
+			raw := readGuestBytes(m, ptr, length)
 			if len(raw) > 0 && json.Valid(raw) {
 				cp := make([]byte, len(raw))
 				copy(cp, raw)
@@ -311,6 +319,16 @@ func (h *Host) registerHostModule(ctx context.Context) error {
 			}
 		}).
 		Export("register_audio_json").
+		NewFunctionBuilder().
+		WithFunc(func(_ context.Context, m api.Module, ptr, length uint32) {
+			raw := readGuestBytes(m, ptr, length)
+			if len(raw) > 0 {
+				cp := make([]byte, len(raw))
+				copy(cp, raw)
+				h.audioBanks = append(h.audioBanks, cp)
+			}
+		}).
+		Export("register_audio_pb").
 		NewFunctionBuilder().
 		WithFunc(func(_ context.Context) int64 {
 			return h.epochMs
@@ -433,6 +451,40 @@ func (h *Host) decodeSpriteSheetJSON(raw []byte) {
 			ID:   s.ID,
 			Rows: s.Rows,
 			Pal:  toBytePal(s.Pal),
+		})
+	}
+	h.sheet = sheet
+	h.hasSheet = true
+}
+
+func (h *Host) decodeSpriteSheetPB(raw []byte) {
+	if len(raw) == 0 {
+		return
+	}
+	var pb settingspb.SpriteSheet
+	if err := proto.Unmarshal(raw, &pb); err != nil {
+		h.lastErr = fmt.Errorf("decode sprite sheet protobuf: %w", err)
+		return
+	}
+	toBytePal := func(swatches []*settingspb.ColorSwatch) map[byte]string {
+		out := make(map[byte]string, len(swatches))
+		for _, sw := range swatches {
+			k := sw.GetKey()
+			if len(k) == 1 {
+				out[k[0]] = sw.GetHex()
+			}
+		}
+		return out
+	}
+	sheet := elmhost.SpriteSheet{
+		Palette: toBytePal(pb.GetPalette()),
+		Sprites: make([]elmhost.SpriteDef, 0, len(pb.GetSprites())),
+	}
+	for _, s := range pb.GetSprites() {
+		sheet.Sprites = append(sheet.Sprites, elmhost.SpriteDef{
+			ID:   s.GetId(),
+			Rows: append([]string(nil), s.GetRows()...),
+			Pal:  toBytePal(s.GetPal()),
 		})
 	}
 	h.sheet = sheet
