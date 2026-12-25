@@ -1,0 +1,16 @@
+id = "puck-it"
+title = "Puck It"
+version = "1.0.0"
+version_code = 1
+summary = "Classic 16-bit retro arcade hockey with 6 teams, crisp one-timers, body checks, manual goalie control, line changes, and instant replay."
+author = "GAYMBOIII"
+category = "arcade"
+esrb_rating = "E"
+tags = ["sports", "hockey", "retro", "arcade"]
+runtime = "wasm-canvas-v1"
+entrypoint = "game.wasm"
+cover = "cover.png"
+
+[policy_defaults]
+exempt_from_daily_limit = false
+earn_bonus_ratio_pct = 0
