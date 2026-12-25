@@ -329,7 +329,7 @@ Tracked backlog items for making GAYMBOIII cartridges fully indie-ready and remo
 3. **Fix `native-arm64` KMSDRM / SDL2 Handoff:**
    - Suspend/release `rg-runtime`'s SDL2 video master and audio device before `exec.Command` in `launchNativeCartridge` (`cmd/runtime/main.go`) and re-acquire cleanly on child exit so native ARM64 SDL2 cartridges work on real Linux KMSDRM hardware without contention.
 4. **Indie Local Play-Testing Loop:**
-   - Publish prebuilt `gaymboiii-tool` + `rg-runtime` GitHub Release binaries (macOS/Linux) and/or ship a browser-based `elm-canvas-v1` player (usable both via `gaymboiii-tool cartridge play` and for instant previews on `https://games.arenpatel.com/`).
+   - Publish prebuilt `gaymboiii-tool` + `rg-runtime` GitHub Release binaries (macOS/Linux) and/or ship a browser-based `elm-canvas-v1` player (usable both via `gaymboiii-tool cartridge play` and for instant previews on `https://games.gaymboiii.com/`).
 5. **`wasm-canvas-v1` Portable Runtime (`wazero`):**
    - Add a pure-Go WebAssembly cartridge runtime (`384×240` framebuffer, 12-button gamepad, chiptune synth, save state ABI) so outside developers in Rust, C, Zig, TinyGo, or AssemblyScript can ship 100% portable, sandboxed, 60 FPS cartridges that retain the GAYMBOIII OS `(M)` menu, Volume HUD, and play-time enforcement.
 6. **Seamless Feed Discovery & Transfer to Console Setup:**

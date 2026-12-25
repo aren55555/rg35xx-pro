@@ -266,3 +266,83 @@ enabled = false
 		})
 	}
 }
+
+func TestDefaultCatalogAndLoadRepoCatalog(t *testing.T) {
+	fromDisk, err := LoadCatalog(filepath.Join("..", "..", "config", "catalog.toml"))
+	if err != nil {
+		t.Fatalf("LoadCatalog repo config failed: %v", err)
+	}
+	embedded := DefaultCatalog()
+	if embedded.Domain != fromDisk.Catalog.Domain {
+		t.Fatalf("embedded domain %q != disk domain %q", embedded.Domain, fromDisk.Catalog.Domain)
+	}
+	if embedded.Domain == "" {
+		t.Fatal("expected non-empty catalog domain")
+	}
+	wantSite := "https://" + embedded.Domain + "/"
+	wantFeed := "https://" + embedded.Domain + "/feed.xml"
+	wantNS := "https://" + embedded.Domain + "/ns/cartridge/1.0"
+	if got := embedded.SiteURL(); got != wantSite {
+		t.Errorf("SiteURL() = %q, want %q", got, wantSite)
+	}
+	if got := embedded.FeedURL(); got != wantFeed {
+		t.Errorf("FeedURL() = %q, want %q", got, wantFeed)
+	}
+	if got := embedded.RSSNamespace(); got != wantNS {
+		t.Errorf("RSSNamespace() = %q, want %q", got, wantNS)
+	}
+	if embedded.IsLegacyURL(wantFeed) {
+		t.Errorf("current feed URL %q should not be treated as legacy", wantFeed)
+	}
+	for _, legacy := range embedded.LegacyDomains {
+		if !embedded.IsLegacyURL("https://" + legacy + "/feed.xml") {
+			t.Errorf("expected legacy domain %q to match IsLegacyURL", legacy)
+		}
+	}
+}
+
+func TestParseCatalogInvalid(t *testing.T) {
+	tests := []struct {
+		name    string
+		toml    string
+		wantErr string
+	}{
+		{
+			name:    "empty domain",
+			toml:    "[catalog]\ndomain = \"\"\n",
+			wantErr: "catalog.domain is required",
+		},
+		{
+			name:    "scheme prefix rejected",
+			toml:    "[catalog]\ndomain = \"https://games.example.com\"\n",
+			wantErr: "bare hostname",
+		},
+		{
+			name:    "path rejected",
+			toml:    "[catalog]\ndomain = \"games.example.com/feed\"\n",
+			wantErr: "bare hostname",
+		},
+		{
+			name:    "single label rejected",
+			toml:    "[catalog]\ndomain = \"localhost\"\n",
+			wantErr: "valid hostname",
+		},
+		{
+			name:    "unknown key rejected",
+			toml:    "[catalog]\ndomain = \"games.example.com\"\nextra = true\n",
+			wantErr: "unknown catalog.toml keys",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ParseCatalog([]byte(tc.toml))
+			if err == nil {
+				t.Fatalf("expected error containing %q, got nil", tc.wantErr)
+			}
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("got error %q, want substring %q", err.Error(), tc.wantErr)
+			}
+		})
+	}
+}

@@ -1,4 +1,6 @@
-export const GB_NS = "https://games.arenpatel.com/ns/cartridge/1.0";
+declare const __GB_CATALOG_DOMAIN__: string;
+
+export const GB_NS = `https://${__GB_CATALOG_DOMAIN__}/ns/cartridge/1.0`;
 
 export interface RSSCartridgeItem {
   id: string;

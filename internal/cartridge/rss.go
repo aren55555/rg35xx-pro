@@ -8,20 +8,24 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/aren55555/rg35xx-pro/internal/config"
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
 const (
-	// RSSNamespace is the canonical XML namespace for GAYMBOIII cartridge RSS 2.0 feeds.
-	RSSNamespace = "https://games.arenpatel.com/ns/cartridge/1.0"
 	// RSSFeedFilename is the default filename for a hosted GAYMBOIII RSS 2.0 game feed.
 	RSSFeedFilename = "feed.xml"
 	// RSSSignatureDomainPrefix domain-separates RSS 2.0 cartridge feed signatures.
 	RSSSignatureDomainPrefix = "gaymboiii-rss-v1\n"
 )
+
+// RSSNamespace is the canonical XML namespace for GAYMBOIII cartridge RSS 2.0 feeds,
+// derived from config/catalog.toml.
+var RSSNamespace = config.DefaultCatalog().RSSNamespace()
 
 // CanonicalRSSSigningPayload builds the deterministic domain-separated signing message
 // for a CartridgeCatalog serialized as RSS 2.0. Signing the canonical fields (rather than
@@ -257,16 +261,80 @@ type rssInDoc struct {
 }
 
 type rssInChannel struct {
-	Title         string      `xml:"title"`
-	Link          string      `xml:"link"`
-	Description   string      `xml:"description"`
-	LastBuildDate string      `xml:"lastBuildDate"`
-	PublisherID   string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 publisherId"`
-	PubKeyHex     string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 pubkey"`
-	ToolCommit    string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 toolCommit"`
-	SourceCommit  string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 sourceCommit"`
-	SignatureHex  string      `xml:"https://games.arenpatel.com/ns/cartridge/1.0 signature"`
-	Items         []rssInItem `xml:"item"`
+	Title         string
+	Link          string
+	Description   string
+	LastBuildDate string
+	PublisherID   string
+	PubKeyHex     string
+	ToolCommit    string
+	SourceCommit  string
+	SignatureHex  string
+	Items         []rssInItem
+}
+
+func (c *rssInChannel) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch {
+			case t.Name.Space == "" && t.Name.Local == "title":
+				if err := d.DecodeElement(&c.Title, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == "" && t.Name.Local == "link":
+				if err := d.DecodeElement(&c.Link, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == "" && t.Name.Local == "description":
+				if err := d.DecodeElement(&c.Description, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == "" && t.Name.Local == "lastBuildDate":
+				if err := d.DecodeElement(&c.LastBuildDate, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == "" && t.Name.Local == "item":
+				var it rssInItem
+				if err := d.DecodeElement(&it, &t); err != nil {
+					return err
+				}
+				c.Items = append(c.Items, it)
+			case t.Name.Space == RSSNamespace && t.Name.Local == "publisherId":
+				if err := d.DecodeElement(&c.PublisherID, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "pubkey":
+				if err := d.DecodeElement(&c.PubKeyHex, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "toolCommit":
+				if err := d.DecodeElement(&c.ToolCommit, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "sourceCommit":
+				if err := d.DecodeElement(&c.SourceCommit, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "signature":
+				if err := d.DecodeElement(&c.SignatureHex, &t); err != nil {
+					return err
+				}
+			default:
+				if err := d.Skip(); err != nil {
+					return err
+				}
+			}
+		case xml.EndElement:
+			if t.Name == start.Name {
+				return nil
+			}
+		}
+	}
 }
 
 type rssInEnclosure struct {
@@ -280,19 +348,109 @@ type rssInCover struct {
 }
 
 type rssInItem struct {
-	Title              string         `xml:"title"`
-	Description        string         `xml:"description"`
-	Enclosure          rssInEnclosure `xml:"enclosure"`
-	ID                 string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 id"`
-	Version            string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 version"`
-	VersionCode        uint32         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 versionCode"`
-	ESRB               string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 esrb"`
-	ContentDescriptors []string       `xml:"https://games.arenpatel.com/ns/cartridge/1.0 contentDescriptor"`
-	Category           string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 category"`
-	Runtime            string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 runtime"`
-	SortWeight         int32          `xml:"https://games.arenpatel.com/ns/cartridge/1.0 sortWeight"`
-	Cover              *rssInCover    `xml:"https://games.arenpatel.com/ns/cartridge/1.0 cover"`
-	SHA256             string         `xml:"https://games.arenpatel.com/ns/cartridge/1.0 sha256"`
+	Title              string
+	Description        string
+	Enclosure          rssInEnclosure
+	ID                 string
+	Version            string
+	VersionCode        uint32
+	ESRB               string
+	ContentDescriptors []string
+	Category           string
+	Runtime            string
+	SortWeight         int32
+	Cover              *rssInCover
+	SHA256             string
+}
+
+func (it *rssInItem) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch {
+			case t.Name.Space == "" && t.Name.Local == "title":
+				if err := d.DecodeElement(&it.Title, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == "" && t.Name.Local == "description":
+				if err := d.DecodeElement(&it.Description, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == "" && t.Name.Local == "enclosure":
+				if err := d.DecodeElement(&it.Enclosure, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "id":
+				if err := d.DecodeElement(&it.ID, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "version":
+				if err := d.DecodeElement(&it.Version, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "versionCode":
+				var raw string
+				if err := d.DecodeElement(&raw, &t); err != nil {
+					return err
+				}
+				v, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 32)
+				if err != nil {
+					return fmt.Errorf("invalid gb:versionCode %q: %w", raw, err)
+				}
+				it.VersionCode = uint32(v)
+			case t.Name.Space == RSSNamespace && t.Name.Local == "esrb":
+				if err := d.DecodeElement(&it.ESRB, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "contentDescriptor":
+				var desc string
+				if err := d.DecodeElement(&desc, &t); err != nil {
+					return err
+				}
+				it.ContentDescriptors = append(it.ContentDescriptors, desc)
+			case t.Name.Space == RSSNamespace && t.Name.Local == "category":
+				if err := d.DecodeElement(&it.Category, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "runtime":
+				if err := d.DecodeElement(&it.Runtime, &t); err != nil {
+					return err
+				}
+			case t.Name.Space == RSSNamespace && t.Name.Local == "sortWeight":
+				var raw string
+				if err := d.DecodeElement(&raw, &t); err != nil {
+					return err
+				}
+				v, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 32)
+				if err != nil {
+					return fmt.Errorf("invalid gb:sortWeight %q: %w", raw, err)
+				}
+				it.SortWeight = int32(v)
+			case t.Name.Space == RSSNamespace && t.Name.Local == "cover":
+				var cov rssInCover
+				if err := d.DecodeElement(&cov, &t); err != nil {
+					return err
+				}
+				it.Cover = &cov
+			case t.Name.Space == RSSNamespace && t.Name.Local == "sha256":
+				if err := d.DecodeElement(&it.SHA256, &t); err != nil {
+					return err
+				}
+			default:
+				if err := d.Skip(); err != nil {
+					return err
+				}
+			}
+		case xml.EndElement:
+			if t.Name == start.Name {
+				return nil
+			}
+		}
+	}
 }
 
 // ParseRSSCatalog decodes a signed GAYMBOIII RSS 2.0 XML feed into a CartridgeCatalog

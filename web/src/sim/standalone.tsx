@@ -2,11 +2,11 @@
  * Standalone, reusable RG35XX Pro Browser Simulator bundle.
  *
  * Usage on any webpage:
- *   <script type="module" src="https://games.arenpatel.com/sim/rg35xx-pro-sim.js"></script>
+ *   <script type="module" src="https://games.gaymboiii.com/sim/rg35xx-pro-sim.js"></script>
  *   <rg35xx-pro-sim src="/cartridges/mount-diablo.gbcart.tar.gz" title="Mount Diablo" theme="purple"></rg35xx-pro-sim>
  *
  * Or programmatically:
- *   import { mountRG35XXProSim } from "https://games.arenpatel.com/sim/rg35xx-pro-sim.js";
+ *   import { mountRG35XXProSim } from "https://games.gaymboiii.com/sim/rg35xx-pro-sim.js";
  *   const dispose = mountRG35XXProSim(el, { title: "Times Table", urls: ["times-table.gbcart.tar.gz"] });
  */
 import { render } from "@solidjs/web";

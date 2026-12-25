@@ -138,8 +138,7 @@ func TestHodlClickerWasmGameBootsAndPlays(t *testing.T) {
 		if i%2 == 1 {
 			pad = elmhost.PadState{Y: true}
 		}
-		var sfx []string
-		frame, sfx = pulse(pad)
+		_, sfx := pulse(pad)
 		for _, s := range sfx {
 			if s == "btc_click" || s == "btc_crit" {
 				gotClickSFX = true

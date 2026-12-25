@@ -178,7 +178,7 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
 
 ## 4b. Runtime Contract: `wasm-canvas-v1` (Zero-Node Sandboxed WebAssembly)
 
-- **Logical Canvas:** `384 × 240` pixels @ locked **60 FPS** (executed inside pure-Go **`wazero`** ARM64 JIT on the handheld, and native `WebAssembly.instantiate` in the browser at `games.arenpatel.com`).
+- **Logical Canvas:** `384 × 240` pixels @ locked **60 FPS** (executed inside pure-Go **`wazero`** ARM64 JIT on the handheld, and native `WebAssembly.instantiate` in the browser at `games.gaymboiii.com`).
 - **Sandbox Guarantee:** Zero Node.js, zero WASI, zero filesystem/network/exec imports, hard **32 MiB** linear memory cap, and **250 ms** per-frame timeout. Cartridges may *only* import functions from the `"gb"` host module (`draw_rect`, `draw_circle`, `draw_line`, `draw_text`, `draw_sprite`, `set_alpha`, `play_sfx`, `set_music`, `register_sprites_json`, `register_audio_json`, `panic`, `dbg`) and export `memory`, `gb_init(seed, theme_id)`, and `gb_step(dt_ms, pad0_mask, lx, ly, rx, ry)`.
 - **Recommended Authoring (Roc 0.1.0):** Use [`platforms/gaymboiii-roc/`](../platforms/gaymboiii-roc/) (see [`templates/cartridge-roc/`](../templates/cartridge-roc/) and [`games/star-catcher/`](../games/star-catcher/)). Authors write pure functional `init`, `update`, and `render` with typed `Canvas`, `Color`, `Input`, `Sprite`, and `Audio` APIs — zero C/Zig/JSON boilerplate — and compile with:
   ```bash
@@ -202,12 +202,12 @@ Your `Browser.element` `init : D.Value -> ( Model, Cmd Msg )` receives a JSON ob
 
 ## 6. Signing, RSS 2.0 Distribution & Third-Party Publishing
 
-Remote game discovery on GAYMBOIII uses **standard RSS 2.0 (`feed.xml`)** — just like podcasts distribute audio files via `<enclosure>` — extended with a lightweight `gb:` XML namespace (`https://games.arenpatel.com/ns/cartridge/1.0`) and an Ed25519 `<gb:signature>`.
+Remote game discovery on GAYMBOIII uses **standard RSS 2.0 (`feed.xml`)** — just like podcasts distribute audio files via `<enclosure>` — extended with a lightweight `gb:` XML namespace (`https://games.gaymboiii.com/ns/cartridge/1.0`) and an Ed25519 `<gb:signature>`.
 
 ### RSS 2.0 Feed Format (`feed.xml`)
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:gb="https://games.arenpatel.com/ns/cartridge/1.0">
+<rss version="2.0" xmlns:gb="https://games.gaymboiii.com/ns/cartridge/1.0">
   <channel>
     <title>My Studio</title>
     <link>https://my-studio.github.io/my-games/</link>

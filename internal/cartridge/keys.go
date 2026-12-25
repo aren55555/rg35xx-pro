@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aren55555/rg35xx-pro/internal/config"
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
@@ -41,8 +42,9 @@ const (
 // for the official built-in publisher. Can also be overridden at build time via -ldflags.
 var BuiltinPublisherPubKeyHex = "e258156b9282a4022e8500239fb7135a0a2b4942b17ad0f44cd3b78e49aa2ae0"
 
-// BuiltinCatalogURL is the default static GitHub Pages RSS 2.0 feed URL for the official publisher.
-var BuiltinCatalogURL = "https://games.arenpatel.com/feed.xml"
+// BuiltinCatalogURL is the default static GitHub Pages RSS 2.0 feed URL for the official publisher,
+// derived from config/catalog.toml.
+var BuiltinCatalogURL = config.DefaultCatalog().FeedURL()
 
 // DefaultSigningKeyPath returns the default per-user private signing key path outside git.
 func DefaultSigningKeyPath() string {

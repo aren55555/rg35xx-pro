@@ -4,13 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "npm run build:portal && npm run build:storefront && npm run build:sim",
-    "build:portal": "vite build -c vite.portal.config.ts",
-    "build:storefront": "vite build -c vite.storefront.config.ts",
-    "build:sim": "vite build -c vite.sim.config.ts && rm -f ../internal/cartridge/simdist/*.css",
-    "typecheck": "tsc --noEmit",
-    "dev:portal": "vite -c vite.portal.config.ts",
-    "dev:storefront": "vite -c vite.storefront.config.ts"
+    "build": "bun run build:portal && bun run build:storefront && bun run build:sim",
+    "build:portal": "bun --bun vite build -c vite.portal.config.ts",
+    "build:storefront": "bun --bun vite build -c vite.storefront.config.ts",
+    "build:sim": "bun --bun vite build -c vite.sim.config.ts && rm -f ../internal/cartridge/simdist/*.css",
+    "typecheck": "bun --bun tsc --noEmit",
+    "dev:portal": "bun --bun vite -c vite.portal.config.ts",
+    "dev:storefront": "bun --bun vite -c vite.storefront.config.ts"
   },
   "dependencies": {
     "@solidjs/web": "2.0.6",

@@ -167,7 +167,7 @@ func TestMountDiabloWasmGameBootsAndPlays(t *testing.T) {
 	if err := host.SendGamepads([4]elmhost.PadState{{Right: true, B: true}}); err != nil {
 		t.Fatal(err)
 	}
-	playFrame = advance(20)
+	_ = advance(20)
 	if err := host.SendGamepads([4]elmhost.PadState{}); err != nil {
 		t.Fatal(err)
 	}

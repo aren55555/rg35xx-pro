@@ -11,6 +11,7 @@ on:
     branches:
       - main
     paths:
+      - "config/catalog.toml"
       - "config/games.toml"
       - "config/overrides/**"
       - "games/**"
@@ -36,10 +37,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Go, Node (web storefront build), and Roc via mise
+      - name: Install Go, Bun (web storefront build), and Roc via mise
         uses: jdx/mise-action@v2
         with:
-          install_args: "go node http:roc"
+          install_args: "go bun http:roc"
 
       - name: Write Ed25519 signing key from secret
         env:
@@ -94,7 +95,7 @@ jobs:
         run: |
           mise exec -- go run ./cmd/artwork --export-web-tokens=web/src/ui/themes.generated.ts
           cp internal/artwork/fonts/Silkscreen-Regular.woff2 web/src/ui/fonts/Silkscreen-Regular.woff2
-          cd web && mise exec -- npm ci && mise exec -- npm run build:storefront && mise exec -- npm run build:sim
+          cd web && mise exec -- bun install --frozen-lockfile && mise exec -- bun run build:storefront && mise exec -- bun run build:sim
 
       - name: Generate signed RSS 2.0 game feed for GitHub Pages
         env:
@@ -103,7 +104,6 @@ jobs:
           mise exec -- go run ./cmd/gaymboiii-tool cartridge catalog \
             --dir .build/cartridges \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
-            --site-url "https://games.arenpatel.com/" \
             --tool-sha "${GITHUB_SHA}" \
             --source-sha "${GITHUB_SHA}" \
             --key "${RUNNER_TEMP}/publisher.ed25519" \

@@ -151,15 +151,15 @@ type voice struct {
 
 // Synth synthesizes 8-bit chiptune music, SFX, and voices into mono S16 PCM.
 type Synth struct {
-	sampleRate  int
-	nowSec      float64
-	muted       bool
-	track       string
-	step        int
-	nextNote    float64
-	noiseBuf    []float64
-	voices      []voice
-	lastPlay    map[string]float64
+	sampleRate    int
+	nowSec        float64
+	muted         bool
+	track         string
+	step          int
+	nextNote      float64
+	noiseBuf      []float64
+	voices        []voice
+	lastPlay      map[string]float64
 	customSongs   map[string]SongDef
 	customSFX     map[string][]SFXStep
 	assetDir      string
@@ -203,11 +203,11 @@ func New(sampleRate int) *Synth {
 		noise[i] = v
 	}
 	return &Synth{
-		sampleRate:  sampleRate,
-		track:       "none",
-		noiseBuf:    noise,
-		voices:      make([]voice, 0, 64),
-		lastPlay:    make(map[string]float64, 32),
+		sampleRate:    sampleRate,
+		track:         "none",
+		noiseBuf:      noise,
+		voices:        make([]voice, 0, 64),
+		lastPlay:      make(map[string]float64, 32),
 		customSongs:   make(map[string]SongDef),
 		customSFX:     make(map[string][]SFXStep),
 		wavCache:      make(map[string][]float32),

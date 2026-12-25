@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -95,6 +96,16 @@ func runConfigCmd(args []string, stdout, stderr io.Writer) error {
 		dev, games, err := config.LoadAll(*configDir)
 		if err != nil {
 			return err
+		}
+		catPath := filepath.Join(*configDir, "catalog.toml")
+		if _, statErr := os.Stat(catPath); statErr == nil {
+			catCfg, catErr := config.LoadCatalog(catPath)
+			if catErr != nil {
+				return catErr
+			}
+			printConfigSummary(stdout, dev, games)
+			_, _ = fmt.Fprintf(stdout, "  Catalog: %s (feed: %s)\n", catCfg.Catalog.Domain, catCfg.Catalog.FeedURL())
+			return nil
 		}
 		printConfigSummary(stdout, dev, games)
 		return nil

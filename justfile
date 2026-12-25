@@ -57,8 +57,8 @@ build-web: setup
     {{mise}} go run ./cmd/artwork --export-web-tokens=web/src/ui/themes.generated.ts
     mkdir -p web/src/ui/fonts
     cp internal/artwork/fonts/Silkscreen-Regular.woff2 web/src/ui/fonts/Silkscreen-Regular.woff2
-    cd web && test -d node_modules || {{mise}} npm ci
-    cd web && {{mise}} npm run typecheck && {{mise}} npm run build
+    cd web && test -d node_modules || {{mise}} bun install --frozen-lockfile
+    cd web && {{mise}} bun run typecheck && {{mise}} bun run build
 
 # Fetch and compile all enabled games from config/games.toml into .build/games/
 build-games *ARGS:

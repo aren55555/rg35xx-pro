@@ -1,0 +1,10 @@
+[catalog]
+# Public custom domain hosting the GAYMBOIII storefront, RSS 2.0 feed, and browser simulator.
+# Site URL, feed.xml URL, and RSS XML namespace are all derived from this single value.
+domain = "games.gaymboiii.com"
+
+# Previous catalog domains automatically migrated to the active domain on handheld boot.
+legacy_domains = [
+  "resume.arenpatel.com/rg35xx-pro",
+  "games.arenpatel.com",
+]

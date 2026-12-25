@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/aren55555/rg35xx-pro/internal/artwork"
+	"github.com/aren55555/rg35xx-pro/internal/config"
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 )
 
@@ -495,7 +496,7 @@ func (s *Store) EnsurePublishers(builtins []*settingspb.TrustedPublisher) {
 				changed = true
 			}
 			curURL := strings.TrimSpace(p.CatalogUrl)
-			if (curURL == "" || strings.Contains(curURL, "resume.arenpatel.com/rg35xx-pro")) && strings.TrimSpace(b.CatalogUrl) != "" {
+			if (curURL == "" || config.DefaultCatalog().IsLegacyURL(curURL)) && strings.TrimSpace(b.CatalogUrl) != "" {
 				p.CatalogUrl = strings.TrimSpace(b.CatalogUrl)
 				changed = true
 			}

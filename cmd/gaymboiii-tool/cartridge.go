@@ -221,7 +221,7 @@ func runCartridgeCatalog(args []string, stdout, stderr io.Writer) error {
 	dir := fs.String("dir", ".build/cartridges", "directory containing signed .gbcart.tar.gz archives")
 	baseURL := fs.String("base-url", "", "base HTTPS download URL for .gbcart.tar.gz release assets")
 	coverBaseURL := fs.String("cover-base-url", "", "optional base HTTPS URL for covers/<id>.png")
-	siteURL := fs.String("site-url", "", "optional public page URL for RSS <channel><link>")
+	siteURL := fs.String("site-url", config.DefaultCatalog().SiteURL(), "optional public page URL for RSS <channel><link> (defaults to config/catalog.toml)")
 	keyPath := fs.String("key", cartridge.DefaultSigningKeyPath(), "path to Ed25519 publisher private key")
 	publisherID := fs.String("publisher-id", cartridge.BuiltinPublisherID, "publisher ID")
 	publisherName := fs.String("publisher-name", cartridge.BuiltinPublisherName, "publisher display name")
