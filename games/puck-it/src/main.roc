@@ -3186,16 +3186,17 @@ draw_target_guide = |acc, fx, fy, tx, ty, col, dark_col, tick, is_pass, charge| 
         py = ux
 
         if is_pass {
-            # Marching dashed passing lane line + arrowhead pointing at pass receiver (thickens as B charges!)
-            $d = List.append($d, Canvas.alpha(0.62 + charge * 0.30))
-            line_w = 1.5 + charge * 1.3
+            # Marching dashed passing lane line + arrowhead in physical B-button Yellow (with dark gold edge for crisp ice contrast!)
+            $d = List.append($d, Canvas.alpha(0.78 + charge * 0.22))
+            line_w = 2.0 + charge * 1.2
             phase = ((tick % 12).to_f32() / 12.0) * 10.0
             var $dist_s = 13.0 + phase
             end_s = len - 13.0
             while $dist_s < end_s {
                 seg_e = min_f32(end_s, $dist_s + 5.0)
                 if seg_e > $dist_s + 1.0 {
-                    $d = List.append($d, Canvas.line(fx + ux * $dist_s, fy + uy * $dist_s, fx + ux * seg_e, fy + uy * seg_e, line_w, dark_col))
+                    $d = List.append($d, Canvas.line(fx + ux * $dist_s, fy + uy * $dist_s, fx + ux * seg_e, fy + uy * seg_e, line_w + 1.5, dark_col))
+                    $d = List.append($d, Canvas.line(fx + ux * $dist_s, fy + uy * $dist_s, fx + ux * seg_e, fy + uy * seg_e, line_w, col))
                 }
                 $dist_s = $dist_s + 10.0
             }
@@ -3203,9 +3204,11 @@ draw_target_guide = |acc, fx, fy, tx, ty, col, dark_col, tick, is_pass, charge| 
             tip_dist = min_f32(len - 11.0, 96.0)
             ax = fx + ux * tip_dist
             ay = fy + uy * tip_dist
-            $d = List.append($d, Canvas.alpha(0.92))
-            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 + px * 4.5, ay - uy * 6.0 + py * 4.5, 2.0, dark_col))
-            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 - px * 4.5, ay - uy * 6.0 - py * 4.5, 2.0, dark_col))
+            $d = List.append($d, Canvas.alpha(0.96))
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 + px * 4.5, ay - uy * 6.0 + py * 4.5, 3.0, dark_col))
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 - px * 4.5, ay - uy * 6.0 - py * 4.5, 3.0, dark_col))
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 + px * 4.5, ay - uy * 6.0 + py * 4.5, 1.5, col))
+            $d = List.append($d, Canvas.line(ax, ay, ax - ux * 6.0 - px * 4.5, ay - uy * 6.0 - py * 4.5, 1.5, col))
             $d = List.append($d, Canvas.alpha(1.0))
         } else {
             # Compact directional pointer chevron near active skater pointing toward next switch target
@@ -3694,8 +3697,8 @@ render_arena_world = |m, is_replay| {
                         csy,
                         ptgt.x + sh_x,
                         ptgt.y - cam_y + 4.0,
-                        Color.rgb(66, 240, 148),
-                        Color.rgb(16, 138, 82),
+                        Color.btn_b,
+                        Color.rgb(168, 120, 12),
                         m.tick,
                         True,
                         p_charge,
@@ -3711,8 +3714,8 @@ render_arena_world = |m, is_replay| {
                         csy,
                         sw.x + sh_x,
                         sw.y - cam_y + 4.0,
-                        Color.rgb(255, 214, 58),
-                        Color.rgb(176, 118, 12),
+                        Color.btn_b,
+                        Color.rgb(168, 120, 12),
                         m.tick,
                         False,
                         0.0,
@@ -3721,13 +3724,14 @@ render_arena_world = |m, is_replay| {
             }
         }
 
-        # Primed One-Timer receiver star!
+        # Primed One-Timer receiver star (Yellow B in-flight, Red A when one-timer primed!)
         if m.puck.pass_target_id >= 0 and m.puck.pass_target_id < 3 and m.puck.pass_timer > 0.0 {
             rec = get_skater(m.skaters, i32_to_u32(m.puck.pass_target_id))
             if rec.id != m.controlled_id {
                 rsy = rec.y - cam_y + 4.0
-                rcol = if rec.one_timer_primed { Color.rgb(255, 92, 146) } else { Color.rgb(72, 240, 148) }
-                $d = draw_ice_star($d, rec.x + sh_x, rsy, rcol, Color.rgb(18, 92, 68), rec.one_timer_primed)
+                rcol = if rec.one_timer_primed { Color.btn_a } else { Color.btn_b }
+                rrim = if rec.one_timer_primed { Color.rgb(156, 26, 36) } else { Color.rgb(168, 120, 12) }
+                $d = draw_ice_star($d, rec.x + sh_x, rsy, rcol, rrim, rec.one_timer_primed)
             }
         }
 
