@@ -160,6 +160,8 @@ Puck : {
     pass_aim_y : F32,
     shot_power : F32, # 0..1 for motion trail intensity
     is_one_timer_shot : Bool,
+    icing_armed_team : I32, # -1 = none, 0 = Home shot/passed from behind red line, 1 = Away
+    icing_origin_x : F32,
 }
 
 TrailPt : {
@@ -230,6 +232,8 @@ Model : {
     shake_t : F32,
     shake_mag : F32,
     crowd_hype : F32,
+    cheer_active : Bool, # Fans cheer continuously after a goal until the next puck drop!
+    cheer_pulse_t : F32,
     goal_light_t : F32,
     goal_light_top : Bool,
     banner_title : Str,
@@ -860,13 +864,30 @@ hockey_audio = Audio.full_bank({
                 sfx_tone("noise", 1100.0, 320.0, 0.07, 0.18, 0.0),
             ],
         ),
-        # Iconic deep NHL arena goal horn + crowd roar!
+        # Iconic deep NHL arena goal horn (double brass blast!) + initial crowd eruption
         Audio.sfx(
             "goal_horn",
             [
-                sfx_tone("sawtooth", 116.5, 115.0, 0.72, 0.36, 0.0),
-                sfx_tone("sawtooth", 146.8, 145.5, 0.72, 0.30, 0.0),
-                sfx_tone("noise", 1800.0, 1400.0, 0.85, 0.22, 0.05),
+                # Blast 1 (heavy 3-horn chord + low sub rumble)
+                sfx_tone("sawtooth", 58.3, 57.6, 0.92, 0.30, 0.0),
+                sfx_tone("sawtooth", 116.5, 115.0, 0.92, 0.42, 0.0),
+                sfx_tone("sawtooth", 146.8, 145.4, 0.92, 0.34, 0.0),
+                sfx_tone("square", 174.6, 173.2, 0.88, 0.22, 0.0),
+                # Blast 2 (classic arena follow-up honk!)
+                sfx_tone("sawtooth", 58.3, 57.4, 0.82, 0.28, 1.04),
+                sfx_tone("sawtooth", 116.5, 114.6, 0.82, 0.40, 1.04),
+                sfx_tone("sawtooth", 146.8, 145.0, 0.82, 0.32, 1.04),
+                sfx_tone("square", 174.6, 172.8, 0.78, 0.20, 1.04),
+                # Immediate arena roar swell
+                sfx_tone("noise", 2200.0, 1300.0, 0.95, 0.24, 0.04),
+            ],
+        ),
+        # Continuous arena crowd cheering roar (looped until puck drop!)
+        Audio.sfx(
+            "crowd_cheer",
+            [
+                sfx_tone("noise", 1900.0, 1450.0, 0.68, 0.20, 0.0),
+                sfx_tone("noise", 1350.0, 2150.0, 0.58, 0.16, 0.22),
             ],
         ),
         # End of period arena buzzer
@@ -1290,6 +1311,8 @@ empty_puck = |x, y| {
     pass_aim_y: y,
     shot_power: 0.0,
     is_one_timer_shot: False,
+    icing_armed_team: -1,
+    icing_origin_x: x,
 }
 
 init : { seed : U32, theme : Color.Theme, epoch_ms : I64, saved : Str } -> Model
@@ -1321,6 +1344,8 @@ init = |flags| {
         shake_t: 0.0,
         shake_mag: 0.0,
         crowd_hype: 0.0,
+        cheer_active: False,
+        cheer_pulse_t: 0.0,
         goal_light_t: 0.0,
         goal_light_top: True,
         banner_title: "",
@@ -1388,6 +1413,8 @@ start_new_match = |m| {
         shake_t: 0.0,
         shake_mag: 0.0,
         crowd_hype: 0.25,
+        cheer_active: False,
+        cheer_pulse_t: 0.0,
         goal_light_t: 0.0,
         banner_title: "1ST PERIOD FACEOFF",
         banner_sub: "TAP A OR B ON DROP!",
@@ -1781,36 +1808,48 @@ ai_home_target = |s, puck, team_has_puck| {
         }
 
     if team_has_puck {
-        # Wide-open 3-on-3 offensive spacing! Teammates streak into opposite-side one-timer lanes!
-        match s.role {
-            LW => {
-                tx = if puck.x > rink_cx { rink_cx - 66.0 } else { rink_cx + 52.0 }
-                ty = clamp_f32(top_goal_y + 22.0, bot_goal_y - 22.0, puck.y + atk_dir * 42.0)
-                { x: tx, y: ty }
+        # Wide-open 3-on-3 offensive spacing! Teammates streak into opposite-side one-timer lanes
+        # while holding the attacking blue line onside until the puck crosses!
+        raw =
+            match s.role {
+                LW => {
+                    tx = if puck.x > rink_cx { rink_cx - 66.0 } else { rink_cx + 52.0 }
+                    ty = clamp_f32(top_goal_y + 22.0, bot_goal_y - 22.0, puck.y + atk_dir * 42.0)
+                    { x: tx, y: ty }
+                }
+                RW => {
+                    tx = if puck.x < rink_cx { rink_cx + 66.0 } else { rink_cx - 52.0 }
+                    ty = clamp_f32(top_goal_y + 22.0, bot_goal_y - 22.0, puck.y + atk_dir * 42.0)
+                    { x: tx, y: ty }
+                }
+                C => {
+                    # Drive far-side slot / backdoor for explosive cross-ice one-timers!
+                    tx = if puck.x < rink_cx { rink_cx + 62.0 } else { rink_cx - 62.0 }
+                    ty = clamp_f32(top_goal_y + 26.0, bot_goal_y - 26.0, puck.y + atk_dir * 38.0)
+                    { x: tx, y: ty }
+                }
+                LD => {
+                    ty = clamp_f32(top_goal_y + 76.0, bot_goal_y - 76.0, puck.y - atk_dir * 58.0)
+                    { x: rink_cx - 42.0, y: ty }
+                }
+                RD => {
+                    # Trail cleanly in high slot / opposite point for bombs or quick backcheck!
+                    tx = rink_cx + clamp_f32(-52.0, 52.0, (rink_cx - puck.x) * 0.45)
+                    ty = clamp_f32(top_goal_y + 72.0, bot_goal_y - 72.0, puck.y - atk_dir * 54.0)
+                    { x: tx, y: ty }
+                }
+                G => { x: rink_cx, y: own_goal_y + atk_dir * 16.0 }
             }
-            RW => {
-                tx = if puck.x < rink_cx { rink_cx + 66.0 } else { rink_cx - 52.0 }
-                ty = clamp_f32(top_goal_y + 22.0, bot_goal_y - 22.0, puck.y + atk_dir * 42.0)
-                { x: tx, y: ty }
+        # Hold the offensive blue line onside until the puck actually enters the zone!
+        safe_y =
+            if s.team == 0 and !is_goalie(s.role) and puck.y >= top_blue_y {
+                max_f32(top_blue_y + 10.0, raw.y)
+            } else if s.team == 1 and !is_goalie(s.role) and puck.y <= bot_blue_y {
+                min_f32(bot_blue_y - 10.0, raw.y)
+            } else {
+                raw.y
             }
-            C => {
-                # Drive far-side slot / backdoor for explosive cross-ice one-timers!
-                tx = if puck.x < rink_cx { rink_cx + 62.0 } else { rink_cx - 62.0 }
-                ty = clamp_f32(top_goal_y + 26.0, bot_goal_y - 26.0, puck.y + atk_dir * 38.0)
-                { x: tx, y: ty }
-            }
-            LD => {
-                ty = clamp_f32(top_goal_y + 76.0, bot_goal_y - 76.0, puck.y - atk_dir * 58.0)
-                { x: rink_cx - 42.0, y: ty }
-            }
-            RD => {
-                # Trail cleanly in high slot / opposite point for bombs or quick backcheck!
-                tx = rink_cx + clamp_f32(-52.0, 52.0, (rink_cx - puck.x) * 0.45)
-                ty = clamp_f32(top_goal_y + 72.0, bot_goal_y - 72.0, puck.y - atk_dir * 54.0)
-                { x: tx, y: ty }
-            }
-            G => { x: rink_cx, y: own_goal_y + atk_dir * 16.0 }
-        }
+        { x: raw.x, y: safe_y }
     } else {
         # Crisp 3-on-3 defensive coverage: RD guards the middle slot, forwards cover wings!
         match s.role {
@@ -1874,6 +1913,17 @@ update = |m, pad, dt_ms| {
     if $m.crowd_hype > 0.0 { $m = { ..$m, crowd_hype: max_f32(0.0, $m.crowd_hype - dt * 0.28) } }
     if $m.goal_light_t > 0.0 { $m = { ..$m, goal_light_t: max_f32(0.0, $m.goal_light_t - dt) } }
     if $m.banner_t > 0.0 { $m = { ..$m, banner_t: max_f32(0.0, $m.banner_t - dt) } }
+
+    # Sustained post-goal crowd cheering until the next puck drop!
+    if $m.cheer_active and ($m.screen == GoalCeleb or $m.screen == Faceoff) {
+        nc = $m.cheer_pulse_t - dt
+        if nc <= 0.0 {
+            $sfx = List.append($sfx, "crowd_cheer")
+            $m = { ..$m, crowd_hype: 1.0, cheer_pulse_t: 0.66 }
+        } else {
+            $m = { ..$m, crowd_hype: 1.0, cheer_pulse_t: nc }
+        }
+    }
 
     # Update particles in all screens
     var $next_parts = []
@@ -1964,7 +2014,7 @@ update = |m, pad, dt_ms| {
                     $m = start_new_match($m)
                     $sfx = List.append($sfx, "whistle")
                 } else {
-                    $m = { ..$m, screen: Menu, menu_row: 4 }
+                    $m = { ..$m, screen: Menu, menu_row: 4, cheer_active: False, cheer_pulse_t: 0.0 }
                     $sfx = List.append($sfx, "ui_back")
                 }
             }
@@ -2009,14 +2059,16 @@ update = |m, pad, dt_ms| {
                 player_try = a_edge or b_edge
 
                 if in_window and player_try {
-                    # Human wins the faceoff cleanly back to LD/RD!
+                    # Human wins the faceoff cleanly back to LD/RD! Puck dropped -> silence goal cheer!
                     dir_x = if pad.right { 1.0 } else if pad.left { -1.0 } else { -0.35 }
                     p = $m.puck
                     st = $m.stats
                     $m = {
                         ..$m,
                         screen: Playing,
-                        puck: { ..p, vx: dir_x * 95.0, vy: 125.0, pickup_cd: 0.14, owner_id: -1 },
+                        cheer_active: False,
+                        cheer_pulse_t: 0.0,
+                        puck: { ..p, vx: dir_x * 95.0, vy: 125.0, pickup_cd: 0.14, owner_id: -1, icing_armed_team: -1 },
                         stats: { ..st, home_fow: st.home_fow + 1 },
                         banner_title: "DRAW WON!",
                         banner_sub: "",
@@ -2025,7 +2077,7 @@ update = |m, pad, dt_ms| {
                     }
                     $sfx = List.append($sfx, "pass")
                 } else if nt <= 0.0 {
-                    # Puck drops! CPU chance based on difficulty
+                    # Puck drops! CPU chance based on difficulty — goal cheer ends on puck drop!
                     $m = { ..$m, rng: next_rng($m.rng) }
                     roll = rng_unit($m.rng)
                     cpu_thresh = if $m.difficulty == 0 { 0.35 } else if $m.difficulty == 1 { 0.55 } else { 0.72 }
@@ -2035,21 +2087,25 @@ update = |m, pad, dt_ms| {
                         $m = {
                             ..$m,
                             screen: Playing,
-                            puck: { ..p, vx: (roll - 0.3) * 85.0, vy: -120.0, pickup_cd: 0.14, owner_id: -1 },
+                            cheer_active: False,
+                            cheer_pulse_t: 0.0,
+                            puck: { ..p, vx: (roll - 0.3) * 85.0, vy: -120.0, pickup_cd: 0.14, owner_id: -1, icing_armed_team: -1 },
                             stats: { ..st, away_fow: st.away_fow + 1 },
                         }
                     } else {
                         $m = {
                             ..$m,
                             screen: Playing,
-                            puck: { ..p, vx: (roll - 0.5) * 90.0, vy: 115.0, pickup_cd: 0.14, owner_id: -1 },
+                            cheer_active: False,
+                            cheer_pulse_t: 0.0,
+                            puck: { ..p, vx: (roll - 0.5) * 90.0, vy: 115.0, pickup_cd: 0.14, owner_id: -1, icing_armed_team: -1 },
                             stats: { ..st, home_fow: st.home_fow + 1 },
                         }
                     }
                     $sfx = List.append($sfx, "pass")
                 }
             }
-            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: "ice_drive" }
+            { model: { ..$m, prev_pad: pad }, sfx: $sfx, music: if $m.cheer_active { "goal_chant" } else { "ice_drive" } }
         }
 
         GoalCeleb => {
@@ -2085,6 +2141,8 @@ update = |m, pad, dt_ms| {
                     $m = {
                         ..$m,
                         screen: GameOver,
+                        cheer_active: False,
+                        cheer_pulse_t: 0.0,
                         career_wins: if won { $m.career_wins + 1 } else { $m.career_wins },
                         career_losses: if won { $m.career_losses } else { $m.career_losses + 1 },
                         save_dirty: True,
@@ -2300,6 +2358,9 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 sp = team_spec($m.home_team)
                 shot_bonus = 1.0 + (sp.sht_stat.to_f32() - 3.0) * 0.05
                 spd = (255.0 + charge * 185.0) * shot_bonus * (0.85 + active_stam * 0.15)
+                svx = (dx / d) * spd
+                svy = (dy / d) * spd
+                arm_ice = if ctrl.y > rink_cy + 4.0 and svy < -30.0 { 0.I32 } else { -1.I32 }
                 p = $m.puck
                 st = $m.stats
                 $m = {
@@ -2308,8 +2369,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                         ..p,
                         x: ctrl.x + (dx / d) * 10.0,
                         y: ctrl.y + (dy / d) * 10.0,
-                        vx: (dx / d) * spd,
-                        vy: (dy / d) * spd,
+                        vx: svx,
+                        vy: svy,
                         owner_id: -1,
                         last_touch_id: u32_to_i32(ctrl.id),
                         last_team: 0,
@@ -2318,6 +2379,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                         pass_timer: 0.0,
                         shot_power: power,
                         is_one_timer_shot: False,
+                        icing_armed_team: arm_ice,
+                        icing_origin_x: ctrl.x,
                     },
                     skaters: set_skater($m.skaters, ctrl.id, { ..ctrl, windup_t: 0.0, shoot_anim_t: 0.24, dir_x: dx / d, dir_y: dy / d }),
                     stats: if !is_goalie(ctrl.role) and ctrl.y < bot_blue_y { { ..st, home_sog: st.home_sog + 1 } } else { st },
@@ -2342,6 +2405,9 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     dx = lead.x - ctrl.x
                     dy = lead.y - ctrl.y
                     d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
+                    pvx = (dx / d) * spd
+                    pvy = (dy / d) * spd
+                    arm_ice = if ctrl.y > rink_cy + 4.0 and pvy < -30.0 { 0.I32 } else { -1.I32 }
                     st = $m.stats
                     $m = {
                         ..$m,
@@ -2350,8 +2416,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                             x: ctrl.x + (dx / d) * 10.0,
                             y: ctrl.y + (dy / d) * 10.0,
                             z: sauce_z,
-                            vx: (dx / d) * spd,
-                            vy: (dy / d) * spd,
+                            vx: pvx,
+                            vy: pvy,
                             vz: sauce_vz,
                             owner_id: -1,
                             last_touch_id: u32_to_i32(ctrl.id),
@@ -2363,6 +2429,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                             pass_aim_y: lead.y,
                             shot_power: 0.25 + p_charge * 0.55,
                             is_one_timer_shot: False,
+                            icing_armed_team: arm_ice,
+                            icing_origin_x: ctrl.x,
                         },
                         controlled_id: i32_to_u32(tgt_i),
                         manual_goalie: False,
@@ -2375,9 +2443,25 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     ux = if move.x.abs() + move.y.abs() > 0.2 { move.x } else { 0.0 }
                     uy = if move.x.abs() + move.y.abs() > 0.2 { move.y } else { -1.0 }
                     spd = 195.0 + p_charge * 135.0
+                    dvx = ux * spd
+                    dvy = uy * spd
+                    arm_ice = if ctrl.y > rink_cy + 4.0 and dvy < -30.0 { 0.I32 } else { -1.I32 }
                     $m = {
                         ..$m,
-                        puck: { ..p, z: sauce_z, vx: ux * spd, vy: uy * spd, vz: sauce_vz, owner_id: -1, pickup_cd: 0.18, shot_power: 0.25 + p_charge * 0.50 },
+                        puck: {
+                            ..p,
+                            z: sauce_z,
+                            vx: dvx,
+                            vy: dvy,
+                            vz: sauce_vz,
+                            owner_id: -1,
+                            last_touch_id: u32_to_i32(ctrl.id),
+                            last_team: 0,
+                            pickup_cd: 0.18,
+                            shot_power: 0.25 + p_charge * 0.50,
+                            icing_armed_team: arm_ice,
+                            icing_origin_x: ctrl.x,
+                        },
                     }
                     $sfx = List.append($sfx, "pass")
                 }
@@ -2675,12 +2759,15 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                         dy = (bot_goal_y + 6.0) - $sk.y
                         d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
                         spd = (275.0 + away_sp.sht_stat.to_f32() * 14.0) * (0.9 + diff_scale * 0.1)
+                        cvx = (dx / d) * spd
+                        cvy = (dy / d) * spd
+                        c_ice = if $sk.y < rink_cy - 4.0 and cvy > 30.0 { 1.I32 } else { -1.I32 }
                         $puck = {
                             ..$puck,
                             x: $sk.x + (dx / d) * 10.0,
                             y: $sk.y + (dy / d) * 10.0,
-                            vx: (dx / d) * spd,
-                            vy: (dy / d) * spd,
+                            vx: cvx,
+                            vy: cvy,
                             owner_id: -1,
                             last_touch_id: u32_to_i32($sk.id),
                             last_team: 1,
@@ -2688,6 +2775,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                             pass_target_id: -1,
                             shot_power: 0.72,
                             is_one_timer_shot: False,
+                            icing_armed_team: c_ice,
+                            icing_origin_x: $sk.x,
                         }
                         $sk = { ..$sk, shoot_anim_t: 0.24, dir_x: dx / d, dir_y: dy / d }
                         $stats = { ..$stats, away_sog: $stats.away_sog + 1 }
@@ -2701,13 +2790,16 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                             dx = lead.x - $sk.x
                             dy = lead.y - $sk.y
                             d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
+                            cpvx = (dx / d) * 225.0
+                            cpvy = (dy / d) * 225.0
+                            cp_ice = if $sk.y < rink_cy - 4.0 and cpvy > 30.0 { 1.I32 } else { -1.I32 }
                             $puck = {
                                 ..$puck,
                                 x: $sk.x + (dx / d) * 10.0,
                                 y: $sk.y + (dy / d) * 10.0,
                                 z: 0.0,
-                                vx: (dx / d) * 225.0,
-                                vy: (dy / d) * 225.0,
+                                vx: cpvx,
+                                vy: cpvy,
                                 vz: 0.0,
                                 owner_id: -1,
                                 last_touch_id: u32_to_i32($sk.id),
@@ -2719,6 +2811,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                 pass_aim_y: lead.y,
                                 shot_power: 0.35,
                                 is_one_timer_shot: False,
+                                icing_armed_team: cp_ice,
+                                icing_origin_x: $sk.x,
                             }
                             $sk = { ..$sk, shoot_anim_t: 0.15 }
                             $stats = { ..$stats, away_pass: $stats.away_pass + 1 }
@@ -2920,8 +3014,9 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
         }
 
         # ------------------------------------------------------------------
-        # E. Puck Physics, Goalie Saves, Pickups, One-Timers & GOALS!
+        # E. Puck Physics, Goalie Saves, Pickups, One-Timers, Offside, Icing & GOALS!
         # ------------------------------------------------------------------
+        puck_prev_y = $puck.y
         $puck = {
             ..$puck,
             pickup_cd: max_f32(0.0, $puck.pickup_cd - dt),
@@ -2930,12 +3025,13 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
 
         var $scored_team = -1.I32
         var $goalie_froze = -1.I32
+        var $icing_team = -1.I32
 
         if $puck.owner_id >= 0 {
             # Puck rides smoothly on the carrier's stick blade!
             carrier = get_skater($sep_skaters, i32_to_u32($puck.owner_id))
             if carrier.knockdown_t > 0.0 {
-                $puck = { ..$puck, owner_id: -1, pickup_cd: 0.25 }
+                $puck = { ..$puck, owner_id: -1, pickup_cd: 0.25, icing_armed_team: -1 }
             } else {
                 stick_off = if is_goalie(carrier.role) { 9.0 } else { 10.5 }
                 $puck = {
@@ -2947,13 +3043,14 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     vy: carrier.vy,
                     vz: 0.0,
                     shot_power: 0.0,
+                    icing_armed_team: -1,
                 }
             }
         } else {
-            # Free puck on the ice — sub-step 2x for crisp goal-line & post collision!
+            # Free puck on the ice — sub-step 2x for crisp goal-line, icing & post collision!
             var $sub = 0.U32
             sub_dt = dt * 0.5
-            while $sub < 2 and $scored_team < 0 and $puck.owner_id < 0 {
+            while $sub < 2 and $scored_team < 0 and $icing_team < 0 and $puck.owner_id < 0 {
                 old_y = $puck.y
                 nx_p = $puck.x + $puck.vx * sub_dt
                 ny_p = $puck.y + $puck.vy * sub_dt
@@ -2964,10 +3061,18 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 in_mouth = nx_p > (rink_cx - goal_half_w + 2.5) and nx_p < (rink_cx + goal_half_w - 2.5)
                 if in_mouth and old_y >= top_goal_y and ny_p < top_goal_y and $puck.vy < 0.0 {
                     $scored_team = 0 # Home scored in top net!
-                    $puck = { ..$puck, x: nx_p, y: top_goal_y - 9.0, vx: $puck.vx * 0.15, vy: $puck.vy * 0.15 }
+                    $puck = { ..$puck, x: nx_p, y: top_goal_y - 9.0, vx: $puck.vx * 0.15, vy: $puck.vy * 0.15, icing_armed_team: -1 }
                 } else if in_mouth and old_y <= bot_goal_y and ny_p > bot_goal_y and $puck.vy > 0.0 {
                     $scored_team = 1 # Away scored in bottom net!
-                    $puck = { ..$puck, x: nx_p, y: bot_goal_y + 9.0, vx: $puck.vx * 0.15, vy: $puck.vy * 0.15 }
+                    $puck = { ..$puck, x: nx_p, y: bot_goal_y + 9.0, vx: $puck.vx * 0.15, vy: $puck.vy * 0.15, icing_armed_team: -1 }
+                } else if $puck.icing_armed_team == 0 and old_y >= top_goal_y and ny_p < top_goal_y and $puck.vy < 0.0 {
+                    # Home launched puck from behind center red line across opposing goal line untouched -> ICING!
+                    $icing_team = 0
+                    $puck = { ..$puck, x: nx_p, y: ny_p, icing_armed_team: -1 }
+                } else if $puck.icing_armed_team == 1 and old_y <= bot_goal_y and ny_p > bot_goal_y and $puck.vy > 0.0 {
+                    # Away launched puck from behind center red line across Home goal line untouched -> ICING!
+                    $icing_team = 1
+                    $puck = { ..$puck, x: nx_p, y: ny_p, icing_armed_team: -1 }
                 } else {
                     # Rink boards + net cage + goalposts
                     bc = collide_rink_boards(nx_p, ny_p, $puck.vx, $puck.vy, 3.0, 0.78)
@@ -2993,20 +3098,25 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     }
                     # Ice friction (slightly less drag while airborne on a saucer pass!)
                     drag = if nz_p > 0.2 { 0.997 } else { 0.991 }
+                    nvx_p = nb.vx * drag
+                    nvy_p = nb.vy * drag
+                    still_moving = (nvx_p * nvx_p + nvy_p * nvy_p) > 900.0
+                    keep_icing = if (nt.hit_post or nb.hit_post or !still_moving) { -1.I32 } else { $puck.icing_armed_team }
                     $puck = {
                         ..$puck,
                         x: nb.x,
                         y: nb.y,
                         z: nz_p,
-                        vx: nb.vx * drag,
-                        vy: nb.vy * drag,
+                        vx: nvx_p,
+                        vy: nvy_p,
                         vz: nvz_p,
                         shot_power: max_f32(0.0, $puck.shot_power - sub_dt * 1.1),
+                        icing_armed_team: keep_icing,
                     }
                 }
 
                 # Check Goalie Saves & Skater Pickups / One-Timers!
-                if $scored_team < 0 {
+                if $scored_team < 0 and $icing_team < 0 {
                     p_spd = ($puck.vx * $puck.vx + $puck.vy * $puck.vy).sqrt()
                     for sk in $sep_skaters {
                         if $puck.owner_id < 0 and sk.knockdown_t <= 0.0 {
@@ -3032,10 +3142,11 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                         # Goalie catches/freezes slow shot -> defensive zone faceoff!
                                         if sk.team == 0 {
                                             # Home goalie catches & hands off immediately if manual or kicks out
-                                            $puck = { ..$puck, owner_id: u32_to_i32(sk.id), last_touch_id: u32_to_i32(sk.id), last_team: 0, shot_power: 0.0 }
+                                            $puck = { ..$puck, owner_id: u32_to_i32(sk.id), last_touch_id: u32_to_i32(sk.id), last_team: 0, shot_power: 0.0, icing_armed_team: -1 }
                                             $sfx = List.append($sfx, "save")
                                         } else {
                                             $goalie_froze = u32_to_i32(sk.team)
+                                            $puck = { ..$puck, icing_armed_team: -1 }
                                             $sfx = List.append($sfx, "save")
                                         }
                                     } else {
@@ -3051,6 +3162,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                             last_team: u32_to_i32(sk.team),
                                             shot_power: 0.25,
                                             is_one_timer_shot: False,
+                                            icing_armed_team: -1,
                                         }
                                         $sep_skaters = set_skater($sep_skaters, sk.id, { ..sk, lunge_t: 0.28, flash_t: 0.12 })
                                         $sfx = List.append($sfx, "save")
@@ -3082,13 +3194,15 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                         dy = (top_goal_y - 8.0) - sk.y
                                         dm = max_f32(1.0, (dx * dx + dy * dy).sqrt())
                                         spd = 435.0
+                                        ot_vy = (dy / dm) * spd
+                                        ot_ice = if sk.y > rink_cy + 4.0 and ot_vy < -30.0 { 0.I32 } else { -1.I32 }
                                         $puck = {
                                             ..$puck,
                                             x: sk.x + (dx / dm) * 10.0,
                                             y: sk.y + (dy / dm) * 10.0,
                                             z: 0.0,
                                             vx: (dx / dm) * spd,
-                                            vy: (dy / dm) * spd,
+                                            vy: ot_vy,
                                             vz: 0.0,
                                             owner_id: -1,
                                             last_touch_id: u32_to_i32(sk.id),
@@ -3098,6 +3212,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                             pass_timer: 0.0,
                                             shot_power: 1.0,
                                             is_one_timer_shot: True,
+                                            icing_armed_team: ot_ice,
+                                            icing_origin_x: sk.x,
                                         }
                                         $sep_skaters = set_skater($sep_skaters, sk.id, { ..sk, one_timer_primed: False, windup_t: 0.0, shoot_anim_t: 0.30, flash_t: 0.18 })
                                         $stats = { ..$stats, home_sog: $stats.home_sog + 1, home_1t: $stats.home_1t + 1 }
@@ -3119,6 +3235,7 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                                             pass_timer: 0.0,
                                             shot_power: 0.0,
                                             is_one_timer_shot: False,
+                                            icing_armed_team: -1,
                                         }
                                         if sk.team == 0 {
                                             $m = { ..$m, controlled_id: sk.id, manual_goalie: False }
@@ -3176,6 +3293,28 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
             $m = { ..$m, replay_rec_tick: $m.replay_rec_tick + 1 }
         }
 
+        # Check OFFSIDE: attacking puck crosses offensive blue line while a teammate is already ahead!
+        var $offside_team = -1.I32
+        if $scored_team < 0 and $goalie_froze < 0 and $icing_team < 0 {
+            home_entering = puck_prev_y >= top_blue_y and $puck.y < top_blue_y and (($puck.owner_id >= 0 and $puck.owner_id < 4) or ($puck.owner_id < 0 and $puck.last_team == 0))
+            away_entering = puck_prev_y <= bot_blue_y and $puck.y > bot_blue_y and ($puck.owner_id >= 4 or ($puck.owner_id < 0 and $puck.last_team == 1))
+            if home_entering {
+                for osk in $sep_skaters {
+                    is_carrier = u32_to_i32(osk.id) == $puck.owner_id or ($puck.owner_id < 0 and u32_to_i32(osk.id) == $puck.last_touch_id)
+                    if osk.team == 0 and !is_goalie(osk.role) and !is_carrier and osk.y < top_blue_y - 6.0 {
+                        $offside_team = 0
+                    }
+                }
+            } else if away_entering {
+                for osk in $sep_skaters {
+                    is_carrier = u32_to_i32(osk.id) == $puck.owner_id or ($puck.owner_id < 0 and u32_to_i32(osk.id) == $puck.last_touch_id)
+                    if osk.team == 1 and !is_goalie(osk.role) and !is_carrier and osk.y > bot_blue_y + 6.0 {
+                        $offside_team = 1
+                    }
+                }
+            }
+        }
+
         # Handle Goal Scored!
         if $scored_team >= 0 {
             scorer_id = if $puck.last_touch_id >= 0 { i32_to_u32($puck.last_touch_id) } else if $scored_team == 0 { 0 } else { 4 }
@@ -3184,7 +3323,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
             tag = if $puck.is_one_timer_shot { " ONE-TIMER!" } else { "" }
             sub_txt = "${scorer_team_code} #${U32.to_str(scorer.num)} ${scorer.name}${tag}"
             $sfx = List.append($sfx, "goal_horn")
-            $sfx = List.append($sfx, Audio.rumble(170))
+            $sfx = List.append($sfx, "crowd_cheer")
+            $sfx = List.append($sfx, Audio.rumble(220))
             {
                 model: {
                     ..$m,
@@ -3198,6 +3338,8 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     goal_light_t: 2.8,
                     goal_light_top: $scored_team == 0,
                     crowd_hype: 1.0,
+                    cheer_active: True,
+                    cheer_pulse_t: 0.72,
                     shake_t: 0.35,
                     shake_mag: 4.0,
                     banner_title: "GOAL!!",
@@ -3207,13 +3349,37 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 },
                 sfx: $sfx,
             }
+        } else if $offside_team >= 0 {
+            # Offside stoppage -> neutral-zone faceoff outside attacking blue line!
+            fx = if $puck.x < rink_cx { 112.0 } else { 272.0 }
+            fy = if $offside_team == 0 { 248.0 } else { 408.0 }
+            $sfx = List.append($sfx, "whistle")
+            {
+                model: setup_faceoff({ ..$m, cheer_active: False, cheer_pulse_t: 0.0 }, fx, fy, "OFFSIDE!", "NEUTRAL ZONE FACEOFF", Color.rgb(255, 174, 56)),
+                sfx: $sfx,
+            }
+        } else if $icing_team >= 0 {
+            # Icing stoppage -> defensive-zone faceoff (offending team cannot change lines!)
+            fx = if $puck.icing_origin_x < rink_cx { 112.0 } else { 272.0 }
+            fy = if $icing_team == 0 { 504.0 } else { 152.0 }
+            m_ice = if $icing_team == 0 {
+                { ..$m, pending_line: $m.active_line, cheer_active: False, cheer_pulse_t: 0.0 }
+            } else {
+                { ..$m, cheer_active: False, cheer_pulse_t: 0.0 }
+            }
+            ice_sub = if $icing_team == 0 { "DEFENSIVE ZONE - NO CHANGE" } else { "OFFENSIVE ZONE FACEOFF" }
+            $sfx = List.append($sfx, "whistle")
+            {
+                model: setup_faceoff(m_ice, fx, fy, "ICING!", ice_sub, Color.rgb(255, 114, 72)),
+                sfx: $sfx,
+            }
         } else if $goalie_froze >= 0 {
             # Goalie froze puck -> end-zone faceoff!
             fx = if $puck.x < rink_cx { 112.0 } else { 272.0 }
             fy = if $goalie_froze == 1 { 152.0 } else { 504.0 }
             $sfx = List.append($sfx, "whistle")
             {
-                model: setup_faceoff($m, fx, fy, "PUCK FROZEN!", "ZONE FACEOFF", Color.rgb(255, 214, 72)),
+                model: setup_faceoff({ ..$m, cheer_active: False, cheer_pulse_t: 0.0 }, fx, fy, "PUCK FROZEN!", "ZONE FACEOFF", Color.rgb(255, 214, 72)),
                 sfx: $sfx,
             }
         } else {
@@ -3530,7 +3696,8 @@ render_arena_world = |m, is_replay| {
         home_sp.primary,
         away_sp.primary,
     ]
-    hype_amp = if m.crowd_hype > 0.35 { 2.0 } else { 0.0 }
+    hype_amp = if m.cheer_active { 2.5 } else if m.crowd_hype > 0.35 { 1.5 } else { 0.0 }
+    cheer_div = if m.cheer_active { 3.U32 } else { 4.U32 }
     start_row = (floor_i32(cam_y) // 10) * 10
     var $wy = start_row.to_f32()
     while $wy < cam_y + screen_h + 12.0 {
@@ -3543,7 +3710,7 @@ render_arena_world = |m, is_replay| {
         if !in_left_bench {
             for col_x in [4.0, 14.0, 24.0] {
                 ci = (row_i * 7 + round_u32(col_x) * 3) % 7
-                hop = if hype_amp > 0.0 and ((m.tick // 4 + ci) % 2 == 0) { -1.5 } else { 0.0 }
+                hop = if hype_amp > 0.0 and ((m.tick // cheer_div + ci) % 2 == 0) { -hype_amp } else { 0.0 }
                 col = match List.get(crowd_cols, ci.to_u64()) {
                     Ok(c) => c
                     Err(_) => Color.rgb(220, 220, 230)
@@ -3555,7 +3722,7 @@ render_arena_world = |m, is_replay| {
         if !in_right_box {
             for col_x in [356.0, 366.0, 376.0] {
                 ci = (row_i * 11 + round_u32(col_x) * 5) % 7
-                hop = if hype_amp > 0.0 and ((m.tick // 4 + ci) % 2 == 0) { -1.5 } else { 0.0 }
+                hop = if hype_amp > 0.0 and ((m.tick // cheer_div + ci) % 2 == 0) { -hype_amp } else { 0.0 }
                 col = match List.get(crowd_cols, ci.to_u64()) {
                     Ok(c) => c
                     Err(_) => Color.rgb(220, 220, 230)
@@ -3569,7 +3736,7 @@ render_arena_world = |m, is_replay| {
             var $cx = 42.0
             while $cx < 342.0 {
                 ci = (row_i * 5 + round_u32($cx) * 3) % 7
-                hop = if hype_amp > 0.0 and ((m.tick // 4 + ci) % 2 == 0) { -1.5 } else { 0.0 }
+                hop = if hype_amp > 0.0 and ((m.tick // cheer_div + ci) % 2 == 0) { -hype_amp } else { 0.0 }
                 col = match List.get(crowd_cols, ci.to_u64()) {
                     Ok(c) => c
                     Err(_) => Color.rgb(220, 220, 230)
@@ -3851,14 +4018,13 @@ render_arena_world = |m, is_replay| {
                 if tgt_i >= 0 {
                     ptgt = get_skater(m.skaters, i32_to_u32(tgt_i))
                     p_charge = clamp_f32(0.0, 1.0, m.b_hold_t / 0.45)
-                    est_spd = 195.0 + p_charge * 145.0
-                    lead_pt = compute_pass_lead(ctrl, ptgt, est_spd)
+                    # Lead-passing is implied under the hood — show target directly on teammate!
                     $d = draw_target_guide(
                         $d,
                         csx,
                         csy,
-                        lead_pt.x + sh_x,
-                        lead_pt.y - cam_y + 4.0,
+                        ptgt.x + sh_x,
+                        ptgt.y - cam_y + 4.0,
                         Color.btn_b,
                         Color.rgb(168, 120, 12),
                         m.tick,
