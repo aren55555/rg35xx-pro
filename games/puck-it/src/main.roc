@@ -156,6 +156,8 @@ Puck : {
     pickup_cd : F32,
     pass_target_id : I32,
     pass_timer : F32,
+    pass_aim_x : F32,
+    pass_aim_y : F32,
     shot_power : F32, # 0..1 for motion trail intensity
     is_one_timer_shot : Bool,
 }
@@ -1284,6 +1286,8 @@ empty_puck = |x, y| {
     pickup_cd: 0.0,
     pass_target_id: -1,
     pass_timer: 0.0,
+    pass_aim_x: x,
+    pass_aim_y: y,
     shot_power: 0.0,
     is_one_timer_shot: False,
 }
@@ -1600,6 +1604,45 @@ find_pass_target = |skaters, passer, aim_x, aim_y| {
         }
     }
     $best_id
+}
+
+# Compute momentum-leading intercept point for a pass of speed `pass_spd` from passer to receiver
+compute_pass_lead : Skater, Skater, F32 -> { x : F32, y : F32 }
+compute_pass_lead = |passer, tgt, pass_spd| {
+    spd = max_f32(140.0, pass_spd)
+    d1 = dist(passer.x, passer.y, tgt.x, tgt.y)
+    t1 = clamp_f32(0.05, 0.72, d1 / spd)
+    lx1 = clamp_f32(rink_left + 20.0, rink_right - 20.0, tgt.x + tgt.vx * t1 * 0.78)
+    ly1 = clamp_f32(rink_top + 22.0, rink_bottom - 22.0, tgt.y + tgt.vy * t1 * 0.78)
+    d2 = dist(passer.x, passer.y, lx1, ly1)
+    t2 = clamp_f32(0.05, 0.72, d2 / spd)
+    lx2 = clamp_f32(rink_left + 20.0, rink_right - 20.0, tgt.x + tgt.vx * t2 * 0.78)
+    ly2 = clamp_f32(rink_top + 22.0, rink_bottom - 22.0, tgt.y + tgt.vy * t2 * 0.78)
+    # Keep inside rounded corners too
+    inset = rink_inset_at_y(ly2)
+    fx = clamp_f32(rink_left + inset + 16.0, rink_right - inset - 16.0, lx2)
+    { x: fx, y: ly2 }
+}
+
+# Compute where a pass receiver should automagically skate to intercept an incoming puck cleanly
+compute_puck_intercept : Skater, Puck -> { x : F32, y : F32 }
+compute_puck_intercept = |sk, puck| {
+    p_spd = (puck.vx * puck.vx + puck.vy * puck.vy).sqrt()
+    if p_spd < 45.0 {
+        { x: puck.x, y: puck.y }
+    } else {
+        d_now = dist(sk.x, sk.y, puck.x, puck.y)
+        # Predict meeting point slightly ahead along the puck's live flight line
+        t_meet = clamp_f32(0.0, 0.30, d_now / (p_spd + 135.0))
+        proj_x = puck.x + puck.vx * t_meet
+        proj_y = puck.y + puck.vy * t_meet
+        # Blend smoothly with the initial momentum-lead aim spot when still far out
+        w_aim = clamp_f32(0.0, 0.45, (d_now - 26.0) / 140.0)
+        ix = proj_x * (1.0 - w_aim) + puck.pass_aim_x * w_aim
+        iy = clamp_f32(rink_top + 18.0, rink_bottom - 18.0, proj_y * (1.0 - w_aim) + puck.pass_aim_y * w_aim)
+        inset = rink_inset_at_y(iy)
+        { x: clamp_f32(rink_left + inset + 14.0, rink_right - inset - 14.0, ix), y: iy }
+    }
 }
 
 # Spawn ice-spray or hit sparks
@@ -2293,13 +2336,12 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 p = $m.puck
                 if tgt_i >= 0 {
                     tgt = get_skater($m.skaters, i32_to_u32(tgt_i))
-                    # Lead the receiver slightly!
-                    lead_x = tgt.x + tgt.vx * (0.16 + p_charge * 0.08)
-                    lead_y = tgt.y + tgt.vy * (0.16 + p_charge * 0.08)
-                    dx = lead_x - ctrl.x
-                    dy = lead_y - ctrl.y
-                    d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
                     spd = 195.0 + p_charge * 145.0
+                    # Factor receiver's live momentum & flight time to lead them cleanly into stride!
+                    lead = compute_pass_lead(ctrl, tgt, spd)
+                    dx = lead.x - ctrl.x
+                    dy = lead.y - ctrl.y
+                    d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
                     st = $m.stats
                     $m = {
                         ..$m,
@@ -2316,7 +2358,9 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                             last_team: 0,
                             pickup_cd: 0.14,
                             pass_target_id: tgt_i,
-                            pass_timer: 0.95,
+                            pass_timer: 1.15,
+                            pass_aim_x: lead.x,
+                            pass_aim_y: lead.y,
                             shot_power: 0.25 + p_charge * 0.55,
                             is_one_timer_shot: False,
                         },
@@ -2537,37 +2581,67 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                 ny = clamp_f32(min_gy, max_gy, $sk.y + $sk.vy * dt)
                 $sk = { ..$sk, x: nx, y: ny }
             } else if $sk.id == $m.controlled_id and !$m.manual_goalie {
-                # HUMAN CONTROLLED SKATER (Responsive 8-way with authentic ice glide!)
+                # HUMAN CONTROLLED SKATER (Responsive 8-way with ice glide + automagic pass-receive intercept!)
                 stat_spd = 122.0 + home_sp.spd_stat.to_f32() * 6.0
                 burst = if pad.y and $sk.stamina > 0.22 { 1.32 } else { 1.0 }
                 wind_slow = if $sk.windup_t > 0.05 { 0.78 } else { 1.0 }
                 max_spd = stat_spd * burst * wind_slow * (0.78 + $sk.stamina * 0.24)
+                is_receiving_pass = $puck.owner_id < 0 and $puck.pass_target_id == u32_to_i32($sk.id) and $puck.pass_timer > 0.0
 
-                has_input = move.x.abs() + move.y.abs() > 0.15
-                if has_input {
-                    accel = 520.0 * (if pad.y { 1.25 } else { 1.0 })
-                    # Sharp edge cut check -> kick up ice spray!
-                    cur_spd = ($sk.vx * $sk.vx + $sk.vy * $sk.vy).sqrt()
-                    if cur_spd > 75.0 {
-                        dot = ($sk.vx / cur_spd) * move.x + ($sk.vy / cur_spd) * move.y
-                        if dot < -0.25 and ($m.tick % 4 == 0) {
-                            spr = add_spray($parts, $sk.x, $sk.y + 6.0, -$sk.vx * 0.25, -$sk.vy * 0.25, 3, $rng)
-                            $parts = spr.list
-                            $rng = spr.rng
-                            $sfx = List.append($sfx, "skate_scrape")
+                if is_receiving_pass {
+                    # Automagically carve straight onto the puck's momentum-led arrival spot!
+                    ic = compute_puck_intercept($sk, $puck)
+                    idx = ic.x - $sk.x
+                    idy = ic.y - $sk.y
+                    idist = (idx * idx + idy * idy).sqrt()
+                    rec_spd = max_spd * 1.14
+                    if idist > 3.5 {
+                        ux = idx / idist
+                        uy = idy / idist
+                        # Allow light human nudge while keeping strong automagic puck tracking
+                        des_vx = (ux * min_f32(rec_spd, idist * 6.5)) * 0.85 + (move.x * max_spd) * 0.15
+                        des_vy = (uy * min_f32(rec_spd, idist * 6.5)) * 0.85 + (move.y * max_spd) * 0.15
+                        $sk = {
+                            ..$sk,
+                            vx: $sk.vx + (des_vx - $sk.vx) * min_f32(1.0, dt * 11.0),
+                            vy: $sk.vy + (des_vy - $sk.vy) * min_f32(1.0, dt * 11.0),
+                            dir_x: ux,
+                            dir_y: uy,
                         }
-                    }
-                    nvx = $sk.vx + move.x * accel * dt
-                    nvy = $sk.vy + move.y * accel * dt
-                    nmag = (nvx * nvx + nvy * nvy).sqrt()
-                    if nmag > max_spd {
-                        $sk = { ..$sk, vx: (nvx / nmag) * max_spd, vy: (nvy / nmag) * max_spd, dir_x: move.x, dir_y: move.y }
                     } else {
-                        $sk = { ..$sk, vx: nvx, vy: nvy, dir_x: move.x, dir_y: move.y }
+                        # Square up to face the incoming puck!
+                        pdx = $puck.x - $sk.x
+                        pdy = $puck.y - $sk.y
+                        pd = max_f32(1.0, (pdx * pdx + pdy * pdy).sqrt())
+                        $sk = { ..$sk, vx: $sk.vx * 0.86, vy: $sk.vy * 0.86, dir_x: pdx / pd, dir_y: pdy / pd }
                     }
                 } else {
-                    # Smooth icy glide friction
-                    $sk = { ..$sk, vx: $sk.vx * 0.962, vy: $sk.vy * 0.962 }
+                    has_input = move.x.abs() + move.y.abs() > 0.15
+                    if has_input {
+                        accel = 520.0 * (if pad.y { 1.25 } else { 1.0 })
+                        # Sharp edge cut check -> kick up ice spray!
+                        cur_spd = ($sk.vx * $sk.vx + $sk.vy * $sk.vy).sqrt()
+                        if cur_spd > 75.0 {
+                            dot = ($sk.vx / cur_spd) * move.x + ($sk.vy / cur_spd) * move.y
+                            if dot < -0.25 and ($m.tick % 4 == 0) {
+                                spr = add_spray($parts, $sk.x, $sk.y + 6.0, -$sk.vx * 0.25, -$sk.vy * 0.25, 3, $rng)
+                                $parts = spr.list
+                                $rng = spr.rng
+                                $sfx = List.append($sfx, "skate_scrape")
+                            }
+                        }
+                        nvx = $sk.vx + move.x * accel * dt
+                        nvy = $sk.vy + move.y * accel * dt
+                        nmag = (nvx * nvx + nvy * nvy).sqrt()
+                        if nmag > max_spd {
+                            $sk = { ..$sk, vx: (nvx / nmag) * max_spd, vy: (nvy / nmag) * max_spd, dir_x: move.x, dir_y: move.y }
+                        } else {
+                            $sk = { ..$sk, vx: nvx, vy: nvy, dir_x: move.x, dir_y: move.y }
+                        }
+                    } else {
+                        # Smooth icy glide friction
+                        $sk = { ..$sk, vx: $sk.vx * 0.962, vy: $sk.vy * 0.962 }
+                    }
                 }
             } else {
                 # AI SKATER (Teammates & CPU Opponents)
@@ -2623,21 +2697,26 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                         tgt_i = find_pass_target($m.skaters, $sk, 0.0, 1.0)
                         if tgt_i >= 0 {
                             tgt = get_skater($m.skaters, i32_to_u32(tgt_i))
-                            dx = tgt.x - $sk.x
-                            dy = tgt.y - $sk.y
+                            lead = compute_pass_lead($sk, tgt, 225.0)
+                            dx = lead.x - $sk.x
+                            dy = lead.y - $sk.y
                             d = max_f32(1.0, (dx * dx + dy * dy).sqrt())
                             $puck = {
                                 ..$puck,
                                 x: $sk.x + (dx / d) * 10.0,
                                 y: $sk.y + (dy / d) * 10.0,
-                                vx: (dx / d) * 220.0,
-                                vy: (dy / d) * 220.0,
+                                z: 0.0,
+                                vx: (dx / d) * 225.0,
+                                vy: (dy / d) * 225.0,
+                                vz: 0.0,
                                 owner_id: -1,
                                 last_touch_id: u32_to_i32($sk.id),
                                 last_team: 1,
                                 pickup_cd: 0.18,
                                 pass_target_id: tgt_i,
-                                pass_timer: 0.7,
+                                pass_timer: 0.85,
+                                pass_aim_x: lead.x,
+                                pass_aim_y: lead.y,
                                 shot_power: 0.35,
                                 is_one_timer_shot: False,
                             }
@@ -2668,10 +2747,11 @@ update_playing = |m_in, pad, dt, a_edge, b_edge, x_edge, y_edge, l_edge, r_edge,
                     if $sk.team == 1 and $sk.id == cpu_chaser and !team_owns {
                         $tx = $puck.x
                         $ty = $puck.y
-                    } else if $sk.team == 0 and $puck.pass_target_id == u32_to_i32($sk.id) and $puck.pass_timer > 0.0 {
-                        # Receiver moves smoothly toward incoming pass
-                        $tx = $puck.x
-                        $ty = $puck.y
+                    } else if $puck.owner_id < 0 and $puck.pass_target_id == u32_to_i32($sk.id) and $puck.pass_timer > 0.0 {
+                        # Receiver automagically skates to intercept the momentum-led pass!
+                        ic = compute_puck_intercept($sk, $puck)
+                        $tx = ic.x
+                        $ty = ic.y
                     } else if $sk.team == 0 and $sk.sub_pending and !is_owner {
                         # Skater queued for line change skates straight to the Home Bench door to swap!
                         $tx = rink_left + 10.0
@@ -3771,12 +3851,14 @@ render_arena_world = |m, is_replay| {
                 if tgt_i >= 0 {
                     ptgt = get_skater(m.skaters, i32_to_u32(tgt_i))
                     p_charge = clamp_f32(0.0, 1.0, m.b_hold_t / 0.45)
+                    est_spd = 195.0 + p_charge * 145.0
+                    lead_pt = compute_pass_lead(ctrl, ptgt, est_spd)
                     $d = draw_target_guide(
                         $d,
                         csx,
                         csy,
-                        ptgt.x + sh_x,
-                        ptgt.y - cam_y + 4.0,
+                        lead_pt.x + sh_x,
+                        lead_pt.y - cam_y + 4.0,
                         Color.btn_b,
                         Color.rgb(168, 120, 12),
                         m.tick,
