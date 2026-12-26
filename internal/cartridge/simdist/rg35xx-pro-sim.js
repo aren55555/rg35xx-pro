@@ -3238,7 +3238,7 @@ var nh = class {
 	configure(e) {
 		this.enabled = !!e.enabled;
 		let t = (e.engine || "i4").toLowerCase().trim();
-		if (this.kind = t === "boxer" || t === "wrx" || t === "sti" || t === "flat4" ? "boxer" : t === "v6" ? "v6" : t === "v8" ? "v8" : t === "f1" || t === "v6t" || t === "f1v6t" ? "f1" : "i4", !this.enabled) {
+		if (this.kind = t === "boxer" || t === "wrx" || t === "sti" || t === "flat4" ? "boxer" : t === "v6" ? "v6" : t === "v8" ? "v8" : t === "v10" || t === "v10sc" || t === "v10+sc" ? "v10sc" : t === "w12" || t === "w12tt" || t === "veyron" || t === "bugatti" ? "w12" : t === "f1" || t === "v6t" || t === "f1v6t" ? "f1" : "i4", !this.enabled) {
 			this.gainTarget = 0;
 			return;
 		}
@@ -3331,6 +3331,44 @@ var nh = class {
 				d = (h + _) * .62 + (g + v) * (.46 + c * .36) + y * (.22 + c * .32);
 				let [, b] = Y(this.intakeSVF, o + m * .4, 520 + s * .14, 1.4, n);
 				f = b * (.06 + c * .26);
+			} else if (this.kind === "v10sc") {
+				let e = 12.5 + c * 6 + l * 4.5, t = 8 + c * 4, r = [
+					1.03,
+					.97,
+					1.01,
+					.98,
+					1.02,
+					.96,
+					1.03,
+					.98,
+					1,
+					.97
+				], i = 0;
+				for (let n = 0; n < 10; n++) i += Z(X(this.crankPhase - n / 10), e, t) * r[n];
+				let a = Math.sin(this.crankPhase * 10 * Math.PI) * .3 + Math.sin(this.crankPhase * 20 * Math.PI) * (.2 + .18 * c) + Math.sin(this.crankPhase * 30 * Math.PI) * .12 * c + Math.sin(this.crankPhase * 5 * Math.PI) * .11, p = (i - 1.05 + a) * u, [m, h] = Y(this.bankL, p, 250 + s * .105 + c * 165, 2.4, n), [, g] = Y(this.formant, p, 590 + s * .175 + c * 280, 2.9, n);
+				d = m * .44 + h * (.55 + c * .36) + g * (.38 + c * .36);
+				let _ = 440 + s * .44;
+				this.turboPhase = X(this.turboPhase + _ * n), this.mgukPhase = X(this.mgukPhase + _ * 2 * n);
+				let v = Math.sin(this.turboPhase * 2 * Math.PI) * .72 + Math.sin(this.mgukPhase * 2 * Math.PI) * .28, y = .08 + c * .22 + this.curBoost * .3, [, b] = Y(this.intakeSVF, o + a * .25, 1450 + s * .28, 1.9, n);
+				f = v * y + b * (.06 + c * .18 + this.curBoost * .14);
+			} else if (this.kind === "w12") {
+				let e = 10.5 + c * 5 + l * 3, t = 6 + c * 3.2, r = 0, i = 0;
+				for (let n = 0; n < 6; n++) r += Z(X(this.crankPhase - n * 2 / 12), e, t), i += Z(X(this.crankPhase - (n * 2 + 1) / 12), e * .97, t * 1.03);
+				r = (r - .78) * u, i = (i - .78) * u;
+				let a = Math.sin(this.crankPhase * 12 * Math.PI) * .28 + Math.sin(this.crankPhase * 24 * Math.PI) * (.18 + .16 * c) + Math.sin(this.crankPhase * 6 * Math.PI) * .22 + Math.sin(this.crankPhase * 3 * Math.PI) * .16, [p, m] = Y(this.bankL, r + a * .42, 145 + s * .068 + c * 115, 1.9, n), [h, g] = Y(this.bankR, i + a * .34, 175 + s * .078 + c * 130, 2, n), [, _] = Y(this.formant, r + i, 380 + s * .13 + c * 210, 2.2, n);
+				d = (p + h) * .56 + (m + g) * (.48 + c * .34) + _ * (.28 + c * .3);
+				let v = this.curBoost;
+				if (v > .01) {
+					let e = 1250 + v * 3900, t = e * 1.045;
+					this.turboPhase = X(this.turboPhase + e * n), this.mgukPhase = X(this.mgukPhase + t * n);
+					let r = (Math.sin(this.turboPhase * 2 * Math.PI) + Math.sin(this.mgukPhase * 2 * Math.PI)) * .42 + Math.sin(this.turboPhase * 4 * Math.PI) * .16, [, i] = Y(this.intakeSVF, o, 1850 + v * 2350, 1.9, n);
+					f += (r * .22 + i * .26) * v ** 1.08;
+				}
+				if (this.curBOV > .01) {
+					this.bovLfoPhase = X(this.bovLfoPhase + (14 + this.curBOV * 6) * n);
+					let e = .45 + .55 * Math.max(0, Math.sin(this.bovLfoPhase * 2 * Math.PI)), [, t] = Y(this.bovSVF, o, 880 + this.curBOV * 2100, 2.4, n);
+					f += t * this.curBOV * e * .84;
+				}
 			} else {
 				let e = Math.max(0, Math.min(1, (s - 2600) / 12400)), t = 14 + c * 7 + e * 6, r = 9 + c * 4.5, i = [
 					1.02,
@@ -3892,7 +3930,13 @@ var og = 65536, sg = 1e3, cg = class e {
 				r.draws.push(["a", e]);
 			},
 			play_sfx(e, t) {
-				r.sfx.push(s(e, t));
+				let n = s(e, t);
+				if (n) {
+					if (n.startsWith("rumble:")) {
+						let e = Number.parseInt(n.slice(7), 10);
+						Number.isFinite(e) && e > 0 && typeof navigator < "u" && typeof navigator.vibrate == "function" && navigator.vibrate(Math.min(350, Math.max(25, e)));
+					} else r.sfx.push(n);
+				}
 			},
 			set_music(e, t) {
 				let r = s(e, t);

@@ -1047,11 +1047,11 @@ function cylPulse(d: number, sharpness: number, ring: number): number {
 }
 
 /**
- * Physically-modeled 4-engine DSP synthesizer mirroring internal/audio/engine.go.
+ * Physically-modeled 7-engine DSP synthesizer mirroring internal/audio/engine.go.
  */
 class EngineSynthDSP {
   private enabled = false;
-  private kind: "i4" | "boxer" | "v6" | "v8" | "f1" = "i4";
+  private kind: "i4" | "boxer" | "v6" | "v8" | "v10sc" | "w12" | "f1" = "i4";
   private targetRPM = 850;
   private curRPM = 850;
   private targetThr = 0;
@@ -1095,6 +1095,10 @@ class EngineSynthDSP {
       this.kind = "v6";
     } else if (e === "v8") {
       this.kind = "v8";
+    } else if (e === "v10" || e === "v10sc" || e === "v10+sc") {
+      this.kind = "v10sc";
+    } else if (e === "w12" || e === "w12tt" || e === "veyron" || e === "bugatti") {
+      this.kind = "w12";
     } else if (e === "f1" || e === "v6t" || e === "f1v6t") {
       this.kind = "f1";
     } else {
@@ -1284,6 +1288,70 @@ class EngineSynthDSP {
         exhaustMix = (lpL + lpR) * 0.62 + (bpL + bpR) * (0.46 + thr * 0.36) + fmtBP * (0.22 + thr * 0.32);
         const [, inBP] = processSVF(this.intakeSVF, noise + burble * 0.4, 520 + rpm * 0.14, 1.4, dt);
         intakeMix = inBP * (0.06 + thr * 0.26);
+      } else if (this.kind === "v10sc") {
+        const sharp = 12.5 + thr * 6 + rpmNorm * 4.5;
+        const ring = 8 + thr * 4;
+        const amps = [1.03, 0.97, 1.01, 0.98, 1.02, 0.96, 1.03, 0.98, 1.0, 0.97];
+        let sum = 0;
+        for (let k = 0; k < 10; k++) {
+          sum += cylPulse(wrapUnit(this.crankPhase - k / 10), sharp, ring) * amps[k];
+        }
+        const wail =
+          Math.sin(this.crankPhase * 10 * Math.PI) * 0.3 +
+          Math.sin(this.crankPhase * 20 * Math.PI) * (0.2 + 0.18 * thr) +
+          Math.sin(this.crankPhase * 30 * Math.PI) * 0.12 * thr +
+          Math.sin(this.crankPhase * 5 * Math.PI) * 0.11;
+        const rawL = (sum - 1.05 + wail) * ignGate;
+        const [lp, bp] = processSVF(this.bankL, rawL, 250 + rpm * 0.105 + thr * 165, 2.4, dt);
+        const [, fmtBP] = processSVF(this.formant, rawL, 590 + rpm * 0.175 + thr * 280, 2.9, dt);
+        exhaustMix = lp * 0.44 + bp * (0.55 + thr * 0.36) + fmtBP * (0.38 + thr * 0.36);
+
+        const scHz = 440 + rpm * 0.44;
+        this.turboPhase = wrapUnit(this.turboPhase + scHz * dt);
+        this.mgukPhase = wrapUnit(this.mgukPhase + scHz * 2 * dt);
+        const scWhine = Math.sin(this.turboPhase * 2 * Math.PI) * 0.72 + Math.sin(this.mgukPhase * 2 * Math.PI) * 0.28;
+        const scAmt = 0.08 + thr * 0.22 + this.curBoost * 0.3;
+        const [, airRush] = processSVF(this.intakeSVF, noise + wail * 0.25, 1450 + rpm * 0.28, 1.9, dt);
+        intakeMix = scWhine * scAmt + airRush * (0.06 + thr * 0.18 + this.curBoost * 0.14);
+      } else if (this.kind === "w12") {
+        const sharp = 10.5 + thr * 5 + rpmNorm * 3;
+        const ring = 6 + thr * 3.2;
+        let rawL = 0;
+        let rawR = 0;
+        for (let k = 0; k < 6; k++) {
+          rawL += cylPulse(wrapUnit(this.crankPhase - (k * 2) / 12), sharp, ring);
+          rawR += cylPulse(wrapUnit(this.crankPhase - (k * 2 + 1) / 12), sharp * 0.97, ring * 1.03);
+        }
+        rawL = (rawL - 0.78) * ignGate;
+        rawR = (rawR - 0.78) * ignGate;
+        const turbine =
+          Math.sin(this.crankPhase * 12 * Math.PI) * 0.28 +
+          Math.sin(this.crankPhase * 24 * Math.PI) * (0.18 + 0.16 * thr) +
+          Math.sin(this.crankPhase * 6 * Math.PI) * 0.22 +
+          Math.sin(this.crankPhase * 3 * Math.PI) * 0.16;
+        const [lpL, bpL] = processSVF(this.bankL, rawL + turbine * 0.42, 145 + rpm * 0.068 + thr * 115, 1.9, dt);
+        const [lpR, bpR] = processSVF(this.bankR, rawR + turbine * 0.34, 175 + rpm * 0.078 + thr * 130, 2.0, dt);
+        const [, fmtBP] = processSVF(this.formant, rawL + rawR, 380 + rpm * 0.13 + thr * 210, 2.2, dt);
+        exhaustMix = (lpL + lpR) * 0.56 + (bpL + bpR) * (0.48 + thr * 0.34) + fmtBP * (0.28 + thr * 0.3);
+
+        const boost = this.curBoost;
+        if (boost > 0.01) {
+          const turbo1Hz = 1250 + boost * 3900;
+          const turbo2Hz = turbo1Hz * 1.045;
+          this.turboPhase = wrapUnit(this.turboPhase + turbo1Hz * dt);
+          this.mgukPhase = wrapUnit(this.mgukPhase + turbo2Hz * dt);
+          const twinWhine =
+            (Math.sin(this.turboPhase * 2 * Math.PI) + Math.sin(this.mgukPhase * 2 * Math.PI)) * 0.42 +
+            Math.sin(this.turboPhase * 4 * Math.PI) * 0.16;
+          const [, airRush] = processSVF(this.intakeSVF, noise, 1850 + boost * 2350, 1.9, dt);
+          intakeMix += (twinWhine * 0.22 + airRush * 0.26) * Math.pow(boost, 1.08);
+        }
+        if (this.curBOV > 0.01) {
+          this.bovLfoPhase = wrapUnit(this.bovLfoPhase + (14 + this.curBOV * 6) * dt);
+          const flutter = 0.45 + 0.55 * Math.max(0, Math.sin(this.bovLfoPhase * 2 * Math.PI));
+          const [, bovBP] = processSVF(this.bovSVF, noise, 880 + this.curBOV * 2100, 2.4, dt);
+          intakeMix += bovBP * this.curBOV * flutter * 0.84;
+        }
       } else {
         const f1Norm = Math.max(0, Math.min(1, (rpm - 2600) / 12400));
         const sharp = 14 + thr * 7 + f1Norm * 6;

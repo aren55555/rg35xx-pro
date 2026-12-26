@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// EngineKind identifies one of the four physically-modeled internal combustion engines.
+// EngineKind identifies one of the seven physically-modeled internal combustion engines.
 type EngineKind uint8
 
 const (
@@ -17,6 +17,10 @@ const (
 	EngineV6
 	// EngineV8 is a 5.0L 90-degree cross-plane muscle V8 with dual-bank asymmetric burble.
 	EngineV8
+	// EngineV10SC is a 5.2L 90-degree V10 with a belt-driven twin-screw supercharger whine.
+	EngineV10SC
+	// EngineW12 is a 6.0L Bugatti Veyron W12 with 4-bank twin-VR6 turbine smoothness and twin turbos.
+	EngineW12
 	// EngineF1 is a 2026-spec 1.6L 90-degree V6 Turbo-Hybrid (15,000 RPM) with 350kW MGU-K electric whine.
 	EngineF1
 )
@@ -24,7 +28,7 @@ const (
 // EngineSynthSpec drives the continuous real-time engine synthesizer via Bank JSON ("engine_synth").
 type EngineSynthSpec struct {
 	Enabled  bool    `json:"enabled"`
-	Engine   string  `json:"engine"`             // "i4" | "boxer" | "v6" | "v8" | "f1"
+	Engine   string  `json:"engine"`             // "i4" | "boxer" | "v6" | "v8" | "v10sc" | "w12" | "f1"
 	RPM      float64 `json:"rpm"`                // 0..16000
 	Throttle float64 `json:"throttle"`           // 0..1
 	Boost    float64 `json:"boost,omitempty"`    // 0..1 (turbo spool / F1 ERS deploy)
@@ -101,6 +105,10 @@ func parseEngineKind(name string) EngineKind {
 		return EngineV6
 	case "v8":
 		return EngineV8
+	case "v10", "v10sc", "v10+sc":
+		return EngineV10SC
+	case "w12", "w12tt", "veyron", "bugatti":
+		return EngineW12
 	case "f1", "v6t", "f1v6t":
 		return EngineF1
 	default:
@@ -108,7 +116,7 @@ func parseEngineKind(name string) EngineKind {
 	}
 }
 
-// SetEngineSynth configures the continuous physically-modeled 5-engine synthesizer.
+// SetEngineSynth configures the continuous physically-modeled 7-engine synthesizer.
 func (s *Synth) SetEngineSynth(spec EngineSynthSpec) {
 	e := &s.eng
 	e.enabled = spec.Enabled
@@ -350,6 +358,86 @@ func (s *Synth) sampleEngineSynth(dt float64) float64 {
 		// Big V8 intake gulping roar under throttle.
 		_, inBP, _ := e.intakeSVF.process(noise+burble*0.4, 520.0+rpm*0.14, 1.4, dt)
 		intakeMix = inBP * (0.06 + thr*0.26)
+
+	case EngineV10SC:
+		// 5.2L 90-degree V10 + Belt-Driven Twin-Screw Supercharger:
+		// 10 even 72-degree firing pulses -> exotic 5th-order shriek + linear RPM-locked supercharger whine!
+		sharp := 12.5 + thr*6.0 + rpmNorm*4.5
+		ring := 8.0 + thr*4.0
+		var sum float64
+		v10Amps := [10]float64{1.03, 0.97, 1.01, 0.98, 1.02, 0.96, 1.03, 0.98, 1.00, 0.97}
+		for k := range 10 {
+			ph := float64(k) / 10.0
+			sum += cylPulse(wrapUnit(e.crankPhase-ph), sharp, ring) * v10Amps[k]
+		}
+		rawL = (sum - 1.05) * ignGate
+
+		// Iconic exotic V10 odd-even 5th-order wail + 10th/15th titanium overtones.
+		wail := math.Sin(e.crankPhase*5.0*2.0*math.Pi)*0.30 +
+			math.Sin(e.crankPhase*10.0*2.0*math.Pi)*(0.20+0.18*thr) +
+			math.Sin(e.crankPhase*15.0*2.0*math.Pi)*0.12*thr +
+			math.Sin(e.crankPhase*2.5*2.0*math.Pi)*0.11
+		rawL += wail * ignGate
+
+		lp, bp, _ := e.bankL.process(rawL, 250.0+rpm*0.105+thr*165.0, 2.4, dt)
+		_, fmtBP, _ := e.formant.process(rawL, 590.0+rpm*0.175+thr*280.0, 2.9, dt)
+		exhaustMix = lp*0.44 + bp*(0.55+thr*0.36) + fmtBP*(0.38+thr*0.36)
+
+		// Belt-driven positive-displacement supercharger: ZERO lag, pitch strictly locked to RPM!
+		scHz := 440.0 + rpm*0.44
+		e.turboPhase = wrapUnit(e.turboPhase + scHz*dt)
+		e.mgukPhase = wrapUnit(e.mgukPhase + scHz*2.0*dt)
+		scWhine := math.Sin(e.turboPhase*2.0*math.Pi)*0.72 +
+			math.Sin(e.mgukPhase*2.0*math.Pi)*0.28
+		scAmt := 0.08 + thr*0.22 + e.curBoost*0.30
+		_, airRush, _ := e.intakeSVF.process(noise+wail*0.25, 1450.0+rpm*0.28, 1.9, dt)
+		intakeMix = scWhine*scAmt + airRush*(0.06+thr*0.18+e.curBoost*0.14)
+
+	case EngineW12:
+		// 6.0L Bugatti Veyron W12 Twin-Turbo:
+		// 12 overlapping 60-degree pulses across twin VR6 banks -> silky 6th-order turbine wall + twin turbos!
+		sharp := 10.5 + thr*5.0 + rpmNorm*3.0
+		ring := 6.0 + thr*3.2
+		for k := range 6 {
+			phL := float64(k*2) / 12.0
+			phR := float64(k*2+1) / 12.0
+			rawL += cylPulse(wrapUnit(e.crankPhase-phL), sharp, ring)
+			rawR += cylPulse(wrapUnit(e.crankPhase-phR), sharp*0.97, ring*1.03)
+		}
+		rawL = (rawL - 0.78) * ignGate
+		rawR = (rawR - 0.78) * ignGate
+
+		// Deep twin-VR6 baritone thrust (1.5x/3x) layered beneath velvety 6th & 12th W12 harmonics.
+		turbine := math.Sin(e.crankPhase*6.0*2.0*math.Pi)*0.28 +
+			math.Sin(e.crankPhase*12.0*2.0*math.Pi)*(0.18+0.16*thr) +
+			math.Sin(e.crankPhase*3.0*2.0*math.Pi)*0.22 +
+			math.Sin(e.crankPhase*1.5*2.0*math.Pi)*0.16
+		lpL, bpL, _ := e.bankL.process(rawL+turbine*0.42, 145.0+rpm*0.068+thr*115.0, 1.9, dt)
+		lpR, bpR, _ := e.bankR.process(rawR+turbine*0.34, 175.0+rpm*0.078+thr*130.0, 2.0, dt)
+		_, fmtBP, _ := e.formant.process(rawL+rawR, 380.0+rpm*0.13+thr*210.0, 2.2, dt)
+		exhaustMix = (lpL+lpR)*0.56 + (bpL+bpR)*(0.48+thr*0.34) + fmtBP*(0.28+thr*0.30)
+
+		// Twin-turbocharger stereo-beating compressor spool + pressurized rush!
+		boost := e.curBoost
+		if boost > 0.01 {
+			turbo1Hz := 1250.0 + boost*3900.0
+			turbo2Hz := turbo1Hz * 1.045
+			e.turboPhase = wrapUnit(e.turboPhase + turbo1Hz*dt)
+			e.mgukPhase = wrapUnit(e.mgukPhase + turbo2Hz*dt)
+			twinWhine := (math.Sin(e.turboPhase*2.0*math.Pi)+math.Sin(e.mgukPhase*2.0*math.Pi))*0.42 +
+				math.Sin(e.turboPhase*4.0*math.Pi)*0.16
+			_, airRush, _ := e.intakeSVF.process(noise, 1850.0+boost*2350.0, 1.9, dt)
+			intakeMix += (twinWhine*0.22 + airRush*0.26) * math.Pow(boost, 1.08)
+		}
+
+		// Dual Blow-Off Valves venting huge W12 charge pressure on throttle lift!
+		if e.curBOV > 0.01 {
+			e.bovLfoPhase = wrapUnit(e.bovLfoPhase + (14.0+e.curBOV*6.0)*dt)
+			flutter := 0.45 + 0.55*math.Max(0, math.Sin(e.bovLfoPhase*2.0*math.Pi))
+			bovFreq := 880.0 + e.curBOV*2100.0
+			_, bovBP, _ := e.bovSVF.process(noise, bovFreq, 2.4, dt)
+			intakeMix += bovBP * e.curBOV * flutter * 0.84
+		}
 
 	case EngineF1:
 		// 2026 F1 Spec 1.6L 90-degree V6 Single Turbo + 350kW MGU-K (2,800..15,000 RPM)!

@@ -8,17 +8,19 @@ import gb.Save
 import gb.Sprite
 
 # GAYMBOIII Engine Lab (Roc wasm-canvas-v1)
-# Interactive 5-Engine Sound Synthesizer & Animated Mechanical Cutaway Simulator
+# Interactive 7-Engine Sound Synthesizer & Animated Mechanical Cutaway Simulator
 # - I4:           2.0L DOHC Inline-4 (180 deg even, high-cam VTEC crossover > 5400 RPM)
 # - BOXER+TURBO:  2.5L WRX/STI Flat-4 Boxer with UEL headers, live turbo spool & BOV flutter
 # - V6:           3.5L 60 deg DOHC V6 (120 deg even, trumpet harmonic howl)
 # - V8:           5.0L 90 deg Cross-Plane Muscle V8 (dual-bank lope & torque rock)
+# - V10+SC:       5.2L 90 deg V10 + Belt-Driven Twin-Screw Supercharger (zero-lag blower whine)
+# - W12 TT:       6.0L Bugatti Veyron W12 Twin-Turbo (4-bank W-block, twin turbos, 1,001 HP)
 # - F1 V6T:       2026 F1 Spec 1.6L 90 deg V6 Single-Turbo + 350kW MGU-K Hybrid (15,000 RPM, 8-speed)
 
 pi : F32
 pi = 3.14159265
 
-EngineId : [I4, Boxer, V6, V8, F1]
+EngineId : [I4, Boxer, V6, V8, V10SC, W12, F1]
 
 EngineSpec : {
     id : EngineId,
@@ -36,6 +38,7 @@ EngineSpec : {
     peak_hp : F32,
     peak_tq : F32,
     has_turbo : Bool,
+    has_supercharger : Bool,
     has_ers : Bool,
     accent : U32,
     accent_dark : U32,
@@ -79,6 +82,8 @@ Model : {
     audio_tick : U32,
     audio_dirty : Bool,
     last_audio_sig : I64,
+    haptic_phase : F32,
+    haptic_active : Bool,
     save_dirty : Bool,
     prev_pad : Input.Pad,
 }
@@ -181,6 +186,7 @@ engine_spec = |e|
             peak_hp: 240.0,
             peak_tq: 162.0,
             has_turbo: False,
+            has_supercharger: False,
             has_ers: False,
             accent: Color.rgb(62, 232, 255),
             accent_dark: Color.rgb(16, 62, 86),
@@ -202,6 +208,7 @@ engine_spec = |e|
             peak_hp: 310.0,
             peak_tq: 290.0,
             has_turbo: True,
+            has_supercharger: False,
             has_ers: False,
             accent: Color.rgb(255, 208, 66),
             accent_dark: Color.rgb(64, 48, 12),
@@ -223,6 +230,7 @@ engine_spec = |e|
             peak_hp: 332.0,
             peak_tq: 270.0,
             has_turbo: False,
+            has_supercharger: False,
             has_ers: False,
             accent: Color.rgb(255, 94, 134),
             accent_dark: Color.rgb(68, 18, 34),
@@ -244,10 +252,55 @@ engine_spec = |e|
             peak_hp: 480.0,
             peak_tq: 420.0,
             has_turbo: False,
+            has_supercharger: False,
             has_ers: False,
             accent: Color.rgb(255, 146, 52),
             accent_dark: Color.rgb(70, 34, 12),
             accent_glow: Color.rgb(255, 202, 132),
+        }
+        V10SC => {
+            id: V10SC,
+            wire: "v10sc",
+            tab: "V10+SC",
+            header: "5.2L V10 + S/C",
+            firing_order: "1-6-5-10-2-7-3-8-4-9",
+            idle_rpm: 850.0,
+            redline_rpm: 8800.0,
+            max_rpm: 9200.0,
+            tach_max: 9000.0,
+            max_gears: 7,
+            accel_rate: 6800.0,
+            decel_rate: 4200.0,
+            peak_hp: 850.0,
+            peak_tq: 640.0,
+            has_turbo: False,
+            has_supercharger: True,
+            has_ers: False,
+            accent: Color.rgb(214, 114, 255),
+            accent_dark: Color.rgb(54, 20, 74),
+            accent_glow: Color.rgb(240, 184, 255),
+        }
+        W12 => {
+            id: W12,
+            wire: "w12",
+            tab: "W12 TT",
+            header: "6.0L VEYRON W12 TT",
+            firing_order: "72D W12 TWIN-T",
+            idle_rpm: 700.0,
+            redline_rpm: 6600.0,
+            max_rpm: 7000.0,
+            tach_max: 9000.0,
+            max_gears: 7,
+            accel_rate: 5600.0,
+            decel_rate: 3400.0,
+            peak_hp: 1001.0,
+            peak_tq: 922.0,
+            has_turbo: True,
+            has_supercharger: False,
+            has_ers: False,
+            accent: Color.rgb(52, 148, 255),
+            accent_dark: Color.rgb(14, 38, 84),
+            accent_glow: Color.rgb(152, 206, 255),
         }
         F1 => {
             id: F1,
@@ -265,6 +318,7 @@ engine_spec = |e|
             peak_hp: 1000.0,
             peak_tq: 480.0,
             has_turbo: True,
+            has_supercharger: False,
             has_ers: True,
             accent: Color.rgb(0, 238, 186),
             accent_dark: Color.rgb(8, 62, 52),
@@ -279,12 +333,14 @@ engine_index = |e|
         Boxer => 1
         V6 => 2
         V8 => 3
-        F1 => 4
+        V10SC => 4
+        W12 => 5
+        F1 => 6
     }
 
 engine_from_index : I32 -> EngineId
 engine_from_index = |idx| {
-    i = wrap_mod(idx, 5)
+    i = wrap_mod(idx, 7)
     if i == 0 {
         I4
     } else if i == 1 {
@@ -293,6 +349,10 @@ engine_from_index = |idx| {
         V6
     } else if i == 3 {
         V8
+    } else if i == 4 {
+        V10SC
+    } else if i == 5 {
+        W12
     } else {
         F1
     }
@@ -474,6 +534,8 @@ init = |flags| {
         audio_tick: 1,
         audio_dirty: True,
         last_audio_sig: -1,
+        haptic_phase: 0.0,
+        haptic_active: False,
         save_dirty: False,
         prev_pad: empty_pad,
     }
@@ -495,7 +557,7 @@ audio_signature = |m| {
     thr_step : I64
     thr_step = round_i32(m.throttle * 50.0).to_i64()
     bst_step : I64
-    bst_step = if spec.has_turbo { round_i32(m.boost * 50.0).to_i64() } else { 0 }
+    bst_step = if spec.has_turbo or spec.has_supercharger { round_i32(m.boost * 50.0).to_i64() } else { 0 }
     bov_step : I64
     bov_step = if spec.has_turbo { round_i32(m.bov * 25.0).to_i64() } else { 0 }
     pop_step : I64
@@ -512,7 +574,7 @@ live_audio = |m|
             engine: spec.wire,
             rpm: m.rpm,
             throttle: m.throttle,
-            boost: if spec.has_turbo { m.boost } else { 0.0 },
+            boost: if spec.has_turbo or spec.has_supercharger { m.boost } else { 0.0 },
             bov: if spec.has_turbo { m.bov } else { 0.0 },
             pop: m.pop,
             limiter: m.limiter,
@@ -533,6 +595,34 @@ save_model = |m|
     } else {
         Save.none
     }
+
+# RPM-Synchronized Haptic Feedback (HI-CAM & Redline)
+# Maps engine RPM linearly onto rhythmic ERM motor pulses (7.2 Hz @ 5,400 RPM -> 20 Hz @ 15,000 RPM),
+# keeping a >= 22 ms off-gap between pulses so the RG35XX Pro motor throbs inline with RPMs.
+
+haptic_freq_hz : F32 -> F32
+haptic_freq_hz = |rpm| clamp_f32(5.5, 20.0, rpm / 750.0)
+
+haptic_pulse_ms : EngineSpec, F32, F32, Bool, Bool -> U32
+haptic_pulse_ms = |spec, rpm, throttle, in_redline, limiter| {
+    hz = haptic_freq_hz(rpm)
+    period_ms = 1000.0 / hz
+    duty =
+        if in_redline {
+            if limiter { 0.60 } else { 0.56 }
+        } else {
+            cam_span = if spec.redline_rpm > 5400.0 { spec.redline_rpm - 5400.0 } else { 3100.0 }
+            cam_frac = clamp_f32(0.0, 1.0, (rpm - 5400.0) / cam_span)
+            0.22 + cam_frac * 0.30
+        }
+    load_scale = 0.88 + 0.12 * throttle
+    max_ms = if period_ms - 22.0 > 25.0 { period_ms - 22.0 } else { 25.0 }
+    ms_f = clamp_f32(25.0, max_ms, period_ms * duty * load_scale)
+    match (ms_f + 0.5).to_u32_try() {
+        Ok(n) => if n < 25 { 25 } else { n }
+        Err(_) => 25
+    }
+}
 
 # Physics & Update
 
@@ -581,6 +671,8 @@ update = |m0, pad, raw_dt_ms| {
             torque_rock: 0.0,
             flame_flash: 0.0,
             dyno_t: 0.0,
+            haptic_phase: 0.0,
+            haptic_active: False,
             save_dirty: True,
         }
         $sfx = List.append($sfx, "ui_move")
@@ -600,6 +692,8 @@ update = |m0, pad, raw_dt_ms| {
             torque_rock: 0.0,
             flame_flash: 0.0,
             dyno_t: 0.0,
+            haptic_phase: 0.0,
+            haptic_active: False,
             save_dirty: True,
         }
         $sfx = List.append($sfx, "ui_move")
@@ -631,6 +725,8 @@ update = |m0, pad, raw_dt_ms| {
                 limiter: False,
                 gear: 0,
                 speed_mph: 0.0,
+                haptic_phase: 0.0,
+                haptic_active: False,
             }
             $sfx = List.append($sfx, "ui_back")
         } else {
@@ -641,6 +737,8 @@ update = |m0, pad, raw_dt_ms| {
                 dyno_on: False,
                 gear: 0,
                 speed_mph: 0.0,
+                haptic_phase: 0.0,
+                haptic_active: False,
             }
             $sfx = List.append($sfx, "ui_tick")
         }
@@ -811,8 +909,15 @@ update = |m0, pad, raw_dt_ms| {
         if !$m.ignition_on {
             $rpm = clamp_f32(0.0, spec.max_rpm, $rpm - 2600.0 * dt)
         } else {
-            # Turbo boost adds upper-mid surge on Boxer!
-            boost_bonus = if spec.has_turbo { 1.0 + $m.boost * 0.35 } else { 1.0 }
+            # Forced induction surge (Twin-Turbo on W12, Turbo on Boxer/F1, Zero-Lag Supercharger on V10!)
+            boost_bonus =
+                if spec.has_supercharger {
+                    1.0 + $m.boost * 0.42
+                } else if spec.has_turbo {
+                    if $m.engine == W12 { 1.0 + $m.boost * 0.48 } else { 1.0 + $m.boost * 0.35 }
+                } else {
+                    1.0
+                }
             # High-cam VTEC surge on I4!
             vtec_bonus = if $m.engine == I4 and $rpm > 5400.0 { 1.24 } else { 1.0 }
 
@@ -854,14 +959,24 @@ update = |m0, pad, raw_dt_ms| {
             }
         }
 
-        # Turbocharger spool, Blow-Off Valve (BOV) & F1 350kW MGU-K ERS battery physics
+        # Supercharger (zero-lag belt-driven) OR Turbocharger spool + BOV & F1 350kW MGU-K ERS battery physics
         var $boost = $m.boost
         var $bov = clamp_f32(0.0, 1.0, $m.bov - dt * 2.2)
         var $ers = $m.ers
-        if spec.has_turbo and $m.ignition_on {
+        if spec.has_supercharger and $m.ignition_on {
+            # Belt-driven twin-screw supercharger: instant positive pressure proportional to throttle & RPM!
+            rpm_fill = clamp_f32(0.22, 1.0, ($rpm - 750.0) / 5500.0)
+            target_boost = new_thr * rpm_fill
+            b_rate = if target_boost > $boost { 18.0 } else { 15.0 }
+            next_b = clamp_f32(0.0, 1.0, $boost + (target_boost - $boost) * clamp_f32(0.0, 1.0, b_rate * dt))
+            $boost = if next_b < 0.003 and target_boost == 0.0 { 0.0 } else { next_b }
+            $bov = 0.0
+        } else if spec.has_turbo and $m.ignition_on {
             spool_rpm =
                 if spec.has_ers {
                     clamp_f32(0.0, 1.0, ($rpm - 4500.0) / 8000.0)
+                } else if $m.engine == W12 {
+                    clamp_f32(0.0, 1.0, ($rpm - 1800.0) / 3000.0)
                 } else {
                     clamp_f32(0.0, 1.0, ($rpm - 2100.0) / 3600.0)
                 }
@@ -906,7 +1021,9 @@ update = |m0, pad, raw_dt_ms| {
         next_vis_angle = wrap_deg($m.vis_angle + vis_deg_per_sec * dt, 720.0)
 
         turbo_dps =
-            if spec.has_turbo and $m.ignition_on {
+            if spec.has_supercharger and $m.ignition_on {
+                (220.0 + ($rpm / 1000.0) * 320.0) * vis_mult
+            } else if spec.has_turbo and $m.ignition_on {
                 (210.0 + $boost * 1650.0) * vis_mult
             } else {
                 0.0
@@ -915,18 +1032,48 @@ update = |m0, pad, raw_dt_ms| {
 
         # V8 / engine block torque-rock on sharp throttle transients
         thr_kick = clamp_f32(0.0, 1.0, (new_thr - prev_thr) * 9.0)
-        rock_scale = if $m.engine == V8 { 1.0 } else if $m.engine == Boxer { 0.35 } else { 0.25 }
+        rock_scale = if $m.engine == V8 { 1.0 } else if $m.engine == V10SC { 0.55 } else if $m.engine == W12 { 0.40 } else if $m.engine == Boxer { 0.35 } else { 0.25 }
         raw_rock = clamp_f32(0.0, 1.0, $m.torque_rock * (1.0 - clamp_f32(0.0, 0.9, 7.5 * dt)) + thr_kick * rock_scale)
         next_rock = if raw_rock < 0.003 { 0.0 } else { raw_rock }
 
         # Simulated road speed in gear (MPH)
         next_mph =
             if $m.gear > 0 and $m.ignition_on {
-                speed_div = if spec.has_ers { 118.0 } else { 49.0 }
-                clamp_f32(0.0, 224.0, $rpm / (gear_ratio($m.gear) * speed_div))
+                speed_div =
+                    if spec.has_ers {
+                        118.0
+                    } else if $m.engine == W12 {
+                        38.0
+                    } else if $m.engine == V10SC {
+                        56.0
+                    } else {
+                        49.0
+                    }
+                max_mph = if $m.engine == W12 { 253.0 } else { 224.0 }
+                clamp_f32(0.0, max_mph, $rpm / (gear_ratio($m.gear) * speed_div))
             } else {
                 0.0
             }
+
+        # RPM-synchronized haptic feedback on HI-CAM (I4 >= 5400 RPM) or Redline (all engines)
+        hi_cam = $m.ignition_on and $m.engine == I4 and $rpm >= 5400.0
+        in_redline = $m.ignition_on and ($lim or $rpm >= spec.redline_rpm * 0.96)
+        haptic_on = hi_cam or in_redline
+        var $h_phase = 0.0
+        if haptic_on {
+            if !$m.haptic_active {
+                $sfx = List.append($sfx, Audio.rumble(haptic_pulse_ms(spec, $rpm, new_thr, in_redline, $lim)))
+                $h_phase = 0.0
+            } else {
+                adv = $m.haptic_phase + haptic_freq_hz($rpm) * dt
+                if adv >= 1.0 {
+                    $sfx = List.append($sfx, Audio.rumble(haptic_pulse_ms(spec, $rpm, new_thr, in_redline, $lim)))
+                    $h_phase = adv - floor_f32(adv)
+                } else {
+                    $h_phase = adv
+                }
+            }
+        }
 
         $m = {
             ..$m,
@@ -945,6 +1092,8 @@ update = |m0, pad, raw_dt_ms| {
             flame_flash: $flame,
             dyno_t: dyno_t_next,
             audio_tick: $m.audio_tick + 1,
+            haptic_phase: $h_phase,
+            haptic_active: haptic_on,
             prev_pad: pad,
         }
     }
@@ -1515,6 +1664,326 @@ render_v8_cutaway = |acc0, m, spec| {
 }
 
 # ==============================================================================
+# DEPICTION 5: 5.2L 90-DEGREE V10 + TWIN-SCREW SUPERCHARGER (5+5 Cylinders, Belt-Driven Blower!)
+# ==============================================================================
+
+render_v10sc_cutaway : List(Canvas.Draw), Model, EngineSpec -> List(Canvas.Draw)
+render_v10sc_cutaway = |acc0, m, spec| {
+    var $d = acc0
+    vib = if m.ignition_on and m.throttle > 0.2 { (m.vis_angle * 0.28).sin() * m.throttle * 0.9 } else { 0.0 }
+    rock_x = m.torque_rock * 2.4
+    cx = 122.0 + rock_x
+    cy = 160.0 + vib
+
+    # Dual 5-into-1 Exotic Side Exhaust Headers bolted to both 5-cylinder banks!
+    exh_col = if m.flame_flash > 0.20 { col_orange } else { Color.rgb(132, 72, 118) }
+    for hy in [-28.0, -21.0, -14.0, -7.0, 0.0] {
+        $d = List.append($d, Canvas.line(cx - 50.0, 114.0 + hy + vib, 24.0, 144.0, 2.0, exh_col))
+        $d = List.append($d, Canvas.line(cx + 50.0, 114.0 + hy + vib, 220.0, 144.0, 2.0, exh_col))
+    }
+    $d = List.append($d, Canvas.line(24.0, 144.0, 24.0, 182.0, 3.5, exh_col))
+    $d = List.append($d, Canvas.line(220.0, 144.0, 220.0, 182.0, 3.5, exh_col))
+    if m.flame_flash > 0.20 {
+        fr = 3.5 + m.flame_flash * 3.5
+        $d = List.append($d, Canvas.circle(24.0, 184.0, fr, col_orange, True))
+        $d = List.append($d, Canvas.circle(24.0, 184.0, fr * 0.5, col_spark, True))
+        $d = List.append($d, Canvas.circle(220.0, 184.0, fr, col_orange, True))
+        $d = List.append($d, Canvas.circle(220.0, 184.0, fr * 0.5, col_spark, True))
+    }
+
+    # V10 Crankcase Housing
+    $d = List.append($d, Canvas.circle(cx, cy, 24.0, col_block, True))
+    $d = List.append($d, Canvas.circle(cx, cy, 24.0, col_steel_dark, False))
+
+    # 5 Staggered Depth Layers (10 cylinders total!) along 90-degree V banks (-45 deg / +45 deg)!
+    # Even 72-degree firing order: 1-6-5-10-2-7-3-8-4-9
+    # Left Bank (1,2,3,4,5): 0, 288, 432, 576, 144 deg | Right Bank (6,7,8,9,10): 72, 360, 504, 648, 216 deg
+    layers = [
+        { oy: -28.0, off_l: 144.0, off_r: 216.0, lbl_l: "5", lbl_r: "10", bright: False },
+        { oy: -21.0, off_l: 576.0, off_r: 648.0, lbl_l: "4", lbl_r: "9", bright: False },
+        { oy: -14.0, off_l: 432.0, off_r: 504.0, lbl_l: "3", lbl_r: "8", bright: False },
+        { oy: -7.0, off_l: 288.0, off_r: 360.0, lbl_l: "2", lbl_r: "7", bright: False },
+        { oy: 0.0, off_l: 0.0, off_r: 72.0, lbl_l: "1", lbl_r: "6", bright: True },
+    ]
+
+    for ly in layers {
+        bcy = cy + ly.oy
+        sleeve_col = if ly.bright { col_bore } else { Color.rgb(14, 16, 22) }
+        wall_col = if ly.bright { col_steel } else { col_steel_dark }
+        pist_col = if ly.bright { col_silver } else { Color.rgb(138, 146, 162) }
+
+        bank_pair = [
+            { dx: -0.707, dy: -0.707, off: ly.off_l, lbl: ly.lbl_l, sign: -1.0 },
+            { dx: 0.707, dy: -0.707, off: ly.off_r, lbl: ly.lbl_r, sign: 1.0 },
+        ]
+        for b in bank_pair {
+            cyl_deg = wrap_deg(m.vis_angle - b.off, 720.0)
+            rad = deg_to_rad(cyl_deg)
+            px = -b.dy
+            py = b.dx
+
+            x_bot = cx + b.dx * 22.0
+            y_bot = bcy + b.dy * 22.0
+            x_top = cx + b.dx * 75.0
+            y_top = bcy + b.dy * 75.0
+
+            $d = List.append($d, Canvas.line(x_bot, y_bot, x_top, y_top, 18.0, col_block))
+            $d = List.append($d, Canvas.line(x_bot + b.dx * 2.0, y_bot + b.dy * 2.0, x_top - b.dx * 2.0, y_top - b.dy * 2.0, 12.5, sleeve_col))
+            $d = List.append($d, Canvas.line(x_bot + px * 7.5, y_bot + py * 7.5, x_top + px * 7.5, y_top + py * 7.5, 1.5, wall_col))
+            $d = List.append($d, Canvas.line(x_bot - px * 7.5, y_bot - py * 7.5, x_top - px * 7.5, y_top - py * 7.5, 1.5, wall_col))
+
+            pist_r = 54.0 + rad.cos() * 10.0
+            px_c = cx + b.dx * pist_r
+            py_c = bcy + b.dy * pist_r
+
+            if m.ignition_on {
+                ch_r0 = pist_r + 5.5
+                if ch_r0 < 73.0 {
+                    $d = List.append($d, Canvas.line(cx + b.dx * ch_r0, bcy + b.dy * ch_r0, x_top - b.dx * 2.0, y_top - b.dy * 2.0, 11.0, stroke_color(cyl_deg)))
+                }
+                if is_sparking(cyl_deg) {
+                    $d = List.append($d, Canvas.circle(x_top - b.dx * 3.0, y_top - b.dy * 3.0, 4.0, col_spark, True))
+                }
+            }
+
+            pin_x = cx + rad.sin() * 8.5 * b.sign
+            pin_y = bcy - rad.cos() * 8.5
+            $d = List.append($d, Canvas.line(pin_x, pin_y, px_c, py_c, 2.5, wall_col))
+            $d = List.append($d, Canvas.circle(pin_x, pin_y, 2.2, spec.accent, True))
+
+            $d = List.append($d, Canvas.line(px_c - b.dx * 5.5, py_c - b.dy * 5.5, px_c + b.dx * 5.5, py_c + b.dy * 5.5, 11.0, pist_col))
+            $d = List.append($d, Canvas.line(px_c + b.dx * 3.5, py_c + b.dy * 3.5, px_c + b.dx * 5.5, py_c + b.dy * 5.5, 11.0, if ly.bright { col_white } else { col_silver }))
+            $d = List.append($d, Canvas.circle(px_c, py_c, 1.8, col_block, True))
+
+            $d = List.append($d, Canvas.line(x_top + px * 9.5, y_top + py * 9.5, x_top - px * 9.5, y_top - py * 9.5, 5.5, if ly.bright { spec.accent } else { spec.accent_dark }))
+            if ly.bright {
+                $d = List.append($d, Canvas.text(b.lbl, x_top + b.sign * 13.0, y_top - 11.0, col_white, Center, 1))
+            }
+        }
+    }
+
+    # --- Top-Mounted Twin-Screw Supercharger Blower nestled in V10 Valley! ---
+    sc_y = 67.0 + vib
+    sc_col = if m.boost > 0.55 { spec.accent_glow } else if m.boost > 0.15 { spec.accent } else { col_silver }
+    # Pressurized manifold runners feeding Left & Right V10 cylinder heads
+    $d = List.append($d, Canvas.line(cx - 20.0, sc_y + 12.0, cx - 36.0, 100.0 + vib, 4.0, sc_col))
+    $d = List.append($d, Canvas.line(cx + 20.0, sc_y + 12.0, cx + 36.0, 100.0 + vib, 4.0, sc_col))
+    # Finned Billet Blower Housing
+    $d = List.append($d, Canvas.rect(cx - 32.0, sc_y - 14.0, 64.0, 28.0, Color.rgb(42, 34, 56)))
+    $d = append_box_outline($d, cx - 32.0, sc_y - 14.0, 64.0, 28.0, sc_col)
+    # Cooling fins along top of supercharger case
+    for fx in [-26.0, -18.0, -10.0, -2.0, 6.0, 14.0, 22.0] {
+        $d = List.append($d, Canvas.rect(cx + fx, sc_y - 17.0, 4.0, 3.0, col_silver))
+    }
+    $d = List.append($d, Canvas.text("S/C BLOWER", cx, sc_y - 26.0, spec.accent, Center, 1))
+
+    # Dual Counter-Rotating Twin-Screw Rotors inside blower window!
+    for rside in [-1.0, 1.0] {
+        rx = cx + rside * 14.0
+        ry = sc_y
+        $d = List.append($d, Canvas.circle(rx, ry, 10.5, col_bore, True))
+        $d = List.append($d, Canvas.circle(rx, ry, 10.5, col_steel_dark, False))
+        # 3-lobe spinning rotor!
+        for lobe in [0.0, 120.0, 240.0] {
+            ang = deg_to_rad(m.turbo_angle * rside + lobe)
+            $d = List.append($d, Canvas.line(rx, ry, rx + ang.cos() * 8.5, ry + ang.sin() * 8.5, 3.0, sc_col))
+        }
+        $d = List.append($d, Canvas.circle(rx, ry, 2.5, col_white, True))
+    }
+
+    # --- Animated Belt-Driven Serpentine Drive Belt (Crank Pulley -> Supercharger Snout Pulley!) ---
+    snout_y = sc_y + 16.0
+    $d = List.append($d, Canvas.line(cx - 8.5, snout_y, cx - 12.5, cy, 2.5, Color.rgb(34, 38, 48)))
+    $d = List.append($d, Canvas.line(cx + 8.5, snout_y, cx + 12.5, cy, 2.5, Color.rgb(34, 38, 48)))
+    $d = List.append($d, Canvas.line(cx - 8.5, snout_y, cx - 12.5, cy, 1.0, col_gold))
+    $d = List.append($d, Canvas.line(cx + 8.5, snout_y, cx + 12.5, cy, 1.0, col_gold))
+    # Moving ribbed belt ticks!
+    if m.ignition_on {
+        belt_u = wrap_deg(m.vis_angle * 1.4, 360.0) / 360.0
+        for ti in [0.0, 0.25, 0.50, 0.75] {
+            u_l = wrap_deg((ti + belt_u) * 360.0, 360.0) / 360.0
+            u_r = wrap_deg((ti - belt_u + 1.0) * 360.0, 360.0) / 360.0
+            $d = List.append($d, Canvas.circle(cx - 8.5 - u_l * 4.0, snout_y + u_l * (cy - snout_y), 1.5, col_spark, True))
+            $d = List.append($d, Canvas.circle(cx + 8.5 + u_r * 4.0, snout_y + u_r * (cy - snout_y), 1.5, col_spark, True))
+        }
+    }
+
+    # Supercharger Snout Pulley
+    pr = deg_to_rad(m.turbo_angle)
+    $d = List.append($d, Canvas.circle(cx, snout_y, 8.5, Color.rgb(44, 48, 62), True))
+    $d = List.append($d, Canvas.circle(cx, snout_y, 8.5, col_gold, False))
+    $d = List.append($d, Canvas.line(cx - pr.cos() * 6.5, snout_y - pr.sin() * 6.5, cx + pr.cos() * 6.5, snout_y + pr.sin() * 6.5, 1.5, col_white))
+    $d = List.append($d, Canvas.circle(cx, snout_y, 2.5, spec.accent, True))
+
+    # Bottom Crankshaft Drive Pulley
+    cr = deg_to_rad(m.vis_angle)
+    $d = List.append($d, Canvas.circle(cx, cy, 13.0, Color.rgb(36, 40, 52), True))
+    $d = List.append($d, Canvas.circle(cx, cy, 13.0, spec.accent, False))
+    $d = List.append($d, Canvas.line(cx - cr.cos() * 10.0, cy - cr.sin() * 10.0, cx + cr.cos() * 10.0, cy + cr.sin() * 10.0, 2.0, col_silver))
+    $d = List.append($d, Canvas.line(cx + cr.sin() * 10.0, cy - cr.cos() * 10.0, cx - cr.sin() * 10.0, cy + cr.cos() * 10.0, 2.0, col_silver))
+    $d = List.append($d, Canvas.circle(cx, cy, 3.5, col_gold, True))
+    $d
+}
+
+# ==============================================================================
+# DEPICTION 6: 6.0L BUGATTI VEYRON W12 TWIN-TURBO (4-Bank W-Block + Twin Turbos + BOV!)
+# ==============================================================================
+
+render_w12_cutaway : List(Canvas.Draw), Model, EngineSpec -> List(Canvas.Draw)
+render_w12_cutaway = |acc0, m, spec| {
+    var $d = acc0
+    vib = if m.ignition_on and m.throttle > 0.2 { (m.vis_angle * 0.22).sin() * m.throttle * 0.7 } else { 0.0 }
+    cx = 122.0
+    cy = 160.0 + vib
+
+    hot_glow = if m.boost > 0.55 { col_orange } else if m.boost > 0.20 { Color.rgb(186, 86, 48) } else { Color.rgb(92, 62, 56) }
+    charge_col = if m.bov > 0.15 { col_white } else if m.boost > 0.35 { col_cyan } else { spec.accent }
+
+    # --- Exhaust Collectors feeding Left & Right Twin Turbochargers + Downpipes! ---
+    $d = List.append($d, Canvas.line(cx - 60.0, 124.0 + vib, 30.0, 124.0 + vib, 3.0, hot_glow))
+    $d = List.append($d, Canvas.line(30.0, 124.0 + vib, 30.0, 74.0, 3.0, hot_glow))
+    $d = List.append($d, Canvas.line(cx + 60.0, 124.0 + vib, 214.0, 124.0 + vib, 3.0, hot_glow))
+    $d = List.append($d, Canvas.line(214.0, 124.0 + vib, 214.0, 74.0, 3.0, hot_glow))
+    # Twin side wastegate/exhaust dumps
+    $d = List.append($d, Canvas.line(21.0, 68.0, 21.0, 146.0, 2.5, hot_glow))
+    $d = List.append($d, Canvas.line(223.0, 68.0, 223.0, 146.0, 2.5, hot_glow))
+    if m.flame_flash > 0.20 {
+        fr = 3.5 + m.flame_flash * 3.0
+        $d = List.append($d, Canvas.circle(21.0, 149.0, fr, col_orange, True))
+        $d = List.append($d, Canvas.circle(21.0, 149.0, fr * 0.5, col_spark, True))
+        $d = List.append($d, Canvas.circle(223.0, 149.0, fr, col_orange, True))
+        $d = List.append($d, Canvas.circle(223.0, 149.0, fr * 0.5, col_spark, True))
+    }
+
+    # --- Twin Bugatti Snail Turbochargers (Left: x=30, y=62 | Right: x=214, y=62)! ---
+    for tside in [-1.0, 1.0] {
+        tx = if tside < 0.0 { 30.0 } else { 214.0 }
+        ty = 62.0
+        # Hot turbine scroll + cold compressor housing
+        $d = List.append($d, Canvas.circle(tx - tside * 7.0, ty + 3.0, 9.5, hot_glow, True))
+        $d = List.append($d, Canvas.circle(tx, ty, 13.0, Color.rgb(42, 58, 86), True))
+        $d = List.append($d, Canvas.circle(tx, ty, 13.0, col_silver, False))
+        $d = List.append($d, Canvas.circle(tx, ty, 9.5, col_bore, True))
+        for bi in [0.0, 60.0, 120.0, 180.0, 240.0, 300.0] {
+            br = deg_to_rad(m.turbo_angle * tside + bi)
+            $d = List.append($d, Canvas.line(tx, ty, tx + br.cos() * 8.0, ty + br.sin() * 8.0, 1.5, if m.boost > 0.3 { col_cyan } else { col_silver }))
+        }
+        $d = List.append($d, Canvas.circle(tx, ty, 2.2, col_gold, True))
+
+        # Pressurized Twin Charge Pipe -> Center Bugatti W12 Intercooler Plenum!
+        pipe_x0 = tx - tside * 12.0
+        pipe_x1 = cx + tside * 37.0
+        $d = List.append($d, Canvas.line(pipe_x0, 55.0, pipe_x1, 55.0, 4.5, charge_col))
+        $d = List.append($d, Canvas.line(pipe_x0, 55.0, pipe_x1, 55.0, 1.5, if m.boost > 0.25 { col_spark } else { col_silver }))
+
+        # Dual Blow-Off Valves (BOV) with animated PSSHH steam puffs!
+        bx = (pipe_x0 + pipe_x1) * 0.5
+        $d = List.append($d, Canvas.rect(bx - 4.0, 47.0, 8.0, 6.0, Color.rgb(196, 36, 72)))
+        if m.bov > 0.08 {
+            p_off = (1.0 - m.bov) * 8.0
+            $d = List.append($d, Canvas.circle(bx, 45.0 - p_off * 0.3, 2.2 + m.bov * 2.0, col_cyan, True))
+            $d = List.append($d, Canvas.circle(bx + tside * 4.0, 43.0 - p_off * 0.3, 1.8 + m.bov * 1.5, col_white, True))
+        }
+    }
+    if m.bov > 0.08 {
+        $d = List.append($d, Canvas.text("TWIN PSSHH!", cx, 39.0, col_spark, Center, 1))
+    }
+
+    # --- Central Bugatti Veyron W12 Intercooler Plenum (top center) ---
+    $d = List.append($d, Canvas.rect(cx - 37.0, 46.0, 74.0, 18.0, Color.rgb(18, 42, 88)))
+    $d = append_box_outline($d, cx - 37.0, 46.0, 74.0, 18.0, spec.accent)
+    # Iconic Bugatti Red Oval Accent
+    $d = List.append($d, Canvas.rect(cx - 33.0, 48.0, 66.0, 14.0, Color.rgb(174, 24, 52)))
+    $d = append_box_outline($d, cx - 33.0, 48.0, 66.0, 14.0, col_white)
+    $d = List.append($d, Canvas.text("VEYRON W12", cx, 52.0, col_white, Center, 1))
+
+    # --- Heavy W12 Crankcase Housing ---
+    $d = List.append($d, Canvas.circle(cx, cy, 24.0, col_block, True))
+    $d = List.append($d, Canvas.circle(cx, cy, 24.0, col_steel_dark, False))
+
+    # --- True 4-Bank "W" Architecture: 3 Staggered Depth Layers x 4 Banks = 12 Moving Pistons! ---
+    # Outer-Left (-54 deg), Inner-Left (-20 deg), Inner-Right (+20 deg), Outer-Right (+54 deg)
+    # Firing order 1-12-5-8-3-10-6-7-2-11-4-9 (even 60-degree intervals!)
+    layers = [
+        { oy: -16.0, o_ol: 300.0, o_il: 480.0, o_ir: 660.0, o_or: 120.0, bright: False },
+        { oy: -8.0, o_ol: 180.0, o_il: 600.0, o_ir: 420.0, o_or: 540.0, bright: False },
+        { oy: 0.0, o_ol: 0.0, o_il: 240.0, o_ir: 360.0, o_or: 60.0, bright: True },
+    ]
+
+    for ly in layers {
+        bcy = cy + ly.oy
+        sleeve_col = if ly.bright { col_bore } else { Color.rgb(12, 15, 22) }
+        wall_col = if ly.bright { col_silver } else { col_steel_dark }
+        pist_col = if ly.bright { col_white } else { Color.rgb(138, 148, 166) }
+
+        # 4 cylinder banks fanning out in unmistakable W geometry!
+        banks = [
+            { dx: -0.809, dy: -0.588, off: ly.o_ol, sign: -1.0, outer: True },
+            { dx: -0.342, dy: -0.940, off: ly.o_il, sign: -1.0, outer: False },
+            { dx: 0.342, dy: -0.940, off: ly.o_ir, sign: 1.0, outer: False },
+            { dx: 0.809, dy: -0.588, off: ly.o_or, sign: 1.0, outer: True },
+        ]
+        for b in banks {
+            cyl_deg = wrap_deg(m.vis_angle - b.off, 720.0)
+            rad = deg_to_rad(cyl_deg)
+            px = -b.dy
+            py = b.dx
+
+            top_r = if b.outer { 76.0 } else { 74.0 }
+            x_bot = cx + b.dx * 22.0
+            y_bot = bcy + b.dy * 22.0
+            x_top = cx + b.dx * top_r
+            y_top = bcy + b.dy * top_r
+
+            $d = List.append($d, Canvas.line(x_bot, y_bot, x_top, y_top, 16.0, col_block))
+            $d = List.append($d, Canvas.line(x_bot + b.dx * 2.0, y_bot + b.dy * 2.0, x_top - b.dx * 2.0, y_top - b.dy * 2.0, 11.0, sleeve_col))
+            $d = List.append($d, Canvas.line(x_bot + px * 6.5, y_bot + py * 6.5, x_top + px * 6.5, y_top + py * 6.5, 1.2, wall_col))
+            $d = List.append($d, Canvas.line(x_bot - px * 6.5, y_bot - py * 6.5, x_top - px * 6.5, y_top - py * 6.5, 1.2, wall_col))
+
+            pist_r = 52.0 + rad.cos() * 9.5
+            px_c = cx + b.dx * pist_r
+            py_c = bcy + b.dy * pist_r
+
+            if m.ignition_on {
+                ch_r0 = pist_r + 5.0
+                if ch_r0 < top_r - 2.0 {
+                    $d = List.append($d, Canvas.line(cx + b.dx * ch_r0, bcy + b.dy * ch_r0, x_top - b.dx * 2.0, y_top - b.dy * 2.0, 9.5, stroke_color(cyl_deg)))
+                }
+                if is_sparking(cyl_deg) {
+                    $d = List.append($d, Canvas.circle(x_top - b.dx * 3.0, y_top - b.dy * 3.0, 3.8, col_spark, True))
+                }
+            }
+
+            pin_x = cx + rad.sin() * 8.0 * b.sign
+            pin_y = bcy - rad.cos() * 8.0
+            $d = List.append($d, Canvas.line(pin_x, pin_y, px_c, py_c, 2.2, wall_col))
+            $d = List.append($d, Canvas.circle(pin_x, pin_y, 2.0, spec.accent, True))
+
+            $d = List.append($d, Canvas.line(px_c - b.dx * 4.8, py_c - b.dy * 4.8, px_c + b.dx * 4.8, py_c + b.dy * 4.8, 9.5, pist_col))
+            $d = List.append($d, Canvas.circle(px_c, py_c, 1.5, col_block, True))
+
+            cap_col =
+                if ly.bright {
+                    if b.outer { spec.accent } else { col_silver }
+                } else {
+                    spec.accent_dark
+                }
+            $d = List.append($d, Canvas.line(x_top + px * 8.5, y_top + py * 8.5, x_top - px * 8.5, y_top - py * 8.5, 5.0, cap_col))
+        }
+    }
+
+    # Central Forged W12 Crankshaft Hub (6-spoke star!)
+    $d = List.append($d, Canvas.circle(cx, cy, 13.0, Color.rgb(24, 34, 54), True))
+    $d = List.append($d, Canvas.circle(cx, cy, 13.0, spec.accent, False))
+    for sa in [0.0, 60.0, 120.0] {
+        sr = deg_to_rad(m.vis_angle + sa)
+        $d = List.append($d, Canvas.line(cx - sr.cos() * 10.0, cy - sr.sin() * 10.0, cx + sr.cos() * 10.0, cy + sr.sin() * 10.0, 1.5, col_silver))
+    }
+    $d = List.append($d, Canvas.circle(cx, cy, 3.5, spec.accent, True))
+    $d
+}
+
+# ==============================================================================
 # DEPICTION 5: 2026 F1 SPEC 1.6L 90-DEGREE V6 SINGLE-TURBO + 350KW MGU-K HYBRID
 # ==============================================================================
 
@@ -1726,6 +2195,32 @@ render_firing_strip = |acc0, m, spec| {
                 { lbl: "7", off: 540.0 },
                 { lbl: "2", off: 630.0 },
             ]
+            V10SC => [
+                { lbl: "1", off: 0.0 },
+                { lbl: "6", off: 72.0 },
+                { lbl: "5", off: 144.0 },
+                { lbl: "10", off: 216.0 },
+                { lbl: "2", off: 288.0 },
+                { lbl: "7", off: 360.0 },
+                { lbl: "3", off: 432.0 },
+                { lbl: "8", off: 504.0 },
+                { lbl: "4", off: 576.0 },
+                { lbl: "9", off: 648.0 },
+            ]
+            W12 => [
+                { lbl: "1", off: 0.0 },
+                { lbl: "12", off: 60.0 },
+                { lbl: "5", off: 120.0 },
+                { lbl: "8", off: 180.0 },
+                { lbl: "3", off: 240.0 },
+                { lbl: "10", off: 300.0 },
+                { lbl: "6", off: 360.0 },
+                { lbl: "7", off: 420.0 },
+                { lbl: "2", off: 480.0 },
+                { lbl: "11", off: 540.0 },
+                { lbl: "4", off: 600.0 },
+                { lbl: "9", off: 660.0 },
+            ]
             F1 => [
                 { lbl: "1", off: 0.0 },
                 { lbl: "4", off: 120.0 },
@@ -1736,21 +2231,44 @@ render_firing_strip = |acc0, m, spec| {
             ]
         }
 
-    count = List.len(cyl_list).to_f32()
-    box_w = if count > 6.5 { 13.0 } else if count > 4.5 { 16.0 } else { 20.0 }
-    gap = 2.0
-    total_w = count * box_w + (count - 1.0) * gap
-    start_x = 233.0 - total_w
+    count_u = List.len(cyl_list)
+    if count_u > 8 {
+        # Compact 2-row LED matrix for V10 (2x5) and W12 (2x6) so 2-digit cylinder numbers stay crisp!
+        cols = if count_u > 10 { 6.0 } else { 5.0 }
+        box_w = if count_u > 10 { 18.0 } else { 22.0 }
+        gap = 2.0
+        row_w = cols * box_w + (cols - 1.0) * gap
+        start_x = 233.0 - row_w
+        var $idx = 0.0
+        for c in cyl_list {
+            row = if $idx >= cols { 1.0 } else { 0.0 }
+            col = if $idx >= cols { $idx - cols } else { $idx }
+            bx = start_x + col * (box_w + gap)
+            by = 193.0 + row * 10.0
+            lit = m.ignition_on and is_firing_led(m.vis_angle - c.off)
+            bg = if lit { spec.accent } else { Color.rgb(22, 26, 36) }
+            fg = if lit { Color.ink } else { col_steel }
+            $d = List.append($d, Canvas.rect(bx, by, box_w, 9.0, bg))
+            $d = List.append($d, Canvas.text(c.lbl, bx + box_w * 0.5, by + 1.0, fg, Center, 1))
+            $idx = $idx + 1.0
+        }
+    } else {
+        count = count_u.to_f32()
+        box_w = if count > 6.5 { 13.0 } else if count > 4.5 { 16.0 } else { 20.0 }
+        gap = 2.0
+        total_w = count * box_w + (count - 1.0) * gap
+        start_x = 233.0 - total_w
 
-    var $idx = 0.0
-    for c in cyl_list {
-        bx = start_x + $idx * (box_w + gap)
-        lit = m.ignition_on and is_firing_led(m.vis_angle - c.off)
-        bg = if lit { spec.accent } else { Color.rgb(22, 26, 36) }
-        fg = if lit { Color.ink } else { col_steel }
-        $d = List.append($d, Canvas.rect(bx, y, box_w, 10.0, bg))
-        $d = List.append($d, Canvas.text(c.lbl, bx + box_w * 0.5, y + 2.0, fg, Center, 1))
-        $idx = $idx + 1.0
+        var $idx = 0.0
+        for c in cyl_list {
+            bx = start_x + $idx * (box_w + gap)
+            lit = m.ignition_on and is_firing_led(m.vis_angle - c.off)
+            bg = if lit { spec.accent } else { Color.rgb(22, 26, 36) }
+            fg = if lit { Color.ink } else { col_steel }
+            $d = List.append($d, Canvas.rect(bx, y, box_w, 10.0, bg))
+            $d = List.append($d, Canvas.text(c.lbl, bx + box_w * 0.5, y + 2.0, fg, Center, 1))
+            $idx = $idx + 1.0
+        }
     }
     $d
 }
@@ -1887,21 +2405,41 @@ render_instrument_cluster = |acc0, pal, m, spec| {
             $d = List.append($d, Canvas.rect(256.0, 145.0, efill, 10.0, bar_col))
         }
         $d = append_box_outline($d, 256.0, 145.0, 110.0, 10.0, col_steel_dark)
-    } else if spec.has_turbo {
-        # Boxer+Turbo: BOOST PSI gauge (-10..+22 PSI) + BOV indicator!
-        psi = if m.ignition_on { -8.0 + m.boost * 30.0 } else { 0.0 }
+    } else if spec.has_supercharger {
+        # V10 + Supercharger: zero-lag belt-driven blower PSI gauge (-6..+18 PSI)!
+        psi = if m.ignition_on { -6.0 + m.boost * 24.0 } else { 0.0 }
         psi_i = round_i32(psi)
         psi_str = if psi_i >= 0 { "+${I32.to_str(psi_i)} PSI" } else { "${I32.to_str(psi_i)} PSI" }
-        $d = List.append($d, Canvas.text("BOOST", 256.0, 132.0, pal.text_muted, Left, 1))
+        $d = List.append($d, Canvas.text("S/C BOOST", 256.0, 132.0, pal.text_muted, Left, 1))
+        if m.ignition_on and m.boost < 0.05 {
+            $d = List.append($d, Canvas.text("BYPASS", 366.0, 132.0, col_silver, Right, 1))
+        } else {
+            $d = List.append($d, Canvas.text(psi_str, 366.0, 132.0, if psi > 10.0 { col_gold } else { spec.accent }, Right, 1))
+        }
+        $d = List.append($d, Canvas.rect(256.0, 145.0, 110.0, 10.0, col_bore))
+        bfill = clamp_f32(0.0, 110.0, m.boost * 110.0)
+        bcol = if m.boost > 0.78 { col_red } else if m.boost > 0.45 { col_gold } else { spec.accent }
+        if bfill > 0.5 {
+            $d = List.append($d, Canvas.rect(256.0, 145.0, bfill, 10.0, bcol))
+        }
+        $d = append_box_outline($d, 256.0, 145.0, 110.0, 10.0, col_steel_dark)
+    } else if spec.has_turbo {
+        # Boxer+Turbo (-8..+22 PSI) OR Veyron W12 Twin-Turbo (-6..+24 PSI) + BOV indicator!
+        is_w12 = m.engine == W12
+        psi = if m.ignition_on { (if is_w12 { -6.0 } else { -8.0 }) + m.boost * 30.0 } else { 0.0 }
+        psi_i = round_i32(psi)
+        psi_str = if psi_i >= 0 { "+${I32.to_str(psi_i)} PSI" } else { "${I32.to_str(psi_i)} PSI" }
+        gauge_lbl = if is_w12 { "TWIN TURBO" } else { "BOOST" }
+        $d = List.append($d, Canvas.text(gauge_lbl, 256.0, 132.0, pal.text_muted, Left, 1))
         if m.bov > 0.12 {
             $d = List.append($d, Canvas.text("BOV VENT!", 366.0, 132.0, col_cyan, Right, 1))
         } else {
-            $d = List.append($d, Canvas.text(psi_str, 366.0, 132.0, if psi > 12.0 { col_gold } else { col_cyan }, Right, 1))
+            $d = List.append($d, Canvas.text(psi_str, 366.0, 132.0, if psi > 12.0 { col_gold } else if is_w12 { spec.accent } else { col_cyan }, Right, 1))
         }
         # Bar
         $d = List.append($d, Canvas.rect(256.0, 145.0, 110.0, 10.0, col_bore))
         bfill = clamp_f32(0.0, 110.0, m.boost * 110.0)
-        bcol = if m.boost > 0.78 { col_red } else if m.boost > 0.45 { col_gold } else { col_cyan }
+        bcol = if m.boost > 0.78 { col_red } else if m.boost > 0.45 { col_gold } else if is_w12 { spec.accent } else { col_cyan }
         if bfill > 0.5 {
             $d = List.append($d, Canvas.rect(256.0, 145.0, bfill, 10.0, bcol))
         }
@@ -1994,16 +2532,18 @@ render = |m| {
         Canvas.rect(0.0, 0.0, 384.0, 240.0, pal.bg),
         Canvas.rect(0.0, 0.0, 384.0, 21.0, pal.header_bg),
         Canvas.rect(0.0, 21.0, 384.0, 1.0, pal.header_line),
-        Canvas.text("ENGINE LAB", 6.0, 7.0, col_white, Left, 1),
+        Canvas.text("ENGINE LAB", 4.0, 7.0, col_white, Left, 1),
     ]
 
-    # Top Engine Selector Tabs: [I4] [BOXER+T] [V6] [V8] [F1 V6T]
+    # Top Engine Selector Tabs: [I4] [BOXER+T] [V6] [V8] [V10+SC] [W12 TT] [F1 V6T]
     tabs = [
-        { id: I4, x: 70.0, w: 30.0 },
-        { id: Boxer, x: 103.0, w: 58.0 },
-        { id: V6, x: 164.0, w: 30.0 },
-        { id: V8, x: 197.0, w: 30.0 },
-        { id: F1, x: 230.0, w: 54.0 },
+        { id: I4, x: 66.0, w: 19.0 },
+        { id: Boxer, x: 87.0, w: 49.0 },
+        { id: V6, x: 138.0, w: 19.0 },
+        { id: V8, x: 159.0, w: 19.0 },
+        { id: V10SC, x: 180.0, w: 43.0 },
+        { id: W12, x: 225.0, w: 43.0 },
+        { id: F1, x: 270.0, w: 43.0 },
     ]
     for tb in tabs {
         ts = engine_spec(tb.id)
@@ -2049,10 +2589,10 @@ render = |m| {
         } else {
             Color.rgb(14, 46, 34)
         }
-    $d = List.append($d, Canvas.rect(314.0, 3.0, 64.0, 15.0, status_bg))
-    $d = List.append($d, Canvas.circle(322.0, 10.0, 3.0, status_dot, True))
-    $d = List.append($d, Canvas.text(status_txt, 352.0, 7.0, col_white, Center, 1))
-    $d = append_box_outline($d, 314.0, 3.0, 64.0, 15.0, status_dot)
+    $d = List.append($d, Canvas.rect(317.0, 3.0, 63.0, 15.0, status_bg))
+    $d = List.append($d, Canvas.circle(324.0, 10.0, 3.0, status_dot, True))
+    $d = List.append($d, Canvas.text(status_txt, 353.0, 7.0, col_white, Center, 1))
+    $d = append_box_outline($d, 317.0, 3.0, 63.0, 15.0, status_dot)
 
     # Left Panel: Animated Mechanical Cutaway Frame
     $d = List.append($d, Canvas.rect(6.0, 25.0, 232.0, 189.0, pal.panel_bg))
@@ -2072,6 +2612,8 @@ render = |m| {
             Boxer => render_boxer_cutaway($d, m, spec)
             V6 => render_v6_cutaway($d, m, spec)
             V8 => render_v8_cutaway($d, m, spec)
+            V10SC => render_v10sc_cutaway($d, m, spec)
+            W12 => render_w12_cutaway($d, m, spec)
             F1 => render_f1_cutaway($d, m, spec)
         }
 

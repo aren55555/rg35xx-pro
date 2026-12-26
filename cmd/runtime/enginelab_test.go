@@ -12,6 +12,7 @@ import (
 	"github.com/aren55555/rg35xx-pro/internal/audio"
 	"github.com/aren55555/rg35xx-pro/internal/elmhost"
 	"github.com/aren55555/rg35xx-pro/internal/fb"
+	"github.com/aren55555/rg35xx-pro/internal/haptic"
 	"github.com/aren55555/rg35xx-pro/internal/renderer"
 	"github.com/aren55555/rg35xx-pro/internal/settingspb"
 	"github.com/aren55555/rg35xx-pro/internal/wasmhost"
@@ -109,7 +110,7 @@ func TestEngineLabWasmGameAllFourEnginesAndAudio(t *testing.T) {
 		t.Fatal("expected initial engine_synth audio payload on boot")
 	}
 	f0 := stepHold(elmhost.PadState{}, 2)
-	for _, want := range []string{"ENGINE LAB", "2.0L DOHC I4", "I4", "BOXER+T", "V6", "V8", "F1 V6T", "LIVE"} {
+	for _, want := range []string{"ENGINE LAB", "2.0L DOHC I4", "I4", "BOXER+T", "V6", "V8", "V10+SC", "W12 TT", "F1 V6T", "LIVE"} {
 		if !hasText(f0, want) {
 			t.Fatalf("missing expected Engine Lab UI text %q on initial frame", want)
 		}
@@ -179,7 +180,36 @@ func TestEngineLabWasmGameAllFourEnginesAndAudio(t *testing.T) {
 		t.Fatalf("expected strong V8 cross-plane roar, got RMS=%.1f", r)
 	}
 
-	// 4b. Switch Right -> 2026 F1 Spec 1.6L V6T + 350kW MGU-K Hybrid (15,000 RPM, 8-speed gearbox!).
+	// 4a. Switch Right -> 5.2L 90D V10 + Twin-Screw Supercharger (7-speed gearbox, zero-lag blower!).
+	fV10 := stepTap(elmhost.PadState{Right: true})
+	if !hasText(fV10, "5.2L V10 + S/C") || !hasText(fV10, "S/C BLOWER") || !hasText(fV10, "S/C BOOST") {
+		t.Fatal("expected 5.2L V10 + S/C cutaway, S/C BLOWER, and S/C BOOST gauge")
+	}
+	fV10Rev := stepHold(elmhost.PadState{A: true}, 75)
+	rend.Render(fV10Rev.Draws)
+	saveCanvas("enginelab-v10sc.png", rend.Canvas)
+	if r := rmsPCM(synth.RenderFrame(4410)); r < 2000 {
+		t.Fatalf("expected strong V10 + Supercharger scream, got RMS=%.1f", r)
+	}
+	_ = stepHold(elmhost.PadState{}, 5)
+
+	// 4b. Switch Right -> 6.0L Bugatti Veyron W12 Twin-Turbo (4-bank W-block, twin turbos, BOV!).
+	fW12 := stepTap(elmhost.PadState{Right: true})
+	if !hasText(fW12, "6.0L VEYRON W12 TT") || !hasText(fW12, "VEYRON W12") || !hasText(fW12, "TWIN TURBO") {
+		t.Fatal("expected 6.0L VEYRON W12 TT cutaway, VEYRON W12 plenum, and TWIN TURBO gauge")
+	}
+	fW12Boost := stepHold(elmhost.PadState{A: true}, 85)
+	rend.Render(fW12Boost.Draws)
+	saveCanvas("enginelab-w12.png", rend.Canvas)
+	if r := rmsPCM(synth.RenderFrame(4410)); r < 2000 {
+		t.Fatalf("expected strong Veyron W12 Twin-Turbo roar, got RMS=%.1f", r)
+	}
+	fW12BOV := stepHold(elmhost.PadState{}, 9)
+	if !hasText(fW12BOV, "BOV VENT!") {
+		t.Fatal("expected BOV VENT! indicator on W12 Twin-Turbo throttle lift")
+	}
+
+	// 4c. Switch Right -> 2026 F1 Spec 1.6L V6T + 350kW MGU-K Hybrid (15,000 RPM, 8-speed gearbox!).
 	fF1 := stepTap(elmhost.PadState{Right: true})
 	if !hasText(fF1, "1.6L F1 V6T+MGU-K") || !hasText(fF1, "F1 2026") {
 		t.Fatal("expected 2026 F1 V6T+MGU-K cutaway")
@@ -196,8 +226,10 @@ func TestEngineLabWasmGameAllFourEnginesAndAudio(t *testing.T) {
 	if r := rmsPCM(synth.RenderFrame(4410)); r < 1800 {
 		t.Fatalf("expected strong F1 V6T+MGU-K sound, got RMS=%.1f", r)
 	}
-	// Step back left to V8 so reboot save-state check below remains on V8 (or test F1 directly!).
-	_ = stepTap(elmhost.PadState{Left: true})
+	// Step back left 3 times (F1 -> W12 -> V10SC -> V8) so reboot save-state check below restores V8.
+	for range 3 {
+		_ = stepTap(elmhost.PadState{Left: true})
+	}
 
 	// 5. Verify Slow-Mo (L), Auto Dyno (X), and Mute (SELECT -> exact silence).
 	fSlow := stepTap(elmhost.PadState{L: true})
@@ -338,4 +370,203 @@ func TestEngineLabIdleSubnormalRepro(t *testing.T) {
 		}
 	}
 	t.Logf("MAX STEP: frame=%d dt=%v json=%s", maxFrame, maxStep, maxJSON)
+}
+
+func TestEngineLabHapticFeedbackRPMInline(t *testing.T) {
+	bundle := filepath.Join("..", "..", ".build", "games", "engine-lab", "game.wasm")
+	if _, err := os.Stat(bundle); err != nil {
+		t.Skipf("compiled Engine Lab WASM bundle not found at %s (run `just build-games --offline`)", bundle)
+	}
+
+	host, err := wasmhost.NewFromFile(bundle, wasmhost.Config{
+		Seed:  2026,
+		Theme: "purple",
+	})
+	if err != nil {
+		t.Fatalf("wasmhost.NewFromFile(engine-lab): %v", err)
+	}
+	defer host.Close()
+
+	hasText := func(frame elmhost.Frame, want string) bool {
+		for _, d := range frame.Draws {
+			if d.Kind == elmhost.CmdText && d.Str == want {
+				return true
+			}
+		}
+		return false
+	}
+
+	// collectRumbles runs `frames` steps with `pad` held and returns all valid haptic durations emitted.
+	collectRumbles := func(pad elmhost.PadState, frames int) (elmhost.Frame, []time.Duration) {
+		if err := host.SendGamepads([4]elmhost.PadState{pad}); err != nil {
+			t.Fatal(err)
+		}
+		var (
+			last    elmhost.Frame
+			rumbles []time.Duration
+		)
+		for range frames {
+			f, err := host.Step(16.666)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = host.DrainAudioBanks()
+			for _, cue := range f.SFX {
+				if dur, ok := haptic.ParseCue(cue); ok {
+					rumbles = append(rumbles, dur)
+				}
+			}
+			last = f
+		}
+		return last, rumbles
+	}
+
+	stepTap := func(pad elmhost.PadState) elmhost.Frame {
+		_, _ = collectRumbles(pad, 1)
+		f, _ := collectRumbles(elmhost.PadState{}, 2)
+		return f
+	}
+
+	// 1. I4 at idle (850 RPM): must emit zero rumble cues.
+	if _, idleRumbles := collectRumbles(elmhost.PadState{}, 60); len(idleRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues on I4 idle, got %d (%v)", len(idleRumbles), idleRumbles)
+	}
+
+	// 2. I4 low-cam rev (below 5,400 RPM in Gear 2): must emit zero rumble cues until HI-CAM.
+	for range 2 {
+		_ = stepTap(elmhost.PadState{Y: true}) // Gear 2 (moderate climb through 5,400 RPM)
+	}
+	fLowCam, lowCamRumbles := collectRumbles(elmhost.PadState{A: true}, 40)
+	if hasText(fLowCam, "HIGH CAM!") {
+		t.Fatal("expected I4 to still be below 5,400 RPM after 40 frames in Gear 2")
+	}
+	if len(lowCamRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues below HI-CAM threshold, got %d", len(lowCamRumbles))
+	}
+
+	// 3. Continue pulling in Gear 2 into HI-CAM (5,400..~7,600 RPM, still below redline) and verify pulses fire.
+	var (
+		hiCamEarlyRumbles []time.Duration
+		sawHiCam          bool
+	)
+	if err := host.SendGamepads([4]elmhost.PadState{{A: true}}); err != nil {
+		t.Fatal(err)
+	}
+	for range 120 {
+		f, err := host.Step(16.666)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = host.DrainAudioBanks()
+		if hasText(f, "HIGH CAM!") {
+			sawHiCam = true
+		}
+		if sawHiCam {
+			for _, cue := range f.SFX {
+				if dur, ok := haptic.ParseCue(cue); ok {
+					hiCamEarlyRumbles = append(hiCamEarlyRumbles, dur)
+				}
+			}
+			if len(hiCamEarlyRumbles) >= 6 {
+				break
+			}
+		}
+	}
+	if !sawHiCam || len(hiCamEarlyRumbles) == 0 {
+		t.Fatalf("expected I4 HI-CAM (>5400 RPM) to trigger haptic rumble pulses (sawHiCam=%t pulses=%d)", sawHiCam, len(hiCamEarlyRumbles))
+	}
+
+	// Shift back to Neutral and wind I4 all the way to redline (8,500 RPM): pulses must intensify & speed up!
+	for range 2 {
+		_ = stepTap(elmhost.PadState{Down: true})
+	}
+	_, _ = collectRumbles(elmhost.PadState{A: true}, 90) // reach 8,500 RPM redline
+	_, i4RedlineRumbles := collectRumbles(elmhost.PadState{A: true}, 120)
+	if len(i4RedlineRumbles) < 16 {
+		t.Fatalf("expected rapid RPM-inline redline rumble pulses on I4 (8,500 RPM), got %d in 2s", len(i4RedlineRumbles))
+	}
+
+	// Coast down below 5,400 RPM -> rumble must stop cleanly.
+	_, _ = collectRumbles(elmhost.PadState{}, 120)
+	if _, settledRumbles := collectRumbles(elmhost.PadState{}, 45); len(settledRumbles) != 0 {
+		t.Fatalf("expected rumble to stop once I4 drops below HI-CAM, got %d cues", len(settledRumbles))
+	}
+
+	// 4. Switch to Boxer+T (1 right) -> redline emits rumble; low RPM does not.
+	_ = stepTap(elmhost.PadState{Right: true})
+	if _, midRumbles := collectRumbles(elmhost.PadState{A: true}, 15); len(midRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues on Boxer+T well below redline, got %d", len(midRumbles))
+	}
+	_, _ = collectRumbles(elmhost.PadState{A: true}, 95)
+	_, boxerRedlineRumbles := collectRumbles(elmhost.PadState{A: true}, 120)
+	if len(boxerRedlineRumbles) < 12 {
+		t.Fatalf("expected Boxer+T redline haptic pulses, got %d in 2s", len(boxerRedlineRumbles))
+	}
+
+	// 5. Switch to V6 (1 right) -> redline emits rumble.
+	_ = stepTap(elmhost.PadState{Right: true})
+	_, _ = collectRumbles(elmhost.PadState{A: true}, 110)
+	_, v6RedlineRumbles := collectRumbles(elmhost.PadState{A: true}, 120)
+	if len(v6RedlineRumbles) < 14 {
+		t.Fatalf("expected V6 redline haptic pulses, got %d in 2s", len(v6RedlineRumbles))
+	}
+
+	// 6. Switch to V8 (1 right, 6,800 RPM redline) -> measure 2.0s redline pulse count.
+	_ = stepTap(elmhost.PadState{Right: true})
+	if _, v8LowRumbles := collectRumbles(elmhost.PadState{A: true}, 15); len(v8LowRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues on V8 below redline, got %d", len(v8LowRumbles))
+	}
+	_, _ = collectRumbles(elmhost.PadState{A: true}, 115)
+	_, v8RedlineRumbles := collectRumbles(elmhost.PadState{A: true}, 120)
+	if len(v8RedlineRumbles) < 12 {
+		t.Fatalf("expected V8 redline haptic pulses, got %d in 2s", len(v8RedlineRumbles))
+	}
+
+	// 6b. Switch to V10+SC (1 right, 8,800 RPM redline) -> measure 2.0s redline pulse count.
+	_ = stepTap(elmhost.PadState{Right: true})
+	if _, v10LowRumbles := collectRumbles(elmhost.PadState{A: true}, 12); len(v10LowRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues on V10+SC below redline, got %d", len(v10LowRumbles))
+	}
+	_, _ = collectRumbles(elmhost.PadState{A: true}, 95)
+	_, v10RedlineRumbles := collectRumbles(elmhost.PadState{A: true}, 120)
+	if len(v10RedlineRumbles) < 16 {
+		t.Fatalf("expected V10+SC redline haptic pulses, got %d in 2s", len(v10RedlineRumbles))
+	}
+
+	// 6c. Switch to Veyron W12 TT (1 right, 6,600 RPM redline) -> measure 2.0s redline pulse count.
+	_ = stepTap(elmhost.PadState{Right: true})
+	if _, w12LowRumbles := collectRumbles(elmhost.PadState{A: true}, 12); len(w12LowRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues on W12 TT below redline, got %d", len(w12LowRumbles))
+	}
+	_, _ = collectRumbles(elmhost.PadState{A: true}, 95)
+	_, w12RedlineRumbles := collectRumbles(elmhost.PadState{A: true}, 120)
+	if len(w12RedlineRumbles) < 12 {
+		t.Fatalf("expected Veyron W12 TT redline haptic pulses, got %d in 2s", len(w12RedlineRumbles))
+	}
+	if len(v10RedlineRumbles) <= len(w12RedlineRumbles) {
+		t.Fatalf("expected V10+SC 8,800 RPM redline cadence (%d/2s) to be faster than W12 6,600 RPM (%d/2s)",
+			len(v10RedlineRumbles), len(w12RedlineRumbles))
+	}
+
+	// 7. Switch to F1 V6T (1 right, 15,000 RPM redline) -> measure 2.0s redline pulse count.
+	// At 15,000 RPM vs V8's 6,800 RPM, F1 haptic pulse cadence must be significantly faster!
+	_ = stepTap(elmhost.PadState{Right: true})
+	if _, f1LowRumbles := collectRumbles(elmhost.PadState{A: true}, 10); len(f1LowRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues on F1 V6T below redline, got %d", len(f1LowRumbles))
+	}
+	_, _ = collectRumbles(elmhost.PadState{A: true}, 105)
+	_, f1RedlineRumbles := collectRumbles(elmhost.PadState{A: true}, 120)
+	if len(f1RedlineRumbles) <= len(v8RedlineRumbles)+10 {
+		t.Fatalf("expected F1 15,000 RPM redline cadence (%d pulses/2s) to be significantly faster than V8 6,800 RPM (%d pulses/2s)",
+			len(f1RedlineRumbles), len(v8RedlineRumbles))
+	}
+
+	// 8. Turning ignition OFF must immediately halt haptic pulses.
+	_ = stepTap(elmhost.PadState{Start: true})
+	if _, offRumbles := collectRumbles(elmhost.PadState{A: true}, 60); len(offRumbles) != 0 {
+		t.Fatalf("expected 0 rumble cues with ignition OFF, got %d", len(offRumbles))
+	}
+
+	t.Logf("Haptic pulse rates (per 2s window): W12@6600=%d, V8@6800=%d, Boxer@7000=%d, V6@7500=%d, I4@8500=%d, V10SC@8800=%d, F1@15000=%d",
+		len(w12RedlineRumbles), len(v8RedlineRumbles), len(boxerRedlineRumbles), len(v6RedlineRumbles), len(i4RedlineRumbles), len(v10RedlineRumbles), len(f1RedlineRumbles))
 }

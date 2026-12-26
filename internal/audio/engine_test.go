@@ -18,7 +18,7 @@ func TestEngineSynthAllFourEnginesAndFeatures(t *testing.T) {
 		return math.Sqrt(sum / float64(len(pcm)))
 	}
 
-	engines := []string{"i4", "boxer", "v6", "v8", "f1"}
+	engines := []string{"i4", "boxer", "v6", "v8", "v10sc", "w12", "f1"}
 	waves := make([][]int16, len(engines))
 
 	for i, eng := range engines {
@@ -92,6 +92,16 @@ func TestEngineSynthAllFourEnginesAndFeatures(t *testing.T) {
 	s.SetEngineSynth(EngineSynthSpec{Enabled: true, Engine: "i4", RPM: 8500, Throttle: 1.0, Limiter: true, Gain: 0.48})
 	if r := rms(s.RenderFrame(4410)); r < 1200 {
 		t.Fatalf("expected audible rev-limiter bounce, got RMS=%.1f", r)
+	}
+
+	// Supercharged V10 whine & Veyron W12 twin-turbo + BOV produce strong distinct output.
+	s.SetEngineSynth(EngineSynthSpec{Enabled: true, Engine: "v10sc", RPM: 8400, Throttle: 1.0, Boost: 0.9, Gain: 0.48})
+	if r := rms(s.RenderFrame(4410)); r < 1500 {
+		t.Fatalf("expected strong 8,400 RPM V10+Supercharger signal, got RMS=%.1f", r)
+	}
+	s.SetEngineSynth(EngineSynthSpec{Enabled: true, Engine: "w12", RPM: 6200, Throttle: 0.2, Boost: 0.85, BOV: 0.85, Gain: 0.48})
+	if r := rms(s.RenderFrame(4410)); r < 1500 {
+		t.Fatalf("expected strong W12 Twin-Turbo + BOV signal, got RMS=%.1f", r)
 	}
 
 	// High-RPM 2026 F1 15,000 RPM scream + MGU-K + limiter produces strong distinct output.

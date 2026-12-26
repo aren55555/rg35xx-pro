@@ -1,8 +1,8 @@
 id = "engine-lab"
 title = "Engine Lab"
-version = "1.1.0"
-version_code = 2
-summary = "Real-time 5-engine sound synthesizer with animated mechanical cutaways (I4, Boxer Turbo, V6, V8, 2026 F1 V6T)."
+version = "1.2.0"
+version_code = 3
+summary = "Real-time 7-engine sound synthesizer with animated cutaways & RPM haptics (I4, Boxer+T, V6, V8, V10+SC, Veyron W12 TT, F1 V6T)."
 author = "GAYMBOIII"
 category = "creative"
 esrb_rating = "E"
